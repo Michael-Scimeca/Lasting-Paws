@@ -52,6 +52,13 @@ export interface Proof {
   approvedFromIp?: string;
 }
 
+export interface OrderUploadedFile {
+  name: string;
+  url: string;
+  downloadUrl: string;
+  isImage: boolean;
+}
+
 export interface Order {
   id: string;
   reference: string;
@@ -64,6 +71,10 @@ export interface Order {
   shippingAddress?: string;
   trackingUrl?: string;
   clinicCode?: string;
+  /** Real folder inside .orders/ when backed by a live workshop order. */
+  adminFolder?: string;
+  /** All customer & workshop files uploaded to this order in .orders/. */
+  uploadedFiles?: OrderUploadedFile[];
 }
 
 export interface Customer {

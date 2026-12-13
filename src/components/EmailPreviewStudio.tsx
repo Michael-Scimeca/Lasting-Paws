@@ -25,7 +25,13 @@ function readLivePalette(): EmailPalette {
   };
 }
 
-export function EmailPreviewStudio({ emails: initialEmails }: { emails: RenderedEmail[] }) {
+export function EmailPreviewStudio({
+  emails: initialEmails,
+  embedded = false,
+}: {
+  emails: RenderedEmail[];
+  embedded?: boolean;
+}) {
   const [selectedId, setSelectedId] = useState<EmailTemplateId>(
     initialEmails[0]?.id ?? "confirm-email",
   );
@@ -61,9 +67,8 @@ export function EmailPreviewStudio({ emails: initialEmails }: { emails: Rendered
     });
   };
 
-  return (
-    <section style={{ paddingTop: 16, paddingBottom: 72 }}>
-      <div className="wrap">
+  const content = (
+    <>
         <div
           style={{
             display: "flex",
@@ -75,9 +80,15 @@ export function EmailPreviewStudio({ emails: initialEmails }: { emails: Rendered
           }}
         >
           <div>
-            <h1 style={{ fontSize: "clamp(2.4rem, 4.6vw, 3.8rem)", marginBottom: 8 }}>
-              Transactional <span className="accent-gold">Emails</span>
-            </h1>
+            {embedded ? (
+              <h2 style={{ fontSize: "clamp(1.6rem, 3vw, 2.2rem)", marginBottom: 6 }}>
+                Transactional <span className="accent-gold">Emails (4)</span>
+              </h2>
+            ) : (
+              <h1 style={{ fontSize: "clamp(2.4rem, 4.6vw, 3.8rem)", marginBottom: 8 }}>
+                Transactional <span className="accent-gold">Emails</span>
+              </h1>
+            )}
             <p className="lede" style={{ margin: 0, maxWidth: 680 }}>
               Fully styled Lasting Paws HTML templates synced to your live color palette — Confirm
               Email, Sign-Up Welcome, Order Confirmation, and Delivery Confirmation.
@@ -203,7 +214,16 @@ export function EmailPreviewStudio({ emails: initialEmails }: { emails: Rendered
             )}
           </div>
         </div>
-      </div>
+    </>
+  );
+
+  if (embedded) {
+    return <div>{content}</div>;
+  }
+
+  return (
+    <section style={{ paddingTop: 16, paddingBottom: 72 }}>
+      <div className="wrap">{content}</div>
     </section>
   );
 }

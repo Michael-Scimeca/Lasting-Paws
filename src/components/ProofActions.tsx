@@ -3,11 +3,34 @@
 import { useState } from "react";
 import { ACCOUNT_BACKEND_READY } from "@/lib/account/config";
 
-export function ProofActions({ reference }: { reference: string }) {
+export function ProofActions({
+  reference,
+  adminFolder,
+}: {
+  reference: string;
+  adminFolder?: string;
+}) {
   const [confirmed, setConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
   async function approve() {
+    if (adminFolder) {
+      setSaving(true);
+      try {
+        const res = await fetch(`/api/admin/orders/${encodeURIComponent(adminFolder)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "approved" }),
+        });
+        if (res.ok) {
+          setDone("Approved! Your order is now queued for engraving in Schaumburg.");
+          return;
+        }
+      } finally {
+        setSaving(false);
+      }
+    }
     if (!ACCOUNT_BACKEND_READY) {
       setDone("Preview only — nothing was recorded.");
       return;
@@ -34,10 +57,10 @@ export function ProofActions({ reference }: { reference: string }) {
       <button
         type="button"
         className="btn btn-primary"
-        disabled={!confirmed}
+        disabled={!confirmed || saving}
         onClick={approve}
       >
-        Approve — start engraving
+        {saving ? "Approving..." : "Approve — start engraving"}
       </button>
       <a className="btn btn-ghost" href="mailto:hello@lastingpaws.example">
         Ask for a change

@@ -30,7 +30,9 @@ export function KeepingThemGuide() {
               onClick={() => setChoice("now")}
             >
               <span className="kt-card-paws" aria-hidden="true">
-                <span className="kt-card-paws-fill" />
+                <span className="kt-card-paws-fill">
+                  <span className="kt-card-paws-core" />
+                </span>
               </span>
               <span className="kt-choice-kicker">{t("kt.nowKicker")}</span>
               <strong className="kt-choice-title">{t("kt.nowTitle")}</strong>
@@ -48,7 +50,9 @@ export function KeepingThemGuide() {
               onClick={() => setChoice("after")}
             >
               <span className="kt-card-paws" aria-hidden="true">
-                <span className="kt-card-paws-fill" />
+                <span className="kt-card-paws-fill">
+                  <span className="kt-card-paws-core" />
+                </span>
               </span>
               <span className="kt-choice-kicker">{t("kt.afterKicker")}</span>
               <strong className="kt-choice-title">{t("kt.afterTitle")}</strong>

@@ -517,16 +517,8 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
         router.push(href, { scroll: false });
       };
 
-      // If user clicked a page link while scrolled down, smoothly glide up to the top first
-      // instead of snapping/teleporting straight to the top.
-      if (!hasHash && !prefersReduced && typeof window !== "undefined" && window.scrollY > 10) {
-        smoothScrollToY(0, {
-          mode: "navigate",
-          onComplete: startCrossPageTransition,
-        });
-        return;
-      }
-
+      // Cross-page navigation: swipe immediately right from the current scroll position
+      // (same-page clicks above still smoothly scroll to the top).
       startCrossPageTransition();
     },
     [

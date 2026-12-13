@@ -5,6 +5,8 @@ import { ProfileLayouts10 } from "@/components/ProfileLayouts10";
 import { AccountGateActions } from "@/components/AccountGateActions";
 import { getSession, listOrders } from "@/lib/account/store";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Your profile & orders",
   description: "Your Lasting Paws profile information, active orders, proofs, and past orders.",

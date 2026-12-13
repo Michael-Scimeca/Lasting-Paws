@@ -327,9 +327,11 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
     "cancelled",
   ]);
   const status: OrderWorkflowStatus =
-    typeof raw.status === "string" && validStatuses.has(raw.status as OrderWorkflowStatus)
+    typeof raw.status === "string" &&
+    raw.status !== "new" &&
+    validStatuses.has(raw.status as OrderWorkflowStatus)
       ? (raw.status as OrderWorkflowStatus)
-      : "new";
+      : "deposit_paid";
 
   const validDepStatuses = new Set<DepositPaymentStatus>([
     "deposit_pending",
@@ -341,7 +343,9 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
     typeof raw.depositStatus === "string" &&
     validDepStatuses.has(raw.depositStatus as DepositPaymentStatus)
       ? (raw.depositStatus as DepositPaymentStatus)
-      : "deposit_pending";
+      : paymentPlan === "full"
+      ? "paid_in_full"
+      : "deposit_paid";
 
   return {
     folder,

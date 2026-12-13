@@ -27,11 +27,103 @@
  */
 
 import { cookies } from "next/headers";
-import type { Order, Session } from "./types";
+import type { Order, OrderStage, Session } from "./types";
 import { SAMPLE_ORDERS, SAMPLE_SESSION } from "./sampleData";
 import { ACCOUNT_BACKEND_READY, SESSION_COOKIE_NAME } from "./config";
+import { listAdminOrders, type AdminOrderRecord, type OrderWorkflowStatus } from "@/lib/admin/store";
 
 export { ACCOUNT_BACKEND_READY, SESSION_COOKIE_NAME };
+
+function mapWorkflowToStage(status: OrderWorkflowStatus, hasUploadedImage: boolean): OrderStage {
+  switch (status) {
+    case "new":
+      return hasUploadedImage ? "proof_ready" : "received";
+    case "deposit_paid":
+      return hasUploadedImage ? "proof_ready" : "proof_in_progress";
+    case "proof_sent":
+      return "proof_ready";
+    case "approved":
+      return "approved";
+    case "engraving":
+      return "engraving";
+    case "shipped":
+    case "ready_pickup":
+      return "shipped";
+    case "completed":
+      return "delivered";
+    case "cancelled":
+    default:
+      return "received";
+  }
+}
+
+function mapAdminOrderToCustomerOrder(rec: AdminOrderRecord): Order {
+  const firstItem = rec.items[0];
+  const petName =
+    firstItem?.personalization?.petName?.trim() || rec.customerName || rec.reference;
+  const dates = firstItem?.personalization?.dates?.trim() || "";
+  const note = firstItem?.personalization?.engravingNote?.trim() || "";
+  const itemSummary =
+    rec.items.length > 1
+      ? `${firstItem?.productName ?? "Custom Keepsake"} + ${rec.items.length - 1} more`
+      : firstItem
+      ? `${firstItem.productName}${firstItem.variantLabel ? ` — ${firstItem.variantLabel}` : ""}`
+      : "Custom Keepsake";
+
+  const imageFiles = rec.files.filter((f) => f.isImage);
+  // Most recently uploaded image first so newly uploaded admin proofs appear front and center
+  const sortedImages = [...imageFiles].sort(
+    (a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt),
+  );
+  const latestUploadedImg = sortedImages[0];
+  const fallbackImg = firstItem?.image || "/images/keepsake-case.webp";
+
+  const inscriptionLines = [petName, dates, note].filter(Boolean).join("\n");
+  const stage = mapWorkflowToStage(rec.status, Boolean(latestUploadedImg));
+
+  const isApprovedStage =
+    rec.status === "approved" ||
+    rec.status === "engraving" ||
+    rec.status === "shipped" ||
+    rec.status === "ready_pickup" ||
+    rec.status === "completed";
+
+  return {
+    id: `live_${rec.folder}`,
+    reference: rec.reference,
+    placedAt: rec.receivedAt,
+    item: itemSummary,
+    priceCents: Math.round(rec.total * 100),
+    stage,
+    adminFolder: rec.folder,
+    pet: {
+      id: `pet_${rec.reference}`,
+      name: petName,
+      dates,
+      photoUrl: latestUploadedImg?.url ?? fallbackImg,
+    },
+    proof: {
+      imageUrl: latestUploadedImg?.url ?? fallbackImg,
+      inscriptionText: inscriptionLines || `${itemSummary}\nOrder ${rec.reference}`,
+      sentAt: latestUploadedImg?.modifiedAt ?? rec.receivedAt,
+      approvedAt: isApprovedStage ? rec.updatedAt ?? rec.receivedAt : undefined,
+    },
+    shippingAddress:
+      rec.fulfillment === "pickup"
+        ? "Local pickup — Schaumburg, IL"
+        : [rec.address, rec.city, rec.state, rec.zip].filter(Boolean).join(", "),
+    trackingUrl: rec.trackingNumber
+      ? `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(rec.trackingNumber)}`
+      : undefined,
+    clinicCode: rec.clinic || undefined,
+    uploadedFiles: rec.files.map((f) => ({
+      name: f.name,
+      url: f.url,
+      downloadUrl: f.downloadUrl,
+      isImage: f.isImage,
+    })),
+  };
+}
 
 export async function getSession(): Promise<Session | null> {
   // return supabase.auth.getUser() mapped to a Session, or null
@@ -67,14 +159,25 @@ export async function getSession(): Promise<Session | null> {
 }
 
 export async function listOrders(): Promise<Order[]> {
-  // select * from orders where customer_id = auth.uid() order by placed_at desc
-  return [...SAMPLE_ORDERS].sort(
+  const adminOrders = await listAdminOrders();
+  const liveOrders = adminOrders
+    .filter((o) => o.status !== "cancelled")
+    .map(mapAdminOrderToCustomerOrder);
+
+  const liveRefs = new Set(liveOrders.map((o) => o.reference));
+  const samples = SAMPLE_ORDERS.filter((o) => !liveRefs.has(o.reference));
+
+  return [...liveOrders, ...samples].sort(
     (a, b) => Date.parse(b.placedAt) - Date.parse(a.placedAt),
   );
 }
 
 export async function getOrder(reference: string): Promise<Order | null> {
-  // RLS must scope this to the signed-in customer — do not trust the reference alone
+  const adminOrders = await listAdminOrders();
+  const matched = adminOrders.find(
+    (o) => o.reference.toLowerCase() === reference.toLowerCase(),
+  );
+  if (matched) return mapAdminOrderToCustomerOrder(matched);
   return SAMPLE_ORDERS.find((o) => o.reference === reference) ?? null;
 }
 

@@ -10,6 +10,16 @@ export interface ReferralCardVariant {
 }
 
 export const REFERRAL_CARD_VARIANTS: ReferralCardVariant[] = [
+  { id: 33, title: "33 · Two-Ring Charcoal Impress + Logo", vibe: "Pure matte charcoal cotton, two blind-impressed rings, white clay paw & Lasting Paws collar tag logo", image: "/images/referral-cards/card-33.jpg?v=2" },
+  { id: 34, title: "34 · Deep Two-Ring Charcoal Impress", vibe: "Crisp raking-light two-ring charcoal blind-debossed recess cradling the white clay paw", image: "/images/referral-cards/card-34.jpg" },
+  { id: 35, title: "35 · Wide Two-Ring Charcoal Impress", vibe: "Generously spaced two-ring matte charcoal impression with balanced centered back letter", image: "/images/referral-cards/card-35.jpg" },
+  { id: 36, title: "36 · Centered Two-Ring Charcoal Impress", vibe: "Centered two-ring matte charcoal blind-debossed paw medallion above the serif headline", image: "/images/referral-cards/card-36.jpg" },
+  { id: 27, title: "27 · Charcoal Stepped Circle Depth", vibe: "Pure 3-ring concentric circular depth recessed into matte charcoal around the white clay paw", image: "/images/referral-cards/card-27.jpg" },
+  { id: 28, title: "28 · Hard Maple Circle Depth Rings", vibe: "3 stepped circular maple birch rings inset directly into the charcoal card with white clay paw", image: "/images/referral-cards/card-28.jpg" },
+  { id: 29, title: "29 · Gold-Bevel Concentric Circle Depth", vibe: "4 concentric charcoal rings with gilded antique-gold bevel edges framing the white clay paw", image: "/images/referral-cards/card-29.jpg" },
+  { id: 30, title: "30 · American Walnut Circle Depth", vibe: "Rich dark walnut 3-ring circular stepped recess directly on the charcoal card with white clay paw", image: "/images/referral-cards/card-30.jpg" },
+  { id: 31, title: "31 · Headline Above Circular Paw Recess", vibe: "Serif headline upper-left balanced by the 3-ring maple circular clay paw medallion lower-right", image: "/images/referral-cards/card-31.jpg" },
+  { id: 32, title: "32 · Split Maple & Charcoal Circle Depth", vibe: "Half hard-maple top with deep 3-ring circular clay paw recess divided by gold foil over charcoal", image: "/images/referral-cards/card-32.jpg" },
   { id: 21, title: "21 · White Clay Paw Beside Charcoal Card", vibe: "Real white clay paw disc resting beside #08 matte charcoal & gold referral card", image: "/images/referral-cards/card-21.jpg" },
   { id: 22, title: "22 · White Clay Paw Inset on Card Front", vibe: "Front features the white clay paw print in stepped birch wood above the headline", image: "/images/referral-cards/card-22.jpg" },
   { id: 23, title: "23 · White Clay Paw Resting on Front Corner", vibe: "Tactile white clay paw print resting right on the upper corner of the matte charcoal card", image: "/images/referral-cards/card-23.jpg" },
@@ -39,7 +49,7 @@ export const REFERRAL_CARD_VARIANTS: ReferralCardVariant[] = [
 ];
 
 export function ReferralCardGallery20() {
-  const [selectedId, setSelectedId] = useState<number>(21);
+  const [selectedId, setSelectedId] = useState<number>(33);
   const currentIdx = Math.max(
     0,
     REFERRAL_CARD_VARIANTS.findIndex((v) => v.id === selectedId)

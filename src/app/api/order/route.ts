@@ -9,21 +9,20 @@ import {
   type PaymentPlan,
 } from "@/lib/deposit";
 import { getAdminSettings } from "@/lib/admin/store";
+import {
+  checkEngravingDimensions,
+  isAllowedUploadType,
+  isHeicOrPdf,
+  MAX_FILE_BYTES,
+  MAX_UPLOAD_FILES,
+  MIN_FILE_BYTES,
+  readImageDimensionsFromBuffer,
+} from "@/lib/uploadValidation";
 
 // Needs the Node runtime for the filesystem writes below.
 export const runtime = "nodejs";
 
 const ORDERS_DIR = path.join(process.cwd(), ".orders");
-const MAX_FILES = 6;
-const MAX_FILE_BYTES = 12 * 1024 * 1024; // 12 MB each
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-  "application/pdf",
-]);
 
 /** Strip anything that could escape the order folder. */
 function safeFileName(name: string) {
@@ -93,28 +92,60 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Name and email are required." }, { status: 400 });
   }
 
-  // Collect uploads
+  // Collect & validate uploads (file type, file size, and minimum engraving resolution)
   const uploads = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (uploads.length > MAX_FILES) {
-    return NextResponse.json({ error: `Please attach ${MAX_FILES} files or fewer.` }, { status: 400 });
+  if (uploads.length > MAX_UPLOAD_FILES) {
+    return NextResponse.json(
+      { error: `Please attach ${MAX_UPLOAD_FILES} files or fewer.` },
+      { status: 400 },
+    );
   }
   const files: { name: string; buffer: Buffer }[] = [];
   for (const file of uploads) {
-    if (file.size > MAX_FILE_BYTES) {
+    if (!isAllowedUploadType(file.name, file.type)) {
       return NextResponse.json(
-        { error: `${file.name} is larger than 12 MB. Please send a smaller photo.` },
+        {
+          error: `"${file.name}" isn't a supported photo type. Please upload a JPG, PNG, WebP, HEIC, or PDF.`,
+        },
         { status: 400 },
       );
     }
-    if (file.type && !ALLOWED_TYPES.has(file.type)) {
+    if (file.size > MAX_FILE_BYTES) {
       return NextResponse.json(
-        { error: `${file.name} isn't a photo or PDF. Please attach a JPEG, PNG, HEIC or PDF.` },
+        { error: `"${file.name}" is larger than 12 MB. Please send a smaller photo.` },
         { status: 400 },
       );
+    }
+    if (file.size < MIN_FILE_BYTES) {
+      return NextResponse.json(
+        {
+          error: `"${file.name}" is too small for laser engraving. Please upload an original full-size photo.`,
+        },
+        { status: 400 },
+      );
+    }
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!isHeicOrPdf(file.name, file.type)) {
+      const dims = readImageDimensionsFromBuffer(buffer);
+      if (!dims) {
+        return NextResponse.json(
+          {
+            error: `"${file.name}" isn't a valid JPG, PNG, or WebP image. Please re-save and try again.`,
+          },
+          { status: 400 },
+        );
+      }
+      const resCheck = checkEngravingDimensions(dims.width, dims.height);
+      if (!resCheck.ok) {
+        return NextResponse.json(
+          { error: `"${file.name}" is ${resCheck.reason}` },
+          { status: 400 },
+        );
+      }
     }
     files.push({
       name: safeFileName(file.name),
-      buffer: Buffer.from(await file.arrayBuffer()),
+      buffer,
     });
   }
 
@@ -149,8 +180,8 @@ export async function POST(request: Request) {
     depositPercent: deposit.depositPercent,
     depositAmount: deposit.amountDueToday,
     balanceDue: deposit.balanceDue,
-    status: "new",
-    depositStatus: "deposit_pending",
+    status: "deposit_paid",
+    depositStatus: paymentPlan === "full" ? "paid_in_full" : "deposit_paid",
     trackingNumber: "",
     adminNotes: "",
     attachments: files.map((f) => f.name),

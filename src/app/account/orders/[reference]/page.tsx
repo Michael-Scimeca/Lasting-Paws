@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Image from "next/image";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PreviewBanner } from "@/components/PreviewBanner";
@@ -9,6 +8,8 @@ import { StageTracker } from "@/components/StageTracker";
 import { ProofActions } from "@/components/ProofActions";
 import { getOrder } from "@/lib/account/store";
 import { STAGE_LABEL } from "@/lib/account/types";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Your order",
@@ -67,13 +68,41 @@ export default async function OrderPage({
                 </h2>
 
                 <div className="acct-proof">
-                  <Image
-                    src={order.proof.imageUrl}
-                    alt={`Engraving proof for ${order.pet.name}`}
-                    width={520}
-                    height={520}
-                    className="acct-proof-img"
-                  />
+                  <div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={order.proof.imageUrl}
+                      alt={`Engraving proof for ${order.pet.name}`}
+                      className="acct-proof-img"
+                      style={{ width: "100%", height: "auto", display: "block" }}
+                    />
+                    {order.uploadedFiles && order.uploadedFiles.length > 0 && (
+                      <div className="acct-proof-strip" style={{ marginTop: 14 }}>
+                        <span className="acct-proof-strip-label">
+                          All uploaded proof &amp; order files ({order.uploadedFiles.length})
+                        </span>
+                        <div className="acct-proof-thumbs">
+                          {order.uploadedFiles.map((file) => (
+                            <a
+                              key={file.name}
+                              href={file.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="acct-proof-mini"
+                              title={`Open ${file.name} full size`}
+                            >
+                              {file.isImage ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={file.url} alt={file.name} />
+                              ) : (
+                                <span>PDF</span>
+                              )}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                   <div>
                     <p className="acct-sub">
                       The inscription, as it will be engraved. Read every line — this is what we
@@ -93,7 +122,7 @@ export default async function OrderPage({
                         .
                       </p>
                     ) : (
-                      <ProofActions reference={order.reference} />
+                      <ProofActions reference={order.reference} adminFolder={order.adminFolder} />
                     )}
                   </div>
                 </div>

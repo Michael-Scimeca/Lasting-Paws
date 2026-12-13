@@ -5,6 +5,8 @@ import { CATALOG_PRODUCTS } from "@/data/catalog";
 import { PawLink } from "./PawTransitionProvider";
 import { useSession } from "./SessionProvider";
 import { useCart } from "./CartProvider";
+import { EmailPreviewStudio } from "./EmailPreviewStudio";
+import { getAllSampleEmails } from "@/lib/emails/templates";
 import { calculateDeposit, PAYMENT_METHOD_LABELS } from "@/lib/deposit";
 import type {
   AdminOrderFile,
@@ -14,10 +16,9 @@ import type {
   OrderWorkflowStatus,
 } from "@/lib/admin/store";
 
-type AdminTab = "orders" | "files" | "settings" | "catalog" | "tools";
+type AdminTab = "orders" | "files" | "emails" | "settings" | "catalog" | "tools";
 
 const WORKFLOW_STATUSES: { value: OrderWorkflowStatus; label: string; tone: string }[] = [
-  { value: "new", label: "New Order", tone: "gold" },
   { value: "deposit_paid", label: "Deposit Paid", tone: "gold" },
   { value: "proof_sent", label: "Proof Sent", tone: "sage" },
   { value: "approved", label: "Proof Approved", tone: "sage" },
@@ -78,6 +79,7 @@ export function AdminDashboardClient({
   const { itemCount, clearCart } = useCart();
 
   const [tab, setTab] = useState<AdminTab>("orders");
+  const sampleEmails = useMemo(() => getAllSampleEmails(), []);
   const [orders, setOrders] = useState<AdminOrderRecord[]>(initialOrders);
   const [settings, setSettings] = useState<AdminSettings>(initialSettings);
 
@@ -117,17 +119,17 @@ export function AdminDashboardClient({
 
   // Editable draft fields synced when selected order changes
   const [draftStatus, setDraftStatus] = useState<OrderWorkflowStatus>(
-    selectedOrder?.status ?? "new",
+    selectedOrder?.status === "new" ? "deposit_paid" : (selectedOrder?.status ?? "deposit_paid"),
   );
   const [draftDepositStatus, setDraftDepositStatus] = useState<DepositPaymentStatus>(
-    selectedOrder?.depositStatus ?? "deposit_pending",
+    selectedOrder?.depositStatus ?? "deposit_paid",
   );
   const [draftTracking, setDraftTracking] = useState(selectedOrder?.trackingNumber ?? "");
   const [draftNotes, setDraftNotes] = useState(selectedOrder?.adminNotes ?? "");
 
   const selectOrder = (ord: AdminOrderRecord) => {
     setSelectedFolder(ord.folder);
-    setDraftStatus(ord.status);
+    setDraftStatus(ord.status === "new" ? "deposit_paid" : ord.status);
     setDraftDepositStatus(ord.depositStatus);
     setDraftTracking(ord.trackingNumber);
     setDraftNotes(ord.adminNotes);
@@ -161,7 +163,15 @@ export function AdminDashboardClient({
     }
   };
 
-  const handleSaveOrder = async () => {
+  const persistOrderPatch = async (
+    patch: Partial<{
+      status: OrderWorkflowStatus;
+      depositStatus: DepositPaymentStatus;
+      trackingNumber: string;
+      adminNotes: string;
+    }>,
+    toastLabel?: string,
+  ) => {
     if (!selectedOrder) return;
     setSavingOrder(true);
     try {
@@ -169,10 +179,10 @@ export function AdminDashboardClient({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          status: draftStatus,
-          depositStatus: draftDepositStatus,
-          trackingNumber: draftTracking,
-          adminNotes: draftNotes,
+          status: patch.status ?? draftStatus,
+          depositStatus: patch.depositStatus ?? draftDepositStatus,
+          trackingNumber: patch.trackingNumber ?? draftTracking,
+          adminNotes: patch.adminNotes ?? draftNotes,
         }),
       });
       if (!res.ok) {
@@ -182,10 +192,40 @@ export function AdminDashboardClient({
       const data = await res.json();
       const updated: AdminOrderRecord = data.order;
       setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
-      flashToast(`Saved ${updated.reference}`);
+      flashToast(toastLabel ?? `Saved ${updated.reference}`);
     } finally {
       setSavingOrder(false);
     }
+  };
+
+  const handleSaveOrder = async () => {
+    await persistOrderPatch({}, selectedOrder ? `Saved notes & tracking for ${selectedOrder.reference}` : undefined);
+  };
+
+  const handleQuickStatus = async (nextStatus: OrderWorkflowStatus) => {
+    setDraftStatus(nextStatus);
+    const nextDeposit =
+      nextStatus === "deposit_paid" && draftDepositStatus === "deposit_pending"
+        ? "deposit_paid"
+        : draftDepositStatus;
+    if (nextDeposit !== draftDepositStatus) setDraftDepositStatus(nextDeposit);
+    await persistOrderPatch(
+      { status: nextStatus, depositStatus: nextDeposit },
+      `${selectedOrder?.reference ?? "Order"} moved to ${statusLabel(nextStatus)}`,
+    );
+  };
+
+  const handleQuickDepositStatus = async (nextDeposit: DepositPaymentStatus) => {
+    setDraftDepositStatus(nextDeposit);
+    const nextStatus =
+      (nextDeposit === "deposit_paid" || nextDeposit === "paid_in_full") && draftStatus === "new"
+        ? "deposit_paid"
+        : draftStatus;
+    if (nextStatus !== draftStatus) setDraftStatus(nextStatus);
+    await persistOrderPatch(
+      { status: nextStatus, depositStatus: nextDeposit },
+      `${selectedOrder?.reference ?? "Order"} payment marked ${depositStatusLabel(nextDeposit)}`,
+    );
   };
 
   const handleUploadFilesToOrder = async (folder: string, incoming: FileList | File[] | null) => {
@@ -506,6 +546,7 @@ export function AdminDashboardClient({
             [
               { id: "orders", label: `Purchases & Orders (${orders.length})` },
               { id: "files", label: `Files & Photos (${allFiles.length})` },
+              { id: "emails", label: "Transactional Emails (4)" },
               { id: "settings", label: "Deposit & Store Controls" },
               { id: "catalog", label: `Catalog & Pricing (${CATALOG_PRODUCTS.length})` },
               { id: "tools", label: "Site Tools & Quick Launch" },
@@ -646,38 +687,118 @@ export function AdminDashboardClient({
                     </div>
                   </div>
 
-                  {/* Workflow & Payment Controls */}
-                  <div className="lp-admin-controls-grid">
-                    <label className="lp-field">
-                      <span>Order Workflow Status</span>
-                      <select
-                        className="lp-admin-select"
-                        value={draftStatus}
-                        onChange={(e) => setDraftStatus(e.target.value as OrderWorkflowStatus)}
-                      >
-                        {WORKFLOW_STATUSES.map((s) => (
-                          <option key={s.value} value={s.value}>
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="lp-field">
-                      <span>Deposit / Payment Status</span>
-                      <select
-                        className="lp-admin-select"
-                        value={draftDepositStatus}
-                        onChange={(e) =>
-                          setDraftDepositStatus(e.target.value as DepositPaymentStatus)
-                        }
-                      >
-                        {DEPOSIT_STATUSES.map((s) => (
-                          <option key={s.value} value={s.value}>
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                  {/* Visual 1-Click Workflow Pipeline (Auto-Saves) */}
+                  {(() => {
+                    const deliveryStage: { value: OrderWorkflowStatus; label: string } =
+                      selectedOrder.fulfillment === "pickup"
+                        ? { value: "ready_pickup", label: "Ready for Pickup" }
+                        : { value: "shipped", label: "Shipped" };
+                    const pipeline: { value: OrderWorkflowStatus; label: string }[] = [
+                      { value: "deposit_paid", label: "Deposit Paid" },
+                      { value: "proof_sent", label: "Proof Sent" },
+                      { value: "approved", label: "Approved" },
+                      { value: "engraving", label: "Engraving" },
+                      deliveryStage,
+                      { value: "completed", label: "Completed" },
+                    ];
+                    const normalizedDraft: OrderWorkflowStatus =
+                      draftStatus === "new" ? "deposit_paid" : draftStatus;
+                    const activeIdx = pipeline.findIndex((p) => p.value === normalizedDraft);
+                    const nextStage =
+                      normalizedDraft !== "cancelled" &&
+                      activeIdx >= 0 &&
+                      activeIdx < pipeline.length - 1
+                        ? pipeline[activeIdx + 1]
+                        : null;
+
+                    return (
+                      <div className="lp-admin-pipeline-box">
+                        <div className="lp-admin-pipeline-head">
+                          <div>
+                            <span className="lp-admin-pipeline-label">
+                              Order Workflow Stage <small>(1 click auto-saves)</small>
+                            </span>
+                          </div>
+                          <div className="lp-admin-pipeline-actions">
+                            {nextStage && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary"
+                                disabled={savingOrder}
+                                onClick={() => handleQuickStatus(nextStage.value)}
+                              >
+                                Move to {nextStage.label}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className={`lp-admin-cancel-pill${normalizedDraft === "cancelled" ? " is-active" : ""}`}
+                              disabled={savingOrder}
+                              onClick={() =>
+                                handleQuickStatus(
+                                  normalizedDraft === "cancelled" ? "deposit_paid" : "cancelled",
+                                )
+                              }
+                            >
+                              {normalizedDraft === "cancelled" ? "Reopen Order" : "Cancel Order"}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="lp-admin-stepper" role="radiogroup" aria-label="Order workflow status">
+                          {pipeline.map((step, idx) => {
+                            const isCurrent = normalizedDraft === step.value;
+                            const isDone = normalizedDraft !== "cancelled" && activeIdx > idx;
+                            return (
+                              <button
+                                key={step.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={isCurrent}
+                                disabled={savingOrder}
+                                className={`lp-admin-step-btn${isCurrent ? " is-current" : ""}${
+                                  isDone ? " is-done" : ""
+                                }`}
+                                onClick={() => handleQuickStatus(step.value)}
+                              >
+                                <span className="lp-admin-step-num">
+                                  {isDone ? "✓" : `0${idx + 1}`}
+                                </span>
+                                <span className="lp-admin-step-name">{step.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* 1-Click Deposit / Payment Status Pills (Auto-Saves) */}
+                  <div className="lp-admin-pay-strip">
+                    <span className="lp-admin-pipeline-label">
+                      Deposit &amp; Payment Status <small>(1 click auto-saves)</small>
+                    </span>
+                    <div className="lp-admin-pay-pills" role="radiogroup" aria-label="Deposit payment status">
+                      {DEPOSIT_STATUSES.map((s) => (
+                        <button
+                          key={s.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={draftDepositStatus === s.value}
+                          disabled={savingOrder}
+                          className={`lp-admin-pay-pill${
+                            draftDepositStatus === s.value ? " is-active" : ""
+                          }${s.value === "refunded" ? " is-danger" : ""}`}
+                          onClick={() => handleQuickDepositStatus(s.value)}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Tracking & Workshop Notes */}
+                  <div className="lp-admin-notes-grid">
                     <label className="lp-field">
                       <span>USPS / Carrier Tracking Number</span>
                       <input
@@ -687,17 +808,16 @@ export function AdminDashboardClient({
                         placeholder="e.g. 9405 5112 0621 3849 1204 88"
                       />
                     </label>
+                    <label className="lp-field">
+                      <span>Internal Workshop Notes</span>
+                      <input
+                        type="text"
+                        value={draftNotes}
+                        onChange={(e) => setDraftNotes(e.target.value)}
+                        placeholder="Clay disc size, wood grain, proof notes..."
+                      />
+                    </label>
                   </div>
-
-                  <label className="lp-field" style={{ marginTop: 12 }}>
-                    <span>Internal Workshop Notes</span>
-                    <textarea
-                      rows={2}
-                      value={draftNotes}
-                      onChange={(e) => setDraftNotes(e.target.value)}
-                      placeholder="Clay disc diameter, wood grain preference, proof revision notes..."
-                    />
-                  </label>
 
                   <div className="lp-admin-action-bar">
                     <button
@@ -706,7 +826,7 @@ export function AdminDashboardClient({
                       onClick={handleSaveOrder}
                       disabled={savingOrder}
                     >
-                      {savingOrder ? "Saving..." : "Save Order Changes"}
+                      {savingOrder ? "Saving..." : "Save Tracking & Notes"}
                     </button>
                     <a
                       className="btn btn-sm btn-ghost"
@@ -855,10 +975,23 @@ export function AdminDashboardClient({
                         }}
                       />
                       <span className="lp-dropzone-btn">
-                        {uploadingFiles ? "Uploading..." : "Upload proof / file"}
+                        {uploadingFiles
+                          ? "Uploading..."
+                          : selectedOrder.files.length > 0
+                          ? "Upload more"
+                          : "Upload proof / file"}
                       </span>
                       <span className="lp-dropzone-copy">
-                        Drag &amp; drop proof mockups or customer photos into {selectedOrder.reference}
+                        {selectedOrder.files.length > 0 ? (
+                          <>
+                            <span className="lp-admin-badge is-sage" style={{ marginRight: 8 }}>
+                              Uploaded ({selectedOrder.files.length})
+                            </span>
+                            Drag &amp; drop more proofs or photos into {selectedOrder.reference}
+                          </>
+                        ) : (
+                          <>Drag &amp; drop proof mockups or customer photos into {selectedOrder.reference}</>
+                        )}
                       </span>
                     </div>
 
@@ -885,10 +1018,14 @@ export function AdminDashboardClient({
                                   {file.isPdf ? "PDF" : "FILE"}
                                 </span>
                               )}
+                              <span className="lp-admin-file-status">Uploaded</span>
                             </button>
                             <div className="lp-admin-file-body">
                               <strong title={file.name}>{file.name}</strong>
-                              <small>{formatBytes(file.sizeBytes)}</small>
+                              <small>
+                                {formatBytes(file.sizeBytes)} &middot;{" "}
+                                <span className="lp-admin-uploaded-text">Uploaded</span>
+                              </small>
                               <div className="lp-admin-file-actions">
                                 <button
                                   type="button"
@@ -969,6 +1106,7 @@ export function AdminDashboardClient({
                       ) : (
                         <span className="lp-admin-file-pdf">{file.isPdf ? "PDF" : "FILE"}</span>
                       )}
+                      <span className="lp-admin-file-status">Uploaded</span>
                     </button>
                     <div className="lp-admin-file-body">
                       <strong title={file.name}>{file.name}</strong>
@@ -977,7 +1115,9 @@ export function AdminDashboardClient({
                         {file.petNames.length > 0 ? ` (${file.petNames.join(", ")})` : ""}
                       </small>
                       <small>
-                        {formatBytes(file.sizeBytes)} &middot; {formatDate(file.modifiedAt)}
+                        {formatBytes(file.sizeBytes)} &middot;{" "}
+                        <span className="lp-admin-uploaded-text">Uploaded</span> &middot;{" "}
+                        {formatDate(file.modifiedAt)}
                       </small>
                       <div className="lp-admin-file-actions">
                         <button type="button" onClick={() => setLightboxFile(file)}>
@@ -1004,6 +1144,15 @@ export function AdminDashboardClient({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* ================================================================
+            TAB 2.5: TRANSACTIONAL EMAILS (4)
+           ================================================================ */}
+        {tab === "emails" && (
+          <div className="lp-admin-panel">
+            <EmailPreviewStudio emails={sampleEmails} embedded />
           </div>
         )}
 
@@ -1435,7 +1584,7 @@ export function AdminDashboardClient({
               <h2>Brand, Email &amp; Workshop Studios</h2>
               <div className="lp-admin-links-grid">
                 {[
-                  { href: "/emails", title: "4 Transactional Emails", desc: "Confirm, welcome, deposit confirmation & delivery" },
+                  { href: "/depth-lab", title: "Depth & Shadow Lab", desc: "8 lighting, bevel, debossed paw & depth presets" },
                   { href: "/logos", title: "Brand Logo Studio", desc: "72 woodgrain tag & emblem concepts + live tuner" },
                   { href: "/paw-transition", title: "Paw Swipe Studio", desc: "Tune page swipe timing, arc & shadow" },
                   { href: "/clinics", title: "Clinic Referral Cards", desc: "26 printable clay-paw clinic cards & vet pitch" },

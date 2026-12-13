@@ -68,9 +68,36 @@ function OrderCard({ order }: { order: Order }) {
 
         <StageTracker stage={order.stage} />
 
+        {order.uploadedFiles && order.uploadedFiles.length > 0 && (
+          <div className="acct-proof-strip">
+            <span className="acct-proof-strip-label">
+              Workshop proof &amp; uploaded files ({order.uploadedFiles.length})
+            </span>
+            <div className="acct-proof-thumbs">
+              {order.uploadedFiles.map((file) => (
+                <a
+                  key={file.name}
+                  href={file.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="acct-proof-mini"
+                  title={`Open ${file.name}`}
+                >
+                  {file.isImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={file.url} alt={file.name} />
+                  ) : (
+                    <span>PDF</span>
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="acct-order-actions">
           <Link className="btn btn-primary btn-sm" href={`/account/orders/${order.reference}`}>
-            {isWaiting ? "Check your proof" : "View order"}
+            {isWaiting ? "Check your proof" : "View order & proof"}
           </Link>
           {order.trackingUrl && (
             <a className="btn acct-btn-subtle btn-sm" href={order.trackingUrl}>

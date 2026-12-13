@@ -94,7 +94,7 @@ export async function POST() {
     depositPercent: dep.depositPercent,
     depositAmount: dep.amountDueToday,
     balanceDue: dep.balanceDue,
-    status: "new",
+    status: "deposit_paid",
     depositStatus: "deposit_paid",
     trackingNumber: "",
     adminNotes: "Sample order created from Admin for testing file previews & workflow.",

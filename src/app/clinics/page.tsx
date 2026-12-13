@@ -68,23 +68,32 @@ export default function ClinicsPage() {
               </ul>
             </div>
 
-            <div className="clinic-card">
-              <div className="askbox" style={{ paddingLeft: 0, marginTop: 0 }}>
-                <h3>What we&rsquo;re asking for, plainly</h3>
+            <div className="clinic-card" style={{ padding: 0, overflow: "hidden" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/referral-cards/card-33.jpg?v=2"
+                alt="Lasting Paws 4x6 matte charcoal referral card with two-ring blind-impressed clay paw print and QR code"
+                style={{ width: "100%", height: "auto", display: "block" }}
+              />
+              <div className="askbox" style={{ padding: "24px 26px 26px", marginTop: 0 }}>
+                <h3 style={{ marginTop: 0 }}>
+                  All we need is for you to put this <span className="accent-gold">on your counter.</span>
+                </h3>
                 <p>
-                  Fifteen minutes with whoever handles your sympathy cards and aftercare. Not a
-                  contract, not shelf space, not your client list.
+                  We&rsquo;ll mail or drop off a free stack of fifty 4&times;6 cards in a small
+                  wooden stand for your front desk or comfort room &mdash; no prices, no contracts,
+                  no client data, and no extra work for your team.
                 </p>
-                <p>
-                  A one-person laser workshop in Schaumburg. Every piece is cut to fit the clay
-                  print your clinic already makes, and the family approves a free proof first.
+                <p style={{ marginBottom: 0 }}>
+                  Families scan the QR code only when they&rsquo;re ready, and we cut every
+                  keepsake in Schaumburg to fit the exact clay paw print your clinic already makes.
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 22 }}>
                   <a
                     className="btn btn-primary"
-                    href="mailto:hello@lastingpaws.example?subject=Clinic%20referral%20cards"
+                    href="mailto:hello@lastingpaws.example?subject=Clinic%20counter%20cards"
                   >
-                    Request free cards
+                    Request free counter cards
                   </a>
                   <a className="btn btn-ghost" href="/referral-card.pdf" download>
                     Download printable PDF

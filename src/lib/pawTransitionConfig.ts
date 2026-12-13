@@ -798,7 +798,8 @@ export function getNavOrderIndex(rawPath: string): number {
   if (path === "/style-guide") return 13;
   if (path === "/paw-transition") return 14;
   if (path === "/ideas") return 15;
-  if (path === "/emails") return 16;
+  if (path === "/admin") return 16;
+  if (path === "/depth-lab") return 17;
   if (path === "/logos") return 17;
   return 20;
 }
