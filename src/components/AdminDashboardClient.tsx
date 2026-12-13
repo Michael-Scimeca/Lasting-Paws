@@ -1,7 +1,14 @@
 "use client";
 
-import { DragEvent, useMemo, useRef, useState } from "react";
+import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
+import {
+  MATERIALS,
+  PRODUCT_BOMS,
+  reorderPoint,
+  unitCost,
+  type Material,
+} from "@/data/materials";
 import { PawLink } from "./PawTransitionProvider";
 import { useSession } from "./SessionProvider";
 import { useCart } from "./CartProvider";
@@ -15,6 +22,9 @@ import type {
   DepositPaymentStatus,
   OrderWorkflowStatus,
 } from "@/lib/admin/store";
+
+const money = (n: number) =>
+  n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 
 type AdminTab = "orders" | "files" | "emails" | "settings" | "catalog" | "tools";
 
@@ -95,6 +105,71 @@ export function AdminDashboardClient({
 
   const [catalogSearch, setCatalogSearch] = useState("");
   const [catalogCat, setCatalogCat] = useState<string>("all");
+  const [stock, setStock] = useState<{
+    onHand: Record<string, number>;
+    usagePerDay: Record<string, number>;
+  } | null>(null);
+  const [openBom, setOpenBom] = useState<string | null>(null);
+
+  const bomIndex = useMemo(() => {
+    const map = new Map<string, (typeof PRODUCT_BOMS)[number]>();
+    for (const b of PRODUCT_BOMS) map.set(b.productSlug, b);
+    return map;
+  }, []);
+
+  /** Materials, costs and live stock behind one catalogue product. */
+  function bomDetail(slug: string, price: number) {
+    const bom = bomIndex.get(slug);
+    if (!bom) return null;
+
+    const lines: {
+      m: Material;
+      qty: number;
+      unit: number;
+      line: number;
+      onHand: number;
+      rop: number;
+      low: boolean;
+      canMake: number;
+    }[] = [];
+
+    let limit = Infinity;
+    let limiter: Material | null = null;
+
+    for (const l of bom.lines) {
+      const m = MATERIALS.find((x) => x.id === l.materialId);
+      if (!m) continue;
+      const onHand = stock?.onHand[m.id] ?? 0;
+      const usage = stock?.usagePerDay[m.id] ?? 0;
+      const rop = reorderPoint(m, usage);
+      const canMake = l.qtyPerUnit > 0 ? Math.floor(onHand / l.qtyPerUnit) : Infinity;
+      if (canMake < limit) {
+        limit = canMake;
+        limiter = m;
+      }
+      lines.push({
+        m,
+        qty: l.qtyPerUnit,
+        unit: unitCost(m),
+        line: unitCost(m) * l.qtyPerUnit,
+        onHand,
+        rop,
+        low: onHand <= rop,
+        canMake: Number.isFinite(canMake) ? canMake : 0,
+      });
+    }
+
+    const cost = lines.reduce((sum, l) => sum + l.line, 0);
+    return {
+      lines,
+      cost,
+      margin: price - cost,
+      marginPct: price > 0 ? ((price - cost) / price) * 100 : 0,
+      buildable: Number.isFinite(limit) ? limit : 0,
+      limiter,
+      buildMinutes: bom.buildMinutes,
+    };
+  }
 
   const [refreshing, setRefreshing] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
@@ -102,6 +177,20 @@ export function AdminDashboardClient({
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [isDraggingProof, setIsDraggingProof] = useState(false);
   const [toast, setToast] = useState<string>("");
+
+  // Live material stock, shared with /admin/inventory.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/inventory")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setStock(d);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const proofInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1464,11 +1553,13 @@ export function AdminDashboardClient({
                   "deposit",
                   settings.requireDeposit ? settings.depositPercent / 100 : 0,
                 );
+                const bom = bomDetail(prod.slug, effectivePrice);
+                const isOpen = openBom === prod.slug;
                 return (
-                  <div
-                    key={prod.slug}
-                    className={`lp-admin-catalog-row${ov.enabled === false ? " is-disabled" : ""}`}
-                  >
+                  <div key={prod.slug} className="lp-admin-catalog-wrap">
+                    <div
+                      className={`lp-admin-catalog-row${ov.enabled === false ? " is-disabled" : ""}`}
+                    >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={prod.image} alt={prod.name} className="lp-admin-item-img" />
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -1479,6 +1570,47 @@ export function AdminDashboardClient({
                         </span>
                       </div>
                       <small className="lp-admin-sub">{prod.materials}</small>
+                      {bom ? (
+                        <button
+                          type="button"
+                          className="lp-bom-strip"
+                          onClick={() => setOpenBom(isOpen ? null : prod.slug)}
+                          aria-expanded={isOpen}
+                        >
+                          <span>
+                            Materials <strong>{money(bom.cost)}</strong>
+                          </span>
+                          <span>
+                            Margin{" "}
+                            <strong className={bom.margin <= 0 ? "lp-bom-bad" : ""}>
+                              {money(bom.margin)}
+                            </strong>{" "}
+                            ({Math.round(bom.marginPct)}%)
+                          </span>
+                          <span>
+                            Can build{" "}
+                            <strong
+                              className={
+                                bom.buildable === 0
+                                  ? "lp-bom-bad"
+                                  : bom.buildable < 3
+                                    ? "lp-bom-warn"
+                                    : ""
+                              }
+                            >
+                              {bom.buildable}
+                            </strong>
+                          </span>
+                          <span className="lp-bom-toggle">
+                            {isOpen ? "Hide" : `${bom.lines.length} materials`}
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="lp-bom-strip is-empty">
+                          No bill of materials yet — add one in{" "}
+                          <code>src/data/materials.ts</code> to see cost, margin and stock
+                        </span>
+                      )}
                     </div>
                     <label className="lp-admin-inline-field">
                       <span>Base $</span>
@@ -1509,6 +1641,115 @@ export function AdminDashboardClient({
                     <PawLink href={`/shop/${prod.slug}`} className="btn btn-sm btn-ghost">
                       View
                     </PawLink>
+                    </div>
+
+                    {bom && isOpen && (
+                      <div className="lp-bom-panel">
+                        <table className="lp-bom-table">
+                          <thead>
+                            <tr>
+                              <th>Material</th>
+                              <th>Per piece</th>
+                              <th>Unit cost</th>
+                              <th>Cost here</th>
+                              <th>In stock</th>
+                              <th>Enough for</th>
+                              <th>Supplier</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {bom.lines.map((l) => (
+                              <tr key={l.m.id} className={l.low ? "is-low" : undefined}>
+                                <td>
+                                  <div className="lp-bom-mat-cell">
+                                    {l.m.image && (
+                                      <button
+                                        type="button"
+                                        className="lp-bom-thumb-btn"
+                                        title={`Preview ${l.m.name}`}
+                                        onClick={() =>
+                                          setLightboxFile({
+                                            folder: "materials",
+                                            orderReference: "Material",
+                                            customerName: l.m.supplier,
+                                            petNames: [],
+                                            name: l.m.name,
+                                            sizeBytes: 0,
+                                            mimeType: "image/jpeg",
+                                            isImage: true,
+                                            isPdf: false,
+                                            modifiedAt: "",
+                                            url: l.m.image!,
+                                            downloadUrl: l.m.image!,
+                                          })
+                                        }
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={l.m.image} alt={l.m.name} className="lp-bom-thumb" />
+                                      </button>
+                                    )}
+                                    <span>{l.m.name}</span>
+                                  </div>
+                                </td>
+                                <td>
+                                  {l.qty} {l.m.unit}
+                                </td>
+                                <td>
+                                  {money(l.unit)}
+                                  {l.m.estimated && <span className="lp-est" title="Estimated price — not a checked supplier quote">est</span>}
+                                </td>
+                                <td>
+                                  <strong>{money(l.line)}</strong>
+                                </td>
+                                <td className={l.low ? "lp-bom-bad" : undefined}>
+                                  {l.onHand} {l.low ? `(reorder at ${l.rop})` : ""}
+                                </td>
+                                <td
+                                  className={
+                                    bom.limiter && l.m.id === bom.limiter.id ? "lp-bom-warn" : undefined
+                                  }
+                                >
+                                  {l.canMake}
+                                  {bom.limiter && l.m.id === bom.limiter.id ? " ← limit" : ""}
+                                </td>
+                                <td>
+                                  {l.m.supplierUrl ? (
+                                    <a href={l.m.supplierUrl} target="_blank" rel="noreferrer">
+                                      {l.m.supplier}
+                                    </a>
+                                  ) : (
+                                    l.m.supplier
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr>
+                              <td colSpan={3}>
+                                Material cost per piece &middot; {bom.buildMinutes} min hands-on
+                              </td>
+                              <td>
+                                <strong>{money(bom.cost)}</strong>
+                              </td>
+                              <td colSpan={3}>
+                                Sells at {money(effectivePrice)} &rarr; margin{" "}
+                                <strong className={bom.margin <= 0 ? "lp-bom-bad" : ""}>
+                                  {money(bom.margin)}
+                                </strong>{" "}
+                                &middot;{" "}
+                                {money(bom.margin / (bom.buildMinutes / 60))}/hour
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                        <p className="lp-admin-sub lp-bom-foot">
+                          Stock counts come from the{" "}
+                          <PawLink href="/admin/inventory">Inventory page</PawLink>. Prices are
+                          supplier figures from December 2026 &mdash; re-check before ordering.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 );
               })}

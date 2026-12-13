@@ -267,8 +267,14 @@ export function WoodTagMark({
       : 0;
   const tiltTransform = resolvedTilt !== 0 ? `rotate(${resolvedTilt} 48 26)` : undefined;
   const grainAlpha = Math.max(0, Math.min(1, grainOpacity / 100));
+  const isTiltedWood = style === "tiltedWood";
+  const isTreeRing = style === "treeRing";
+  const vbX = isTreeRing ? 14 : isTiltedWood ? 22 : 17;
+  const vbW = isTreeRing ? 68 : isTiltedWood ? 69 : 68;
+  const vbH = 116;
+  const tightViewBox = `${vbX} 0 ${vbW} ${vbH}`;
   const svgInlineStyle = heightPx
-    ? { height: `${heightPx}px`, width: `${Math.round(heightPx * (74 / 120))}px` }
+    ? { height: `${heightPx}px`, width: `${Math.round(heightPx * (vbW / vbH))}px` }
     : undefined;
 
   if (style === "treeRing") {
@@ -276,7 +282,7 @@ export function WoodTagMark({
       <svg
         className={className}
         style={svgInlineStyle}
-        viewBox="15 0 74 120"
+        viewBox={tightViewBox}
         aria-hidden="true"
       >
         <defs>
@@ -312,7 +318,7 @@ export function WoodTagMark({
       <svg
         className={className}
         style={svgInlineStyle}
-        viewBox="15 0 74 120"
+        viewBox={tightViewBox}
         aria-hidden="true"
       >
         <defs>
@@ -342,7 +348,7 @@ export function WoodTagMark({
       <svg
         className={className}
         style={svgInlineStyle}
-        viewBox="15 0 74 120"
+        viewBox={tightViewBox}
         aria-hidden="true"
       >
         <defs>
@@ -402,7 +408,7 @@ export function WoodTagMark({
     <svg
       className={className}
       style={svgInlineStyle}
-      viewBox="15 0 74 120"
+      viewBox={tightViewBox}
       aria-hidden="true"
     >
       <defs>

@@ -1,0 +1,697 @@
+/* Live 10-layout switcher bar (0px flat architectural style) */
+.switcherBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 12px 16px;
+  margin-bottom: 26px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--yellow);
+}
+
+.switcherMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+}
+
+.switcherBadge {
+  display: inline-block;
+  padding: 3px 8px;
+  background: var(--yellow);
+  color: var(--btn-ink, #1F2321);
+  font-family: var(--display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.switcherTitle {
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--on-bg);
+}
+
+.switcherDesc {
+  font-size: 0.86rem;
+  color: var(--on-bg-soft);
+}
+
+.switcherControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.pillBtn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--on-bg-soft);
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 5px 9px;
+  min-width: 34px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pillBtn:hover {
+  border-color: var(--yellow);
+  color: var(--on-bg);
+}
+
+.pillBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--btn-ink, #1F2321);
+}
+
+.pillBtnActive:hover {
+  color: var(--btn-ink, #1F2321);
+}
+
+.navBtn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--on-bg);
+  font-family: var(--display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+
+.navBtn:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+/* Shared reset & typography helpers (zero paw backgrounds, zero text-shadow) */
+.cardReset {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 0;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.kicker {
+  font-family: var(--display);
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.kickerAfter {
+  color: var(--mint, #B87A14);
+}
+
+.kickerMarker {
+  font-family: var(--marker);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  color: var(--yellow);
+}
+
+.title {
+  font-family: var(--display);
+  font-size: clamp(2.1rem, 3.6vw, 3rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--on-bg);
+  margin: 8px 0 10px;
+}
+
+.sub {
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: var(--on-bg-soft);
+  max-width: 44ch;
+}
+
+.ctaNow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 22px;
+  padding: 11px 20px;
+  background: var(--yellow);
+  color: var(--btn-ink, #1F2321);
+  font-family: var(--display);
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ctaAfter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 22px;
+  padding: 11px 20px;
+  background: var(--mint, #B87A14);
+  color: var(--btn-ink, #1F2321);
+  font-family: var(--display);
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ctaOutline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 22px;
+  padding: 10px 19px;
+  background: transparent;
+  border: 1.5px solid var(--yellow);
+  color: var(--yellow);
+  font-family: var(--display);
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* 01 · Clean Flat Twin Cards */
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 26px;
+}
+
+.l1Card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--yellow);
+  padding: 30px 32px 32px;
+  justify-content: space-between;
+}
+
+.l1CardAfter {
+  border-top-color: var(--mint, #B87A14);
+}
+
+.l1Card:hover,
+.l1CardActive {
+  border-color: var(--yellow);
+  background: #2D332F;
+}
+
+.l1CardAfter:hover,
+.l1CardAfterActive {
+  border-color: var(--mint, #B87A14);
+  background: #2D332F;
+}
+
+/* 02 · Left-Rule Editorial Split (transparent over woodgrain) */
+.l2Grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 44px;
+  margin-top: 30px;
+}
+
+.l2Col {
+  background: transparent;
+  border: 0;
+  border-left: 3px solid var(--yellow);
+  padding: 8px 0 8px 26px;
+  justify-content: space-between;
+}
+
+.l2ColAfter {
+  border-left-color: var(--mint, #B87A14);
+}
+
+.l2Col:hover,
+.l2ColActive {
+  background: rgba(184, 146, 74, 0.06);
+}
+
+/* 03 · Split Header Left + Joined Wall Right */
+.l3Wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  gap: 36px;
+  align-items: start;
+}
+
+.l3Wall {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.l3Cell {
+  background: transparent;
+  border: 0;
+  padding: 28px 28px 30px;
+  justify-content: space-between;
+}
+
+.l3Cell + .l3Cell {
+  border-left: 1px solid var(--line);
+}
+
+.l3Cell:hover,
+.l3CellActive {
+  background: rgba(184, 146, 74, 0.08);
+}
+
+/* 04 · Horizontal Stacked Action Rows */
+.l4Stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.l4Row {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.4fr) auto;
+  gap: 24px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--yellow);
+  padding: 24px 28px;
+}
+
+.l4RowAfter {
+  border-left-color: var(--mint, #B87A14);
+}
+
+.l4Row:hover,
+.l4RowActive {
+  border-color: var(--yellow);
+  background: #2D332F;
+}
+
+.l4Row .title {
+  margin: 4px 0 0;
+  font-size: clamp(1.9rem, 2.8vw, 2.4rem);
+}
+
+.l4Row .ctaNow,
+.l4Row .ctaAfter {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+/* 05 · Joined Double Frame with Footer Strip Buttons */
+.l5Frame {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  margin-top: 26px;
+}
+
+.l5Cell {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  justify-content: space-between;
+}
+
+.l5Cell + .l5Cell {
+  border-left: 1px solid var(--line);
+}
+
+.l5Body {
+  padding: 30px 32px 26px;
+  width: 100%;
+}
+
+.l5TopRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+}
+
+.l5Idx {
+  font-family: var(--display);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--on-bg-soft);
+  opacity: 0.6;
+}
+
+.l5Foot {
+  width: 100%;
+  padding: 14px 32px;
+  border-top: 1px solid var(--line);
+  font-family: var(--display);
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  background: rgba(0, 0, 0, 0.14);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.l5FootAfter {
+  color: var(--mint, #B87A14);
+}
+
+.l5Cell:hover .l5Foot,
+.l5CellActive .l5Foot {
+  background: var(--yellow);
+  color: var(--btn-ink, #1F2321);
+}
+
+.l5CellAfter:hover .l5FootAfter,
+.l5CellAfterActive .l5FootAfter {
+  background: var(--mint, #B87A14);
+  color: var(--btn-ink, #1F2321);
+}
+
+/* 06 · Top Timeline Axis */
+.l6Timeline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 28px;
+  position: relative;
+}
+
+.l6Card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 0;
+  justify-content: space-between;
+}
+
+.l6StepBar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 24px;
+  background: rgba(0, 0, 0, 0.22);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.l6Dot {
+  width: 8px;
+  height: 8px;
+  background: var(--yellow);
+  display: inline-block;
+  flex: none;
+}
+
+.l6DotAfter {
+  background: var(--mint, #B87A14);
+}
+
+.l6Inner {
+  padding: 24px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1 1 auto;
+}
+
+.l6Card:hover,
+.l6CardActive {
+  border-color: var(--yellow);
+}
+
+/* 07 · Minimalist Centered Editorial */
+.l7Head {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.l7Head p {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.l7Grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 30px;
+}
+
+.l7Card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 36px 32px;
+  align-items: center;
+  text-align: center;
+}
+
+.l7Rule {
+  width: 42px;
+  height: 2px;
+  background: var(--yellow);
+  margin: 12px 0 14px;
+}
+
+.l7RuleAfter {
+  background: var(--mint, #B87A14);
+}
+
+.l7Card:hover,
+.l7CardActive {
+  border-color: var(--yellow);
+  background: #2D332F;
+}
+
+/* 08 · High-Contrast Elevated vs Quiet Outlined */
+.l8Now {
+  background: var(--surface);
+  border: 1px solid var(--yellow);
+  padding: 32px 34px;
+  justify-content: space-between;
+}
+
+.l8Now:hover,
+.l8NowActive {
+  background: #2F3531;
+}
+
+.l8After {
+  background: transparent;
+  border: 1px solid var(--line);
+  padding: 32px 34px;
+  justify-content: space-between;
+}
+
+.l8After:hover,
+.l8AfterActive {
+  border-color: var(--mint, #B87A14);
+  background: rgba(40, 45, 42, 0.65);
+}
+
+/* 09 · Numbered Editorial Index Rows (pure type over woodgrain) */
+.l9List {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+}
+
+.l9Row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 26px 12px;
+}
+
+.l9Row:hover,
+.l9RowActive {
+  background: rgba(184, 146, 74, 0.06);
+}
+
+.l9Num {
+  font-family: var(--display);
+  font-size: 3.1rem;
+  font-weight: 900;
+  line-height: 0.9;
+  color: var(--yellow);
+  opacity: 0.45;
+}
+
+.l9NumAfter {
+  color: var(--mint, #B87A14);
+}
+
+.l9RowActive .l9Num {
+  opacity: 1;
+}
+
+.l9Row .title {
+  margin: 4px 0 6px;
+  font-size: clamp(1.85rem, 2.8vw, 2.4rem);
+}
+
+.l9Row .ctaNow,
+.l9Row .ctaAfter {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+/* 10 · Compact Segmented Control Bar */
+.l10Bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.l10Seg {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 18px 22px;
+}
+
+.l10Seg:hover,
+.l10SegActive {
+  border-color: var(--yellow);
+  background: #2D332F;
+}
+
+.l10SegAfter:hover,
+.l10SegAfterActive {
+  border-color: var(--mint, #B87A14);
+  background: #2D332F;
+}
+
+.l10Left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.l10TitleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.l10Title {
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--on-bg);
+}
+
+.l10Sub {
+  font-size: 0.9rem;
+  color: var(--on-bg-soft);
+  line-height: 1.4;
+}
+
+.l10Pill {
+  flex: none;
+  padding: 9px 14px;
+  background: var(--yellow);
+  color: var(--btn-ink, #1F2321);
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.l10PillAfter {
+  background: var(--mint, #B87A14);
+}
+
+@media (max-width: 960px) {
+  .l3Wrap {
+    grid-template-columns: 1fr;
+  }
+  .l4Row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .l9Row {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .l9Row .ctaNow,
+  .l9Row .ctaAfter {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 8px;
+  }
+  .l10Bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .grid2,
+  .l2Grid,
+  .l3Wall,
+  .l5Frame,
+  .l6Timeline,
+  .l7Grid {
+    grid-template-columns: 1fr;
+  }
+  .l3Cell + .l3Cell,
+  .l5Cell + .l5Cell {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .l10Seg {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+

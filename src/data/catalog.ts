@@ -202,3 +202,4 @@ export function getRelatedProducts(slug: string, count = 4): CatalogProduct[] {
   const rest = others.filter((p) => p.category !== current.category);
   return [...sameCat, ...rest].slice(0, count);
 }
+

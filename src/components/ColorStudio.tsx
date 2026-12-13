@@ -77,6 +77,8 @@ const DEFAULTS: Record<string, string> = {
   "--card-paws-color": "#B8924A",
   "--paw-btn-color": "#E6A93F",
   "--paw-btn-ink": "#3D4D45",
+  "--paw-open-color": "#5C635F",
+  "--paw-open-ink": "#EDE4D6",
   "--nav-bg": "#1F2321",
   "--nav-ink": "#EDE4D6",
   "--nav-accent": "#B8924A",
@@ -362,12 +364,71 @@ function applyAll(vars: Record<string, string>) {
   });
 }
 
-const PAW_LAYOUT_KEY = "lp_paw_btn_layout_v3";
+const PAW_LAYOUT_KEY = "lp_paw_btn_layout_v7";
 const BG_PAWS_KEY = "lp_bg_paws_layout_v3";
-const CARD_PAWS_KEY = "lp_card_paws_layout_v1";
+const CARD_PAWS_KEY = "lp_card_paws_layout_v2";
 const EYEBROW_STYLE_KEY = "lp_eyebrow_style_v3";
 const WOOD_BG_KEY = "lp_wood_bg_pattern_v1";
 const CARD_SHADOW_KEY = "lp_card_shadow_v1";
+const NAV_SHADOW_KEY = "lp_nav_shadow_v2";
+const MNAV_TYPE_KEY = "lp_mnav_type_v2";
+
+interface MobileNavTypeState {
+  linkSize: number; // 16..56 px
+  subSize: number; // 10..24 px
+  policySize: number; // 10..22 px
+  kickerSize: number; // 10..24 px
+  linkPad: number; // 2..28 px
+  listGap: number; // 0..28 px
+}
+
+const DEFAULT_MNAV_TYPE: MobileNavTypeState = {
+  linkSize: 44,
+  subSize: 14,
+  policySize: 13,
+  kickerSize: 17,
+  linkPad: 10,
+  listGap: 0,
+};
+
+function applyMobileNavType(s: MobileNavTypeState) {
+  const root = document.documentElement.style;
+  root.setProperty("--mnav-link-size", `${s.linkSize}px`);
+  root.setProperty("--mnav-sub-size", `${s.subSize}px`);
+  root.setProperty("--mnav-policy-size", `${s.policySize}px`);
+  root.setProperty("--mnav-kicker-size", `${s.kickerSize}px`);
+  root.setProperty("--mnav-link-pad", `${s.linkPad}px`);
+  root.setProperty("--mnav-list-gap", `${s.listGap}px`);
+}
+
+interface NavShadowState {
+  enabled: boolean;
+  color: string;
+  opacity: number; // 0..100 %
+  y: number; // 0..40 px
+  blur: number; // 0..90 px
+  spread: number; // -15..20 px
+}
+
+const DEFAULT_NAV_SHADOW: NavShadowState = {
+  enabled: true,
+  color: "#000000",
+  opacity: 21,
+  y: 14,
+  blur: 36,
+  spread: 0,
+};
+
+function buildNavShadowCss(s: NavShadowState): string {
+  if (!s.enabled || s.opacity <= 0) return "none";
+  const [r, g, b] = hexToRgbTuple(s.color);
+  const a = (s.opacity / 100).toFixed(2);
+  return `0px ${s.y}px ${s.blur}px ${s.spread}px rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+function applyNavShadow(s: NavShadowState) {
+  document.documentElement.style.setProperty("--nav-shadow", buildNavShadowCss(s));
+}
 
 interface CardShadowState {
   enabled: boolean;
@@ -542,14 +603,26 @@ interface PawLayoutState {
   size: number;
   rot: number;
   opacity: number;
+  openOpacity: number;
+  burgerX: number;
+  burgerY: number;
+  burgerRot: number;
+  xRot: number;
+  burgerScale: number;
 }
 
 const DEFAULT_PAW_LAYOUT: PawLayoutState = {
-  top: -5,
-  right: 20,
-  size: 98,
+  top: 3,
+  right: 16,
+  size: 71,
   rot: -26,
   opacity: 100,
+  openOpacity: 35,
+  burgerX: 4,
+  burgerY: 9,
+  burgerRot: -29,
+  xRot: 10,
+  burgerScale: 102,
 };
 
 interface BgPawsState {
@@ -592,7 +665,7 @@ interface CardPawsState {
 
 const DEFAULT_CARD_PAWS: CardPawsState = {
   visible: true,
-  opacity: 8,
+  opacity: 14,
   tile: 420,
   width: 760,
   height: 250,
@@ -624,11 +697,18 @@ function applyCardPaws(c: CardPawsState) {
 }
 
 function applyPawLayout(p: PawLayoutState) {
-  document.documentElement.style.setProperty("--paw-top", `${p.top}px`);
-  document.documentElement.style.setProperty("--paw-right", `${p.right}px`);
-  document.documentElement.style.setProperty("--paw-size", `${p.size}px`);
-  document.documentElement.style.setProperty("--paw-rot", `${p.rot}deg`);
-  document.documentElement.style.setProperty("--paw-btn-opacity", ((p.opacity ?? 100) / 100).toFixed(2));
+  const root = document.documentElement.style;
+  root.setProperty("--paw-top", `${p.top}px`);
+  root.setProperty("--paw-right", `${p.right}px`);
+  root.setProperty("--paw-size", `${p.size}px`);
+  root.setProperty("--paw-rot", `${p.rot}deg`);
+  root.setProperty("--paw-btn-opacity", ((p.opacity ?? 100) / 100).toFixed(2));
+  root.setProperty("--paw-open-opacity", ((p.openOpacity ?? 35) / 100).toFixed(2));
+  root.setProperty("--paw-burger-x", `${p.burgerX ?? 4}px`);
+  root.setProperty("--paw-burger-y", `${p.burgerY ?? 22}px`);
+  root.setProperty("--paw-burger-rot", `${p.burgerRot ?? p.rot}deg`);
+  root.setProperty("--paw-x-rot", `${p.xRot ?? 0}deg`);
+  root.setProperty("--paw-burger-scale", ((p.burgerScale ?? 100) / 100).toFixed(2));
 }
 
 function applyBgPaws(b: BgPawsState) {
@@ -664,7 +744,7 @@ export function ColorStudio() {
   const router = useRouter();
   const { enabled: pawEnabled, setEnabled: setPawEnabled, navigateWithPaw } = usePawTransition();
   const { session, signIn, signOut } = useSession();
-  const [panelMode, setPanelMode] = useState<null | "colors" | "wood" | "shadow" | "paws" | "dev">(null);
+  const [panelMode, setPanelMode] = useState<null | "colors" | "wood" | "shadow" | "navShadow" | "pawMenu" | "mnavType" | "paws" | "dev">(null);
   const [paletteTab, setPaletteTab] = useState<"darker" | "bright">("darker");
   const [activeVar, setActiveVar] = useState<string>("--bg");
   const [colors, setColors] = useState<Record<string, string>>(DEFAULTS);
@@ -676,6 +756,8 @@ export function ColorStudio() {
   const [eyebrowStyle, setEyebrowStyle] = useState<EyebrowStyleState>(DEFAULT_EYEBROW_STYLE);
   const [woodBg, setWoodBg] = useState<WoodBgState>(DEFAULT_WOOD_BG);
   const [cardShadow, setCardShadow] = useState<CardShadowState>(DEFAULT_CARD_SHADOW);
+  const [navShadow, setNavShadow] = useState<NavShadowState>(DEFAULT_NAV_SHADOW);
+  const [mnavType, setMnavType] = useState<MobileNavTypeState>(DEFAULT_MNAV_TYPE);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -739,6 +821,22 @@ export function ColorStudio() {
       } else {
         applyCardShadow(DEFAULT_CARD_SHADOW);
       }
+      const rawNavShadow = localStorage.getItem(NAV_SHADOW_KEY);
+      if (rawNavShadow) {
+        const parsedNavShadow = { ...DEFAULT_NAV_SHADOW, ...JSON.parse(rawNavShadow) };
+        setNavShadow(parsedNavShadow);
+        applyNavShadow(parsedNavShadow);
+      } else {
+        applyNavShadow(DEFAULT_NAV_SHADOW);
+      }
+      const rawMnav = localStorage.getItem(MNAV_TYPE_KEY);
+      if (rawMnav) {
+        const parsedMnav = { ...DEFAULT_MNAV_TYPE, ...JSON.parse(rawMnav) };
+        setMnavType(parsedMnav);
+        applyMobileNavType(parsedMnav);
+      } else {
+        applyMobileNavType(DEFAULT_MNAV_TYPE);
+      }
     } catch {
       applyAll(DEFAULTS);
       applyPawLayout(DEFAULT_PAW_LAYOUT);
@@ -747,6 +845,8 @@ export function ColorStudio() {
       applyEyebrowStyle(DEFAULT_EYEBROW_STYLE);
       applyWoodBg(DEFAULT_WOOD_BG);
       applyCardShadow(DEFAULT_CARD_SHADOW);
+      applyNavShadow(DEFAULT_NAV_SHADOW);
+      applyMobileNavType(DEFAULT_MNAV_TYPE);
     }
   }, []);
 
@@ -779,7 +879,7 @@ export function ColorStudio() {
       }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -796,7 +896,7 @@ export function ColorStudio() {
     applyAll(preset);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(preset));
-    } catch {}
+    } catch { }
   };
 
   const updatePawLayout = <K extends keyof PawLayoutState>(key: K, val: number) => {
@@ -805,7 +905,7 @@ export function ColorStudio() {
       applyPawLayout(next);
       try {
         localStorage.setItem(PAW_LAYOUT_KEY, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -816,7 +916,7 @@ export function ColorStudio() {
       applyBgPaws(next);
       try {
         localStorage.setItem(BG_PAWS_KEY, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -827,7 +927,7 @@ export function ColorStudio() {
       applyCardPaws(next);
       try {
         localStorage.setItem(CARD_PAWS_KEY, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -838,7 +938,7 @@ export function ColorStudio() {
       applyEyebrowStyle(next);
       try {
         localStorage.setItem(EYEBROW_STYLE_KEY, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -853,6 +953,12 @@ export function ColorStudio() {
     lines.push(`  --paw-size: ${pawLayout.size}px;`);
     lines.push(`  --paw-rot: ${pawLayout.rot}deg;`);
     lines.push(`  --paw-btn-opacity: ${((pawLayout.opacity ?? 100) / 100).toFixed(2)};`);
+    lines.push(`  --paw-open-opacity: ${((pawLayout.openOpacity ?? 35) / 100).toFixed(2)};`);
+    lines.push(`  --paw-burger-x: ${pawLayout.burgerX ?? 4}px;`);
+    lines.push(`  --paw-burger-y: ${pawLayout.burgerY ?? 22}px;`);
+    lines.push(`  --paw-burger-rot: ${pawLayout.burgerRot ?? pawLayout.rot}deg;`);
+    lines.push(`  --paw-x-rot: ${pawLayout.xRot ?? 0}deg;`);
+    lines.push(`  --paw-burger-scale: ${((pawLayout.burgerScale ?? 100) / 100).toFixed(2)};`);
     lines.push(`  --paws-display: ${bgPaws.visible ? "block" : "none"};`);
     lines.push(`  --paws-opacity: ${(bgPaws.opacity / 100).toFixed(2)};`);
     lines.push(`  --paws-tile: ${bgPaws.tile}px;`);
@@ -883,16 +989,22 @@ export function ColorStudio() {
     lines.push(`  --wood-bg-opacity: ${(woodBg.opacity / 100).toFixed(2)};`);
     lines.push(`  --wood-bg-repeat: ${woodBg.repeat};`);
     lines.push(
-      `  --wood-bg-size: ${
-        woodBg.sizeMode === "px"
-          ? `${woodBg.sizePx}px auto`
-          : woodBg.sizeMode === "100%"
+      `  --wood-bg-size: ${woodBg.sizeMode === "px"
+        ? `${woodBg.sizePx}px auto`
+        : woodBg.sizeMode === "100%"
           ? "100% auto"
           : woodBg.sizeMode
       };`
     );
     lines.push(`  --wood-bg-pos: ${woodBg.fixed ? "fixed" : "absolute"};`);
     lines.push(`  --card-shadow: ${buildCardShadowCss(cardShadow)};`);
+    lines.push(`  --nav-shadow: ${buildNavShadowCss(navShadow)};`);
+    lines.push(`  --mnav-link-size: ${mnavType.linkSize}px;`);
+    lines.push(`  --mnav-sub-size: ${mnavType.subSize}px;`);
+    lines.push(`  --mnav-policy-size: ${mnavType.policySize}px;`);
+    lines.push(`  --mnav-kicker-size: ${mnavType.kickerSize}px;`);
+    lines.push(`  --mnav-link-pad: ${mnavType.linkPad}px;`);
+    lines.push(`  --mnav-list-gap: ${mnavType.listGap}px;`);
     lines.push("}");
     const css = lines.join("\n");
     if (navigator.clipboard?.writeText) {
@@ -916,6 +1028,8 @@ export function ColorStudio() {
     setEyebrowStyle({ ...DEFAULT_EYEBROW_STYLE });
     setWoodBg({ ...DEFAULT_WOOD_BG });
     setCardShadow({ ...DEFAULT_CARD_SHADOW });
+    setNavShadow({ ...DEFAULT_NAV_SHADOW });
+    setMnavType({ ...DEFAULT_MNAV_TYPE });
     applyAll(DEFAULTS);
     applyPawLayout(DEFAULT_PAW_LAYOUT);
     applyBgPaws(DEFAULT_BG_PAWS);
@@ -923,6 +1037,8 @@ export function ColorStudio() {
     applyEyebrowStyle(DEFAULT_EYEBROW_STYLE);
     applyWoodBg(DEFAULT_WOOD_BG);
     applyCardShadow(DEFAULT_CARD_SHADOW);
+    applyNavShadow(DEFAULT_NAV_SHADOW);
+    applyMobileNavType(DEFAULT_MNAV_TYPE);
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(PAW_LAYOUT_KEY);
@@ -931,7 +1047,31 @@ export function ColorStudio() {
       localStorage.removeItem(EYEBROW_STYLE_KEY);
       localStorage.removeItem(WOOD_BG_KEY);
       localStorage.removeItem(CARD_SHADOW_KEY);
-    } catch {}
+      localStorage.removeItem(NAV_SHADOW_KEY);
+      localStorage.removeItem(MNAV_TYPE_KEY);
+    } catch { }
+  };
+
+  const updateMnavType = <K extends keyof MobileNavTypeState>(key: K, val: MobileNavTypeState[K]) => {
+    setMnavType((prev) => {
+      const next = { ...prev, [key]: val };
+      applyMobileNavType(next);
+      try {
+        localStorage.setItem(MNAV_TYPE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const updateNavShadow = <K extends keyof NavShadowState>(key: K, val: NavShadowState[K]) => {
+    setNavShadow((prev) => {
+      const next = { ...prev, [key]: val };
+      applyNavShadow(next);
+      try {
+        localStorage.setItem(NAV_SHADOW_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   };
 
   const updateCardShadow = <K extends keyof CardShadowState>(
@@ -943,7 +1083,7 @@ export function ColorStudio() {
       applyCardShadow(next);
       try {
         localStorage.setItem(CARD_SHADOW_KEY, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -953,7 +1093,7 @@ export function ColorStudio() {
     applyCardShadow(preset);
     try {
       localStorage.setItem(CARD_SHADOW_KEY, JSON.stringify(preset));
-    } catch {}
+    } catch { }
   };
 
   const updateWoodBg = <K extends keyof WoodBgState>(key: K, val: WoodBgState[K]) => {
@@ -962,7 +1102,7 @@ export function ColorStudio() {
       applyWoodBg(next);
       try {
         localStorage.setItem(WOOD_BG_KEY, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -973,73 +1113,14 @@ export function ColorStudio() {
   const cardPawsHex = (normalizeHex(colors["--card-paws-color"]) || DEFAULTS["--card-paws-color"]).toUpperCase();
   const pawBtnHex = (normalizeHex(colors["--paw-btn-color"]) || DEFAULTS["--paw-btn-color"]).toUpperCase();
   const pawInkHex = (normalizeHex(colors["--paw-btn-ink"]) || DEFAULTS["--paw-btn-ink"]).toUpperCase();
+  const pawOpenHex = (normalizeHex(colors["--paw-open-color"]) || DEFAULTS["--paw-open-color"]).toUpperCase();
+  const pawOpenInkHex = (normalizeHex(colors["--paw-open-ink"]) || DEFAULTS["--paw-open-ink"]).toUpperCase();
   const navBgHex = (normalizeHex(colors["--nav-bg"]) || DEFAULTS["--nav-bg"]).toUpperCase();
   const navInkHex = (normalizeHex(colors["--nav-ink"]) || DEFAULTS["--nav-ink"]).toUpperCase();
 
   return (
     <>
       <div className="lp-ce-fab-bar">
-        <button
-          type="button"
-          className={`lp-ce-fab${panelMode === "colors" ? " is-active" : ""}`}
-          aria-expanded={panelMode === "colors"}
-          aria-controls="lp-ce-panel"
-          onClick={() => setPanelMode((m) => (m === "colors" ? null : "colors"))}
-        >
-          <span className="sws">
-            <i style={{ background: "#132F7A" }} />
-            <i style={{ background: "#B87A14" }} />
-            <i style={{ background: "#1C4B30" }} />
-            <i style={{ background: "#B82942" }} />
-          </span>
-          <span>Colors</span>
-        </button>
-
-        <button
-          type="button"
-          className={`lp-ce-fab${panelMode === "wood" ? " is-active" : ""}`}
-          aria-expanded={panelMode === "wood"}
-          aria-controls="lp-ce-panel"
-          onClick={() => setPanelMode((m) => (m === "wood" ? null : "wood"))}
-        >
-          <span
-            className="lp-ce-fab-dot"
-            style={{ background: woodBg.visible ? woodBg.color : "#888" }}
-          />
-          <span>Wood BG</span>
-        </button>
-
-        <button
-          type="button"
-          className={`lp-ce-fab${panelMode === "shadow" ? " is-active" : ""}`}
-          aria-expanded={panelMode === "shadow"}
-          aria-controls="lp-ce-panel"
-          onClick={() => setPanelMode((m) => (m === "shadow" ? null : "shadow"))}
-        >
-          <span
-            className="lp-ce-fab-dot"
-            style={{
-              background: cardShadow.enabled ? cardShadow.color : "#888",
-              boxShadow: cardShadow.enabled ? "0 2px 6px rgba(0,0,0,0.65)" : "none",
-            }}
-          />
-          <span>Shadow</span>
-        </button>
-
-        <button
-          type="button"
-          className={`lp-ce-fab${panelMode === "paws" ? " is-active" : ""}`}
-          aria-expanded={panelMode === "paws"}
-          aria-controls="lp-ce-panel"
-          onClick={() => {
-            setActiveVar("--paws-color");
-            setPanelMode((m) => (m === "paws" ? null : "paws"));
-          }}
-        >
-          <span className="lp-ce-fab-dot" style={{ background: pawsHex }} />
-          <span>Paws</span>
-        </button>
-
         <button
           type="button"
           className={`lp-ce-fab${panelMode === "dev" ? " is-active" : ""}`}
@@ -1059,12 +1140,18 @@ export function ColorStudio() {
               {panelMode === "wood"
                 ? "Woodgrain Background"
                 : panelMode === "shadow"
-                ? "Card Shadow Controls"
-                : panelMode === "paws"
-                ? "Paw Color & Opacity"
-                : panelMode === "dev"
-                ? "Dev Pages & Tools"
-                : "Color Studio"}
+                  ? "Card Shadow Controls"
+                  : panelMode === "navShadow"
+                    ? "Nav Bar Shadow"
+                    : panelMode === "pawMenu"
+                      ? "Paw Menu Button (≡ / ×)"
+                      : panelMode === "mnavType"
+                        ? "Mobile Nav Font Sizes"
+                        : panelMode === "paws"
+                        ? "Paw Color & Opacity"
+                        : panelMode === "dev"
+                          ? "Dev Pages & Tools"
+                          : "Color Studio"}
             </strong>
             <button
               type="button"
@@ -1078,51 +1165,51 @@ export function ColorStudio() {
 
           {/* Sticky Brand Color System Swatch Picker (shown in Color Studio mode) */}
           {panelMode === "colors" && (
-          <div className="lp-ce-sys">
-            <div className="lp-ce-sys-top">
-              <div className="lp-ce-tabs" role="tablist" aria-label="Palette shade family">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={paletteTab === "darker"}
-                  className={`lp-ce-tab${paletteTab === "darker" ? " is-active" : ""}`}
-                  onClick={() => setPaletteTab("darker")}
-                >
-                  Darker Tones (12)
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={paletteTab === "bright"}
-                  className={`lp-ce-tab${paletteTab === "bright" ? " is-active" : ""}`}
-                  onClick={() => setPaletteTab("bright")}
-                >
-                  Original (11)
-                </button>
-              </div>
-              <span className="lp-ce-target">
-                Target: <strong>{LABEL_BY_VAR[activeVar] || activeVar}</strong>
-              </span>
-            </div>
-            <div className="lp-ce-sys-grid">
-              {visibleSwatches.map((sw) => {
-                const isSelected = activeHex === sw.hex;
-                return (
+            <div className="lp-ce-sys">
+              <div className="lp-ce-sys-top">
+                <div className="lp-ce-tabs" role="tablist" aria-label="Palette shade family">
                   <button
-                    key={sw.hex}
                     type="button"
-                    className={`lp-ce-sw-card${isSelected ? " is-active" : ""}`}
-                    title={`${sw.name} (${sw.hex}) — ${sw.role}`}
-                    onClick={() => updateVar(activeVar, sw.hex)}
+                    role="tab"
+                    aria-selected={paletteTab === "darker"}
+                    className={`lp-ce-tab${paletteTab === "darker" ? " is-active" : ""}`}
+                    onClick={() => setPaletteTab("darker")}
                   >
-                    <span className="lp-ce-sw-chip" style={{ background: sw.hex }} />
-                    <span className="lp-ce-sw-name">{sw.name}</span>
-                    <span className="lp-ce-sw-hex">{sw.hex}</span>
+                    Darker Tones (12)
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={paletteTab === "bright"}
+                    className={`lp-ce-tab${paletteTab === "bright" ? " is-active" : ""}`}
+                    onClick={() => setPaletteTab("bright")}
+                  >
+                    Original (11)
+                  </button>
+                </div>
+                <span className="lp-ce-target">
+                  Target: <strong>{LABEL_BY_VAR[activeVar] || activeVar}</strong>
+                </span>
+              </div>
+              <div className="lp-ce-sys-grid">
+                {visibleSwatches.map((sw) => {
+                  const isSelected = activeHex === sw.hex;
+                  return (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      className={`lp-ce-sw-card${isSelected ? " is-active" : ""}`}
+                      title={`${sw.name} (${sw.hex}) — ${sw.role}`}
+                      onClick={() => updateVar(activeVar, sw.hex)}
+                    >
+                      <span className="lp-ce-sw-chip" style={{ background: sw.hex }} />
+                      <span className="lp-ce-sw-name">{sw.name}</span>
+                      <span className="lp-ce-sw-hex">{sw.hex}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
           )}
 
           <div className="lp-ce-body">
@@ -1738,7 +1825,7 @@ export function ColorStudio() {
                     { href: "/checkout", title: "Checkout", desc: "Final step — details, totals and place order" },
 
                     { group: "Internal & design" },
-  { href: "/admin/inventory", label: "Inventory", desc: "Materials, costs, reorder alerts and what you can still build." },
+                    { href: "/admin/inventory", label: "Inventory", desc: "Materials, costs, reorder alerts and what you can still build." },
                     { href: "/playbook", title: "Clinic Playbook", desc: "How to approach clinics — internal, noindex" },
                     { href: "/style-guide", title: "Style Guide", desc: "Color tokens, story cards, typography & form preview" },
                     { href: "/depth-lab", title: "Depth & Shadow Lab", desc: "Compare 8 lighting, bevel, stepped-layer & recessed depth systems live" },
@@ -1838,689 +1925,1307 @@ export function ColorStudio() {
               </div>
             )}
 
-            {panelMode === "colors" && (
-            <div className="lp-ce-grp">
-              <h4>Global Eyebrow Script — Size, Rotation &amp; Position</h4>
-              <div className="lp-ce-sliders">
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-eb-size">Font Size</label>
-                    <output>{eyebrowStyle.size}px</output>
-                  </div>
-                  <input
-                    id="lp-eb-size"
-                    type="range"
-                    min={10}
-                    max={48}
-                    step={1}
-                    value={eyebrowStyle.size}
-                    onChange={(e) => updateEyebrowStyle("size", Number(e.target.value))}
-                  />
-                </div>
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-eb-rot">Rotation</label>
-                    <output>{eyebrowStyle.rot}&deg;</output>
-                  </div>
-                  <input
-                    id="lp-eb-rot"
-                    type="range"
-                    min={-25}
-                    max={25}
-                    step={0.2}
-                    value={eyebrowStyle.rot}
-                    onChange={(e) => updateEyebrowStyle("rot", Number(e.target.value))}
-                  />
-                </div>
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-eb-x">Horizontal Position (X)</label>
-                    <output>{eyebrowStyle.x}px</output>
-                  </div>
-                  <input
-                    id="lp-eb-x"
-                    type="range"
-                    min={-120}
-                    max={200}
-                    step={1}
-                    value={eyebrowStyle.x}
-                    onChange={(e) => updateEyebrowStyle("x", Number(e.target.value))}
-                  />
-                </div>
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-eb-y">Vertical Position (Y)</label>
-                    <output>{eyebrowStyle.y}px</output>
-                  </div>
-                  <input
-                    id="lp-eb-y"
-                    type="range"
-                    min={-60}
-                    max={60}
-                    step={1}
-                    value={eyebrowStyle.y}
-                    onChange={(e) => updateEyebrowStyle("y", Number(e.target.value))}
-                  />
-                </div>
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-eb-mb">Bottom Spacing</label>
-                    <output>{eyebrowStyle.mb}px</output>
-                  </div>
-                  <input
-                    id="lp-eb-mb"
-                    type="range"
-                    min={-16}
-                    max={48}
-                    step={1}
-                    value={eyebrowStyle.mb}
-                    onChange={(e) => updateEyebrowStyle("mb", Number(e.target.value))}
-                  />
-                </div>
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-eb-ls">Letter Spacing</label>
-                    <output>{(eyebrowStyle.ls / 100).toFixed(2)}em</output>
-                  </div>
-                  <input
-                    id="lp-eb-ls"
-                    type="range"
-                    min={-4}
-                    max={30}
-                    step={1}
-                    value={eyebrowStyle.ls}
-                    onChange={(e) => updateEyebrowStyle("ls", Number(e.target.value))}
-                  />
-                </div>
-              </div>
-            </div>
-            )}
-
-            {panelMode !== "dev" && (
-            <>
-            {panelMode === "colors" && (
-            <div className="lp-ce-grp">
-              <h4>Quick Presets (Click to Preview Full Site)</h4>
-              <div className="lp-ce-presets">
-                {Object.keys(PRESETS).map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className="lp-ce-pre"
-                    onClick={() => applyPreset(name)}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            </div>
-            )}
-
-            <div className="lp-ce-grp">
-              <h4>Card Corner Paws — Color, Opacity, Size &amp; Position</h4>
-              <div className="lp-ce-sliders">
-                <label className="lp-ce-toggle">
-                  <span>Show Card Corner Paws</span>
+            {panelMode === "navShadow" && (
+              <div className="lp-ce-grp">
+                <h4>Scrolled Nav Bar Shadow</h4>
+                <label className="lp-ce-toggle" style={{ marginBottom: 12 }}>
+                  <span>Show Shadow on Scroll</span>
                   <input
                     type="checkbox"
-                    checked={cardPaws.visible}
-                    onChange={(e) => updateCardPaws("visible", e.target.checked)}
+                    checked={navShadow.enabled}
+                    onChange={(e) => updateNavShadow("enabled", e.target.checked)}
                   />
                 </label>
 
-                <div
-                  className={`lp-ce-item${activeVar === "--card-paws-color" ? " is-selected" : ""}`}
-                  onClick={() => setActiveVar("--card-paws-color")}
-                >
-                  <div className="lp-ce-row">
-                    <label htmlFor="lp-card-paws-color">Card Paws Color</label>
-                    <input
-                      id="lp-card-paws-color"
-                      type="color"
-                      value={cardPawsHex}
-                      onFocus={() => setActiveVar("--card-paws-color")}
-                      onChange={(e) => updateVar("--card-paws-color", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={textDrafts["--card-paws-color"] ?? cardPawsHex}
-                      aria-label="Card corner paws color hex"
-                      onFocus={() => setActiveVar("--card-paws-color")}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setTextDrafts((d) => ({ ...d, "--card-paws-color": raw }));
-                        const hex = normalizeHex(raw);
-                        if (hex) updateVar("--card-paws-color", hex);
-                      }}
-                      onBlur={() =>
-                        setTextDrafts((d) => ({ ...d, "--card-paws-color": cardPawsHex }))
-                      }
-                    />
-                  </div>
-                  <div className="lp-ce-mini-sws" aria-label="Quick card paws colors">
-                    {PAW_QUICK_SWATCHES.map((sw) => (
-                      <button
-                        key={sw.hex}
-                        type="button"
-                        className={`lp-ce-mini-dot${cardPawsHex === sw.hex ? " is-active" : ""}`}
-                        style={{ background: sw.hex }}
-                        title={`${sw.name} (${sw.hex})`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateVar("--card-paws-color", sw.hex);
+                <div className="lp-ce-sliders">
+                  <div className="lp-ce-item">
+                    <div className="lp-ce-row">
+                      <label htmlFor="lp-ns-color">Shadow Color</label>
+                      <input
+                        id="lp-ns-color"
+                        type="color"
+                        value={navShadow.color}
+                        onChange={(e) => updateNavShadow("color", e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        value={navShadow.color.toUpperCase()}
+                        aria-label="Nav shadow color hex"
+                        onChange={(e) => {
+                          const hex = normalizeHex(e.target.value);
+                          if (hex) updateNavShadow("color", hex);
                         }}
                       />
-                    ))}
+                    </div>
+                    <div className="lp-ce-mini-sws" aria-label="Quick nav shadow colors">
+                      {SHADOW_SWATCHES.map((sw) => (
+                        <button
+                          key={sw.hex}
+                          type="button"
+                          className={`lp-ce-mini-dot${
+                            navShadow.color.toUpperCase() === sw.hex ? " is-active" : ""
+                          }`}
+                          style={{ background: sw.hex }}
+                          title={`${sw.label} (${sw.hex})`}
+                          onClick={() => updateNavShadow("color", sw.hex)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-ns-opacity">Shadow Opacity</label>
+                      <output>{navShadow.opacity}%</output>
+                    </div>
+                    <input
+                      id="lp-ns-opacity"
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={navShadow.opacity}
+                      onChange={(e) => updateNavShadow("opacity", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-ns-y">Vertical Offset (Y)</label>
+                      <output>{navShadow.y}px</output>
+                    </div>
+                    <input
+                      id="lp-ns-y"
+                      type="range"
+                      min={0}
+                      max={40}
+                      value={navShadow.y}
+                      onChange={(e) => updateNavShadow("y", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-ns-blur">Blur Radius</label>
+                      <output>{navShadow.blur}px</output>
+                    </div>
+                    <input
+                      id="lp-ns-blur"
+                      type="range"
+                      min={0}
+                      max={90}
+                      value={navShadow.blur}
+                      onChange={(e) => updateNavShadow("blur", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-ns-spread">Spread</label>
+                      <output>{navShadow.spread}px</output>
+                    </div>
+                    <input
+                      id="lp-ns-spread"
+                      type="range"
+                      min={-15}
+                      max={20}
+                      value={navShadow.spread}
+                      onChange={(e) => updateNavShadow("spread", Number(e.target.value))}
+                    />
                   </div>
                 </div>
 
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-opacity">Opacity</label>
-                    <output>{cardPaws.opacity}%</output>
-                  </div>
-                  <input
-                    id="lp-cp-opacity"
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={cardPaws.opacity}
-                    onChange={(e) => updateCardPaws("opacity", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-tile">Paw Print Scale</label>
-                    <output>{cardPaws.tile}px</output>
-                  </div>
-                  <input
-                    id="lp-cp-tile"
-                    type="range"
-                    min={140}
-                    max={900}
-                    step={10}
-                    value={cardPaws.tile}
-                    onChange={(e) => updateCardPaws("tile", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-width">Area Width</label>
-                    <output>{cardPaws.width}px</output>
-                  </div>
-                  <input
-                    id="lp-cp-width"
-                    type="range"
-                    min={100}
-                    max={760}
-                    step={10}
-                    value={cardPaws.width}
-                    onChange={(e) => updateCardPaws("width", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-height">Area Height</label>
-                    <output>{cardPaws.height}px</output>
-                  </div>
-                  <input
-                    id="lp-cp-height"
-                    type="range"
-                    min={80}
-                    max={520}
-                    step={10}
-                    value={cardPaws.height}
-                    onChange={(e) => updateCardPaws("height", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-top">Top Offset</label>
-                    <output>{cardPaws.top}px</output>
-                  </div>
-                  <input
-                    id="lp-cp-top"
-                    type="range"
-                    min={-140}
-                    max={200}
-                    value={cardPaws.top}
-                    onChange={(e) => updateCardPaws("top", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-right">Right Offset</label>
-                    <output>{cardPaws.right}px</output>
-                  </div>
-                  <input
-                    id="lp-cp-right"
-                    type="range"
-                    min={-140}
-                    max={260}
-                    value={cardPaws.right}
-                    onChange={(e) => updateCardPaws("right", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-rot">Rotation</label>
-                    <output>{cardPaws.rot}&deg;</output>
-                  </div>
-                  <input
-                    id="lp-cp-rot"
-                    type="range"
-                    min={-180}
-                    max={180}
-                    value={cardPaws.rot}
-                    onChange={(e) => updateCardPaws("rot", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-cp-fade">Edge Fade (100% = Sharp)</label>
-                    <output>{cardPaws.fade}%</output>
-                  </div>
-                  <input
-                    id="lp-cp-fade"
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={cardPaws.fade}
-                    onChange={(e) => updateCardPaws("fade", Number(e.target.value))}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="lp-ce-grp">
-              <h4>Nav Drawer — Background &amp; Text Color</h4>
-              <div className="lp-ce-sliders">
-                <div
-                  className={`lp-ce-item${activeVar === "--nav-bg" ? " is-selected" : ""}`}
-                  onClick={() => setActiveVar("--nav-bg")}
+                <code
+                  style={{
+                    display: "block",
+                    marginTop: 12,
+                    padding: "8px 10px",
+                    background: "#161918",
+                    color: "#B9B0A2",
+                    fontSize: "0.72rem",
+                    wordBreak: "break-word",
+                  }}
                 >
-                  <div className="lp-ce-row">
-                    <label htmlFor="lp-nav-bg">Nav Drawer Background</label>
-                    <input
-                      id="lp-nav-bg"
-                      type="color"
-                      value={navBgHex}
-                      onFocus={() => setActiveVar("--nav-bg")}
-                      onChange={(e) => updateVar("--nav-bg", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={textDrafts["--nav-bg"] ?? navBgHex}
-                      aria-label="Nav drawer background hex"
-                      onFocus={() => setActiveVar("--nav-bg")}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setTextDrafts((d) => ({ ...d, "--nav-bg": raw }));
-                        const hex = normalizeHex(raw);
-                        if (hex) updateVar("--nav-bg", hex);
-                      }}
-                      onBlur={() =>
-                        setTextDrafts((d) => ({ ...d, "--nav-bg": navBgHex }))
-                      }
-                    />
-                  </div>
-                  <div className="lp-ce-mini-sws" aria-label="Quick nav drawer backgrounds">
-                    {PAW_QUICK_SWATCHES.map((sw) => (
-                      <button
-                        key={sw.hex}
-                        type="button"
-                        className={`lp-ce-mini-dot${navBgHex === sw.hex ? " is-active" : ""}`}
-                        style={{ background: sw.hex }}
-                        title={`${sw.name} (${sw.hex})`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateVar("--nav-bg", sw.hex);
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div
-                  className={`lp-ce-item${activeVar === "--nav-ink" ? " is-selected" : ""}`}
-                  onClick={() => setActiveVar("--nav-ink")}
-                >
-                  <div className="lp-ce-row">
-                    <label htmlFor="lp-nav-ink">Nav Drawer Text &amp; &times;</label>
-                    <input
-                      id="lp-nav-ink"
-                      type="color"
-                      value={navInkHex}
-                      onFocus={() => setActiveVar("--nav-ink")}
-                      onChange={(e) => updateVar("--nav-ink", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={textDrafts["--nav-ink"] ?? navInkHex}
-                      aria-label="Nav drawer text hex"
-                      onFocus={() => setActiveVar("--nav-ink")}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setTextDrafts((d) => ({ ...d, "--nav-ink": raw }));
-                        const hex = normalizeHex(raw);
-                        if (hex) updateVar("--nav-ink", hex);
-                      }}
-                      onBlur={() =>
-                        setTextDrafts((d) => ({ ...d, "--nav-ink": navInkHex }))
-                      }
-                    />
-                  </div>
-                </div>
+                  --nav-shadow: {buildNavShadowCss(navShadow)};
+                </code>
               </div>
-            </div>
+            )}
 
-            <div className="lp-ce-grp">
-              <h4>Choose Paw Shape (12 Options — Live Preview)</h4>
-              <div className="lp-paw-shape-grid">
-                {PAW_SHAPES.map((s) => (
+            {panelMode === "mnavType" && (
+              <div className="lp-ce-grp">
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    marginBottom: 12,
+                  }}
+                >
+                  <h4 style={{ margin: 0 }}>Mobile Drawer Text</h4>
                   <button
-                    key={s.id}
                     type="button"
-                    className={`lp-paw-shape-card${pawShape === s.id ? " is-active" : ""}`}
                     onClick={() => {
-                      setPawShape(s.id);
-                      savePawShapeId(s.id);
+                      const btn = document.querySelector<HTMLButtonElement>(".hm-paw-trigger");
+                      btn?.click();
+                    }}
+                    style={{
+                      padding: "6px 12px",
+                      background: "#B8924A",
+                      color: "#1F2321",
+                      border: 0,
+                      fontFamily: "var(--display)",
+                      fontSize: "0.78rem",
+                      fontWeight: 900,
+                      letterSpacing: "0.06em",
+                      textTransform: "uppercase",
+                      cursor: "pointer",
                     }}
                   >
-                    <PawShapeSvg
-                      shapeId={s.id}
-                      fill={pawBtnHex}
-                      ink={pawInkHex}
-                      className="lp-paw-shape-thumb"
-                    />
-                    <span>{s.name}</span>
+                    Open / Close Nav
                   </button>
-                ))}
-              </div>
-            </div>
+                </div>
 
-            <div className="lp-ce-grp">
-              <h4>Background Paws — Color, Opacity, Size &amp; Location</h4>
-              <div className="lp-ce-sliders">
-                <label className="lp-ce-toggle">
-                  <span>Show Background Paws</span>
+                <label className="lp-ce-slider">
+                  <span>
+                    Main Link Size <b>{mnavType.linkSize}px</b>
+                  </span>
                   <input
-                    type="checkbox"
-                    checked={bgPaws.visible}
-                    onChange={(e) => updateBgPaws("visible", e.target.checked)}
+                    type="range"
+                    min={16}
+                    max={56}
+                    step={1}
+                    value={mnavType.linkSize}
+                    onChange={(e) => updateMnavType("linkSize", Number(e.target.value))}
                   />
                 </label>
 
-                <div
-                  className={`lp-ce-item${activeVar === "--paws-color" ? " is-selected" : ""}`}
-                  onClick={() => setActiveVar("--paws-color")}
+                <label className="lp-ce-slider">
+                  <span>
+                    Subtitle Size <b>{mnavType.subSize}px</b>
+                  </span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={24}
+                    step={1}
+                    value={mnavType.subSize}
+                    onChange={(e) => updateMnavType("subSize", Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="lp-ce-slider">
+                  <span>
+                    Policy Links Size <b>{mnavType.policySize}px</b>
+                  </span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={22}
+                    step={1}
+                    value={mnavType.policySize}
+                    onChange={(e) => updateMnavType("policySize", Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="lp-ce-slider">
+                  <span>
+                    Top Kicker Size <b>{mnavType.kickerSize}px</b>
+                  </span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={24}
+                    step={1}
+                    value={mnavType.kickerSize}
+                    onChange={(e) => updateMnavType("kickerSize", Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="lp-ce-slider">
+                  <span>
+                    Link Vertical Padding <b>{mnavType.linkPad}px</b>
+                  </span>
+                  <input
+                    type="range"
+                    min={2}
+                    max={28}
+                    step={1}
+                    value={mnavType.linkPad}
+                    onChange={(e) => updateMnavType("linkPad", Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="lp-ce-slider">
+                  <span>
+                    List Gap <b>{mnavType.listGap}px</b>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={28}
+                    step={1}
+                    value={mnavType.listGap}
+                    onChange={(e) => updateMnavType("listGap", Number(e.target.value))}
+                  />
+                </label>
+
+                <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="lp-ce-btn"
+                    onClick={handleCopy}
+                    style={{ flex: 1 }}
+                  >
+                    {copied ? "Copied CSS!" : "Copy CSS"}
+                  </button>
+                  <button
+                    type="button"
+                    className="lp-ce-btn lp-ce-btn-ghost"
+                    onClick={() => {
+                      setMnavType({ ...DEFAULT_MNAV_TYPE });
+                      applyMobileNavType(DEFAULT_MNAV_TYPE);
+                      try {
+                        localStorage.removeItem(MNAV_TYPE_KEY);
+                      } catch {}
+                    }}
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                <code
+                  style={{
+                    display: "block",
+                    marginTop: 10,
+                    padding: "8px 10px",
+                    background: "#161918",
+                    color: "#B9B0A2",
+                    fontSize: "0.72rem",
+                    whiteSpace: "pre-wrap",
+                  }}
                 >
-                  <div className="lp-ce-row">
-                    <label htmlFor="lp-bg-paws-color">Paw Pattern Color</label>
+                  {`--mnav-link-size: ${mnavType.linkSize}px;\n--mnav-sub-size: ${mnavType.subSize}px;\n--mnav-policy-size: ${mnavType.policySize}px;\n--mnav-kicker-size: ${mnavType.kickerSize}px;\n--mnav-link-pad: ${mnavType.linkPad}px;\n--mnav-list-gap: ${mnavType.listGap}px;`}
+                </code>
+              </div>
+            )}
+
+            {panelMode === "pawMenu" && (
+              <div className="lp-ce-grp">
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    marginBottom: 12,
+                  }}
+                >
+                  <h4 style={{ margin: 0 }}>Synced &equiv; / &times; Icon</h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const btn = document.querySelector<HTMLButtonElement>(".hm-paw-trigger");
+                      btn?.click();
+                    }}
+                    style={{
+                      padding: "6px 12px",
+                      background: "#B8924A",
+                      color: "#1F2321",
+                      border: 0,
+                      fontFamily: "var(--display)",
+                      fontSize: "0.78rem",
+                      fontWeight: 900,
+                      letterSpacing: "0.06em",
+                      textTransform: "uppercase",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Toggle &equiv; / &times;
+                  </button>
+                </div>
+
+                <div className="lp-ce-sliders">
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-burger-x">Icon X Offset (Shared &equiv; &amp; &times;)</label>
+                      <output>{pawLayout.burgerX ?? 8}px</output>
+                    </div>
                     <input
-                      id="lp-bg-paws-color"
-                      type="color"
-                      value={pawsHex}
-                      onFocus={() => setActiveVar("--paws-color")}
-                      onChange={(e) => updateVar("--paws-color", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={textDrafts["--paws-color"] ?? pawsHex}
-                      aria-label="Paw pattern color hex"
-                      onFocus={() => setActiveVar("--paws-color")}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setTextDrafts((d) => ({ ...d, "--paws-color": raw }));
-                        const hex = normalizeHex(raw);
-                        if (hex) updateVar("--paws-color", hex);
-                      }}
-                      onBlur={() =>
-                        setTextDrafts((d) => ({ ...d, "--paws-color": pawsHex }))
-                      }
+                      id="lp-pm-burger-x"
+                      type="range"
+                      min={-40}
+                      max={40}
+                      value={pawLayout.burgerX ?? 8}
+                      onChange={(e) => updatePawLayout("burgerX", Number(e.target.value))}
                     />
                   </div>
-                  <div className="lp-ce-mini-sws" aria-label="Quick paw pattern colors">
-                    {PAW_QUICK_SWATCHES.map((sw) => (
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-burger-y">Icon Y Offset (Shared &equiv; &amp; &times;)</label>
+                      <output>{pawLayout.burgerY ?? 17}px</output>
+                    </div>
+                    <input
+                      id="lp-pm-burger-y"
+                      type="range"
+                      min={-40}
+                      max={50}
+                      value={pawLayout.burgerY ?? 17}
+                      onChange={(e) => updatePawLayout("burgerY", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-burger-rot">Hamburger (&equiv;) Rotation</label>
+                      <output>{pawLayout.burgerRot ?? pawLayout.rot}&deg;</output>
+                    </div>
+                    <input
+                      id="lp-pm-burger-rot"
+                      type="range"
+                      min={-180}
+                      max={180}
+                      value={pawLayout.burgerRot ?? pawLayout.rot}
+                      onChange={(e) => updatePawLayout("burgerRot", Number(e.target.value))}
+                    />
+                    <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                       <button
-                        key={sw.hex}
                         type="button"
-                        className={`lp-ce-mini-dot${pawsHex === sw.hex ? " is-active" : ""}`}
-                        style={{ background: sw.hex }}
-                        title={`${sw.name} (${sw.hex})`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateVar("--paws-color", sw.hex);
+                        onClick={() => updatePawLayout("burgerRot", pawLayout.rot)}
+                        style={{
+                          flex: 1,
+                          padding: "5px 8px",
+                          background: "#1F2321",
+                          color: "#EDE4D6",
+                          border: "1px solid #343935",
+                          fontFamily: "var(--display)",
+                          fontSize: "0.72rem",
+                          fontWeight: 800,
+                          letterSpacing: "0.06em",
+                          textTransform: "uppercase",
+                          cursor: "pointer",
                         }}
+                      >
+                        Match Paw ({pawLayout.rot}&deg;)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updatePawLayout("burgerRot", 0)}
+                        style={{
+                          flex: 1,
+                          padding: "5px 8px",
+                          background: "#1F2321",
+                          color: "#EDE4D6",
+                          border: "1px solid #343935",
+                          fontFamily: "var(--display)",
+                          fontSize: "0.72rem",
+                          fontWeight: 800,
+                          letterSpacing: "0.06em",
+                          textTransform: "uppercase",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Level (0&deg;)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-x-rot">Close (&times;) Rotation</label>
+                      <output>{pawLayout.xRot ?? 0}&deg;</output>
+                    </div>
+                    <input
+                      id="lp-pm-x-rot"
+                      type="range"
+                      min={-90}
+                      max={90}
+                      value={pawLayout.xRot ?? 0}
+                      onChange={(e) => updatePawLayout("xRot", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-burger-scale">Icon Scale (&equiv; &amp; &times;)</label>
+                      <output>{pawLayout.burgerScale ?? 100}%</output>
+                    </div>
+                    <input
+                      id="lp-pm-burger-scale"
+                      type="range"
+                      min={60}
+                      max={180}
+                      value={pawLayout.burgerScale ?? 100}
+                      onChange={(e) => updatePawLayout("burgerScale", Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+
+                <h4 style={{ marginTop: 18 }}>Paw Button Position, Size &amp; Rotation</h4>
+                <div className="lp-ce-sliders">
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-top">Top Offset</label>
+                      <output>{pawLayout.top}px</output>
+                    </div>
+                    <input
+                      id="lp-pm-top"
+                      type="range"
+                      min={-60}
+                      max={200}
+                      value={pawLayout.top}
+                      onChange={(e) => updatePawLayout("top", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-right">Right Offset</label>
+                      <output>{pawLayout.right}px</output>
+                    </div>
+                    <input
+                      id="lp-pm-right"
+                      type="range"
+                      min={-60}
+                      max={200}
+                      value={pawLayout.right}
+                      onChange={(e) => updatePawLayout("right", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-size">Paw Size</label>
+                      <output>{pawLayout.size}px</output>
+                    </div>
+                    <input
+                      id="lp-pm-size"
+                      type="range"
+                      min={48}
+                      max={180}
+                      value={pawLayout.size}
+                      onChange={(e) => updatePawLayout("size", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-rot">Paw Rotation</label>
+                      <output>{pawLayout.rot}&deg;</output>
+                    </div>
+                    <input
+                      id="lp-pm-rot"
+                      type="range"
+                      min={-180}
+                      max={180}
+                      value={pawLayout.rot}
+                      onChange={(e) => updatePawLayout("rot", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-opacity">Closed Paw Opacity</label>
+                      <output>{pawLayout.opacity ?? 100}%</output>
+                    </div>
+                    <input
+                      id="lp-pm-opacity"
+                      type="range"
+                      min={10}
+                      max={100}
+                      value={pawLayout.opacity ?? 100}
+                      onChange={(e) => updatePawLayout("opacity", Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+
+                <h4 style={{ marginTop: 18 }}>Open State (Gray Paw Behind &times;)</h4>
+                <div className="lp-ce-sliders">
+                  <div
+                    className={`lp-ce-item${activeVar === "--paw-open-color" ? " is-selected" : ""}`}
+                    onClick={() => setActiveVar("--paw-open-color")}
+                  >
+                    <div className="lp-ce-row">
+                      <label htmlFor="lp-pm-open-color">Open Paw Color</label>
+                      <input
+                        id="lp-pm-open-color"
+                        type="color"
+                        value={pawOpenHex}
+                        onFocus={() => setActiveVar("--paw-open-color")}
+                        onChange={(e) => updateVar("--paw-open-color", e.target.value)}
                       />
+                      <input
+                        type="text"
+                        value={textDrafts["--paw-open-color"] ?? pawOpenHex}
+                        aria-label="Open paw color hex"
+                        onFocus={() => setActiveVar("--paw-open-color")}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setTextDrafts((d) => ({ ...d, "--paw-open-color": raw }));
+                          const hex = normalizeHex(raw);
+                          if (hex) updateVar("--paw-open-color", hex);
+                        }}
+                        onBlur={() =>
+                          setTextDrafts((d) => ({ ...d, "--paw-open-color": pawOpenHex }))
+                        }
+                      />
+                    </div>
+                    <div className="lp-ce-mini-sws" aria-label="Quick open paw gray colors">
+                      {[
+                        { name: "Warm Charcoal Gray", hex: "#5C635F" },
+                        { name: "Slate Gray", hex: "#767D79" },
+                        { name: "Soft Ash", hex: "#9A9F9C" },
+                        { name: "Deep Slate", hex: "#3D4440" },
+                        { name: "Warm Stone", hex: "#B9B0A2" },
+                        { name: "Antique Gold", hex: "#B8924A" },
+                      ].map((sw) => (
+                        <button
+                          key={sw.hex}
+                          type="button"
+                          className={`lp-ce-mini-dot${pawOpenHex === sw.hex ? " is-active" : ""}`}
+                          style={{ background: sw.hex }}
+                          title={`${sw.name} (${sw.hex})`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateVar("--paw-open-color", sw.hex);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-pm-open-opacity">Open Paw Opacity</label>
+                      <output>{pawLayout.openOpacity ?? 35}%</output>
+                    </div>
+                    <input
+                      id="lp-pm-open-opacity"
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={pawLayout.openOpacity ?? 35}
+                      onChange={(e) => updatePawLayout("openOpacity", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div
+                    className={`lp-ce-item${activeVar === "--paw-open-ink" ? " is-selected" : ""}`}
+                    onClick={() => setActiveVar("--paw-open-ink")}
+                  >
+                    <div className="lp-ce-row">
+                      <label htmlFor="lp-pm-open-ink">Close (&times;) Lines Color</label>
+                      <input
+                        id="lp-pm-open-ink"
+                        type="color"
+                        value={pawOpenInkHex}
+                        onFocus={() => setActiveVar("--paw-open-ink")}
+                        onChange={(e) => updateVar("--paw-open-ink", e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        value={textDrafts["--paw-open-ink"] ?? pawOpenInkHex}
+                        aria-label="Close X lines color hex"
+                        onFocus={() => setActiveVar("--paw-open-ink")}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setTextDrafts((d) => ({ ...d, "--paw-open-ink": raw }));
+                          const hex = normalizeHex(raw);
+                          if (hex) updateVar("--paw-open-ink", hex);
+                        }}
+                        onBlur={() =>
+                          setTextDrafts((d) => ({ ...d, "--paw-open-ink": pawOpenInkHex }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {panelMode === "colors" && (
+              <div className="lp-ce-grp">
+                <h4>Global Eyebrow Script — Size, Rotation &amp; Position</h4>
+                <div className="lp-ce-sliders">
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-eb-size">Font Size</label>
+                      <output>{eyebrowStyle.size}px</output>
+                    </div>
+                    <input
+                      id="lp-eb-size"
+                      type="range"
+                      min={10}
+                      max={48}
+                      step={1}
+                      value={eyebrowStyle.size}
+                      onChange={(e) => updateEyebrowStyle("size", Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-eb-rot">Rotation</label>
+                      <output>{eyebrowStyle.rot}&deg;</output>
+                    </div>
+                    <input
+                      id="lp-eb-rot"
+                      type="range"
+                      min={-25}
+                      max={25}
+                      step={0.2}
+                      value={eyebrowStyle.rot}
+                      onChange={(e) => updateEyebrowStyle("rot", Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-eb-x">Horizontal Position (X)</label>
+                      <output>{eyebrowStyle.x}px</output>
+                    </div>
+                    <input
+                      id="lp-eb-x"
+                      type="range"
+                      min={-120}
+                      max={200}
+                      step={1}
+                      value={eyebrowStyle.x}
+                      onChange={(e) => updateEyebrowStyle("x", Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-eb-y">Vertical Position (Y)</label>
+                      <output>{eyebrowStyle.y}px</output>
+                    </div>
+                    <input
+                      id="lp-eb-y"
+                      type="range"
+                      min={-60}
+                      max={60}
+                      step={1}
+                      value={eyebrowStyle.y}
+                      onChange={(e) => updateEyebrowStyle("y", Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-eb-mb">Bottom Spacing</label>
+                      <output>{eyebrowStyle.mb}px</output>
+                    </div>
+                    <input
+                      id="lp-eb-mb"
+                      type="range"
+                      min={-16}
+                      max={48}
+                      step={1}
+                      value={eyebrowStyle.mb}
+                      onChange={(e) => updateEyebrowStyle("mb", Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-eb-ls">Letter Spacing</label>
+                      <output>{(eyebrowStyle.ls / 100).toFixed(2)}em</output>
+                    </div>
+                    <input
+                      id="lp-eb-ls"
+                      type="range"
+                      min={-4}
+                      max={30}
+                      step={1}
+                      value={eyebrowStyle.ls}
+                      onChange={(e) => updateEyebrowStyle("ls", Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {(panelMode === "colors" || panelMode === "paws") && (
+              <>
+            {panelMode === "colors" && (
+                  <div className="lp-ce-grp">
+                    <h4>Quick Presets (Click to Preview Full Site)</h4>
+                    <div className="lp-ce-presets">
+                      {Object.keys(PRESETS).map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          className="lp-ce-pre"
+                          onClick={() => applyPreset(name)}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="lp-ce-grp">
+                  <h4>Card Corner Paws — Color, Opacity, Size &amp; Position</h4>
+                  <div className="lp-ce-sliders">
+                    <label className="lp-ce-toggle">
+                      <span>Show Card Corner Paws</span>
+                      <input
+                        type="checkbox"
+                        checked={cardPaws.visible}
+                        onChange={(e) => updateCardPaws("visible", e.target.checked)}
+                      />
+                    </label>
+
+                    <div
+                      className={`lp-ce-item${activeVar === "--card-paws-color" ? " is-selected" : ""}`}
+                      onClick={() => setActiveVar("--card-paws-color")}
+                    >
+                      <div className="lp-ce-row">
+                        <label htmlFor="lp-card-paws-color">Card Paws Color</label>
+                        <input
+                          id="lp-card-paws-color"
+                          type="color"
+                          value={cardPawsHex}
+                          onFocus={() => setActiveVar("--card-paws-color")}
+                          onChange={(e) => updateVar("--card-paws-color", e.target.value)}
+                        />
+                        <input
+                          type="text"
+                          value={textDrafts["--card-paws-color"] ?? cardPawsHex}
+                          aria-label="Card corner paws color hex"
+                          onFocus={() => setActiveVar("--card-paws-color")}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setTextDrafts((d) => ({ ...d, "--card-paws-color": raw }));
+                            const hex = normalizeHex(raw);
+                            if (hex) updateVar("--card-paws-color", hex);
+                          }}
+                          onBlur={() =>
+                            setTextDrafts((d) => ({ ...d, "--card-paws-color": cardPawsHex }))
+                          }
+                        />
+                      </div>
+                      <div className="lp-ce-mini-sws" aria-label="Quick card paws colors">
+                        {PAW_QUICK_SWATCHES.map((sw) => (
+                          <button
+                            key={sw.hex}
+                            type="button"
+                            className={`lp-ce-mini-dot${cardPawsHex === sw.hex ? " is-active" : ""}`}
+                            style={{ background: sw.hex }}
+                            title={`${sw.name} (${sw.hex})`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateVar("--card-paws-color", sw.hex);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-opacity">Opacity</label>
+                        <output>{cardPaws.opacity}%</output>
+                      </div>
+                      <input
+                        id="lp-cp-opacity"
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={cardPaws.opacity}
+                        onChange={(e) => updateCardPaws("opacity", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-tile">Paw Print Scale</label>
+                        <output>{cardPaws.tile}px</output>
+                      </div>
+                      <input
+                        id="lp-cp-tile"
+                        type="range"
+                        min={140}
+                        max={900}
+                        step={10}
+                        value={cardPaws.tile}
+                        onChange={(e) => updateCardPaws("tile", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-width">Area Width</label>
+                        <output>{cardPaws.width}px</output>
+                      </div>
+                      <input
+                        id="lp-cp-width"
+                        type="range"
+                        min={100}
+                        max={760}
+                        step={10}
+                        value={cardPaws.width}
+                        onChange={(e) => updateCardPaws("width", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-height">Area Height</label>
+                        <output>{cardPaws.height}px</output>
+                      </div>
+                      <input
+                        id="lp-cp-height"
+                        type="range"
+                        min={80}
+                        max={520}
+                        step={10}
+                        value={cardPaws.height}
+                        onChange={(e) => updateCardPaws("height", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-top">Top Offset</label>
+                        <output>{cardPaws.top}px</output>
+                      </div>
+                      <input
+                        id="lp-cp-top"
+                        type="range"
+                        min={-140}
+                        max={200}
+                        value={cardPaws.top}
+                        onChange={(e) => updateCardPaws("top", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-right">Right Offset</label>
+                        <output>{cardPaws.right}px</output>
+                      </div>
+                      <input
+                        id="lp-cp-right"
+                        type="range"
+                        min={-140}
+                        max={260}
+                        value={cardPaws.right}
+                        onChange={(e) => updateCardPaws("right", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-rot">Rotation</label>
+                        <output>{cardPaws.rot}&deg;</output>
+                      </div>
+                      <input
+                        id="lp-cp-rot"
+                        type="range"
+                        min={-180}
+                        max={180}
+                        value={cardPaws.rot}
+                        onChange={(e) => updateCardPaws("rot", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-cp-fade">Edge Fade (100% = Sharp)</label>
+                        <output>{cardPaws.fade}%</output>
+                      </div>
+                      <input
+                        id="lp-cp-fade"
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={cardPaws.fade}
+                        onChange={(e) => updateCardPaws("fade", Number(e.target.value))}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lp-ce-grp">
+                  <h4>Nav Drawer — Background &amp; Text Color</h4>
+                  <div className="lp-ce-sliders">
+                    <div
+                      className={`lp-ce-item${activeVar === "--nav-bg" ? " is-selected" : ""}`}
+                      onClick={() => setActiveVar("--nav-bg")}
+                    >
+                      <div className="lp-ce-row">
+                        <label htmlFor="lp-nav-bg">Nav Drawer Background</label>
+                        <input
+                          id="lp-nav-bg"
+                          type="color"
+                          value={navBgHex}
+                          onFocus={() => setActiveVar("--nav-bg")}
+                          onChange={(e) => updateVar("--nav-bg", e.target.value)}
+                        />
+                        <input
+                          type="text"
+                          value={textDrafts["--nav-bg"] ?? navBgHex}
+                          aria-label="Nav drawer background hex"
+                          onFocus={() => setActiveVar("--nav-bg")}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setTextDrafts((d) => ({ ...d, "--nav-bg": raw }));
+                            const hex = normalizeHex(raw);
+                            if (hex) updateVar("--nav-bg", hex);
+                          }}
+                          onBlur={() =>
+                            setTextDrafts((d) => ({ ...d, "--nav-bg": navBgHex }))
+                          }
+                        />
+                      </div>
+                      <div className="lp-ce-mini-sws" aria-label="Quick nav drawer backgrounds">
+                        {PAW_QUICK_SWATCHES.map((sw) => (
+                          <button
+                            key={sw.hex}
+                            type="button"
+                            className={`lp-ce-mini-dot${navBgHex === sw.hex ? " is-active" : ""}`}
+                            style={{ background: sw.hex }}
+                            title={`${sw.name} (${sw.hex})`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateVar("--nav-bg", sw.hex);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div
+                      className={`lp-ce-item${activeVar === "--nav-ink" ? " is-selected" : ""}`}
+                      onClick={() => setActiveVar("--nav-ink")}
+                    >
+                      <div className="lp-ce-row">
+                        <label htmlFor="lp-nav-ink">Nav Drawer Text &amp; &times;</label>
+                        <input
+                          id="lp-nav-ink"
+                          type="color"
+                          value={navInkHex}
+                          onFocus={() => setActiveVar("--nav-ink")}
+                          onChange={(e) => updateVar("--nav-ink", e.target.value)}
+                        />
+                        <input
+                          type="text"
+                          value={textDrafts["--nav-ink"] ?? navInkHex}
+                          aria-label="Nav drawer text hex"
+                          onFocus={() => setActiveVar("--nav-ink")}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setTextDrafts((d) => ({ ...d, "--nav-ink": raw }));
+                            const hex = normalizeHex(raw);
+                            if (hex) updateVar("--nav-ink", hex);
+                          }}
+                          onBlur={() =>
+                            setTextDrafts((d) => ({ ...d, "--nav-ink": navInkHex }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lp-ce-grp">
+                  <h4>Choose Paw Shape (12 Options — Live Preview)</h4>
+                  <div className="lp-paw-shape-grid">
+                    {PAW_SHAPES.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`lp-paw-shape-card${pawShape === s.id ? " is-active" : ""}`}
+                        onClick={() => {
+                          setPawShape(s.id);
+                          savePawShapeId(s.id);
+                        }}
+                      >
+                        <PawShapeSvg
+                          shapeId={s.id}
+                          fill={pawBtnHex}
+                          ink={pawInkHex}
+                          className="lp-paw-shape-thumb"
+                        />
+                        <span>{s.name}</span>
+                      </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-opacity">Paw Pattern Opacity</label>
-                    <output>{bgPaws.opacity}%</output>
-                  </div>
-                  <input
-                    id="lp-paws-opacity"
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={bgPaws.opacity}
-                    onChange={(e) => updateBgPaws("opacity", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-tile">Paw Print Scale</label>
-                    <output>{bgPaws.tile}px</output>
-                  </div>
-                  <input
-                    id="lp-paws-tile"
-                    type="range"
-                    min={200}
-                    max={1600}
-                    step={10}
-                    value={bgPaws.tile}
-                    onChange={(e) => updateBgPaws("tile", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-width">Area Width</label>
-                    <output>{bgPaws.width}px</output>
-                  </div>
-                  <input
-                    id="lp-paws-width"
-                    type="range"
-                    min={200}
-                    max={1800}
-                    step={10}
-                    value={bgPaws.width}
-                    onChange={(e) => updateBgPaws("width", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-height">Area Height</label>
-                    <output>{bgPaws.height}px</output>
-                  </div>
-                  <input
-                    id="lp-paws-height"
-                    type="range"
-                    min={150}
-                    max={1400}
-                    step={10}
-                    value={bgPaws.height}
-                    onChange={(e) => updateBgPaws("height", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-top">Top Offset</label>
-                    <output>{bgPaws.top}px</output>
-                  </div>
-                  <input
-                    id="lp-paws-top"
-                    type="range"
-                    min={-300}
-                    max={500}
-                    value={bgPaws.top}
-                    onChange={(e) => updateBgPaws("top", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-right">Left Offset</label>
-                    <output>{bgPaws.right}px</output>
-                  </div>
-                  <input
-                    id="lp-paws-right"
-                    type="range"
-                    min={-300}
-                    max={700}
-                    value={bgPaws.right}
-                    onChange={(e) => updateBgPaws("right", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-rot">Rotation</label>
-                    <output>{bgPaws.rot}&deg;</output>
-                  </div>
-                  <input
-                    id="lp-paws-rot"
-                    type="range"
-                    min={-180}
-                    max={180}
-                    value={bgPaws.rot}
-                    onChange={(e) => updateBgPaws("rot", Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paws-fade">Edge Fade (100% = Sharp)</label>
-                    <output>{bgPaws.fade}%</output>
-                  </div>
-                  <input
-                    id="lp-paws-fade"
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={bgPaws.fade}
-                    onChange={(e) => updateBgPaws("fade", Number(e.target.value))}
-                  />
-                </div>
-
-                <label className="lp-ce-toggle">
-                  <span>Repeat Tile Pattern</span>
-                  <input
-                    type="checkbox"
-                    checked={bgPaws.repeat}
-                    onChange={(e) => updateBgPaws("repeat", e.target.checked)}
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="lp-ce-grp">
-              <h4>Dog Paw Nav — Color, Opacity, Size &amp; Location</h4>
-              <div className="lp-ce-sliders">
-                <div
-                  className={`lp-ce-item${activeVar === "--paw-btn-color" ? " is-selected" : ""}`}
-                  onClick={() => setActiveVar("--paw-btn-color")}
-                >
-                  <div className="lp-ce-row">
-                    <label htmlFor="lp-paw-btn-color">Paw Button Color</label>
-                    <input
-                      id="lp-paw-btn-color"
-                      type="color"
-                      value={pawBtnHex}
-                      onFocus={() => setActiveVar("--paw-btn-color")}
-                      onChange={(e) => updateVar("--paw-btn-color", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={textDrafts["--paw-btn-color"] ?? pawBtnHex}
-                      aria-label="Dog paw button color hex"
-                      onFocus={() => setActiveVar("--paw-btn-color")}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setTextDrafts((d) => ({ ...d, "--paw-btn-color": raw }));
-                        const hex = normalizeHex(raw);
-                        if (hex) updateVar("--paw-btn-color", hex);
-                      }}
-                      onBlur={() =>
-                        setTextDrafts((d) => ({ ...d, "--paw-btn-color": pawBtnHex }))
-                      }
-                    />
-                  </div>
-                  <div className="lp-ce-mini-sws" aria-label="Quick dog paw button colors">
-                    {PAW_QUICK_SWATCHES.map((sw) => (
-                      <button
-                        key={sw.hex}
-                        type="button"
-                        className={`lp-ce-mini-dot${pawBtnHex === sw.hex ? " is-active" : ""}`}
-                        style={{ background: sw.hex }}
-                        title={`${sw.name} (${sw.hex})`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateVar("--paw-btn-color", sw.hex);
-                        }}
+                <div className="lp-ce-grp">
+                  <h4>Background Paws — Color, Opacity, Size &amp; Location</h4>
+                  <div className="lp-ce-sliders">
+                    <label className="lp-ce-toggle">
+                      <span>Show Background Paws</span>
+                      <input
+                        type="checkbox"
+                        checked={bgPaws.visible}
+                        onChange={(e) => updateBgPaws("visible", e.target.checked)}
                       />
-                    ))}
+                    </label>
+
+                    <div
+                      className={`lp-ce-item${activeVar === "--paws-color" ? " is-selected" : ""}`}
+                      onClick={() => setActiveVar("--paws-color")}
+                    >
+                      <div className="lp-ce-row">
+                        <label htmlFor="lp-bg-paws-color">Paw Pattern Color</label>
+                        <input
+                          id="lp-bg-paws-color"
+                          type="color"
+                          value={pawsHex}
+                          onFocus={() => setActiveVar("--paws-color")}
+                          onChange={(e) => updateVar("--paws-color", e.target.value)}
+                        />
+                        <input
+                          type="text"
+                          value={textDrafts["--paws-color"] ?? pawsHex}
+                          aria-label="Paw pattern color hex"
+                          onFocus={() => setActiveVar("--paws-color")}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setTextDrafts((d) => ({ ...d, "--paws-color": raw }));
+                            const hex = normalizeHex(raw);
+                            if (hex) updateVar("--paws-color", hex);
+                          }}
+                          onBlur={() =>
+                            setTextDrafts((d) => ({ ...d, "--paws-color": pawsHex }))
+                          }
+                        />
+                      </div>
+                      <div className="lp-ce-mini-sws" aria-label="Quick paw pattern colors">
+                        {PAW_QUICK_SWATCHES.map((sw) => (
+                          <button
+                            key={sw.hex}
+                            type="button"
+                            className={`lp-ce-mini-dot${pawsHex === sw.hex ? " is-active" : ""}`}
+                            style={{ background: sw.hex }}
+                            title={`${sw.name} (${sw.hex})`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateVar("--paws-color", sw.hex);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-opacity">Paw Pattern Opacity</label>
+                        <output>{bgPaws.opacity}%</output>
+                      </div>
+                      <input
+                        id="lp-paws-opacity"
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={bgPaws.opacity}
+                        onChange={(e) => updateBgPaws("opacity", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-tile">Paw Print Scale</label>
+                        <output>{bgPaws.tile}px</output>
+                      </div>
+                      <input
+                        id="lp-paws-tile"
+                        type="range"
+                        min={200}
+                        max={1600}
+                        step={10}
+                        value={bgPaws.tile}
+                        onChange={(e) => updateBgPaws("tile", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-width">Area Width</label>
+                        <output>{bgPaws.width}px</output>
+                      </div>
+                      <input
+                        id="lp-paws-width"
+                        type="range"
+                        min={200}
+                        max={1800}
+                        step={10}
+                        value={bgPaws.width}
+                        onChange={(e) => updateBgPaws("width", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-height">Area Height</label>
+                        <output>{bgPaws.height}px</output>
+                      </div>
+                      <input
+                        id="lp-paws-height"
+                        type="range"
+                        min={150}
+                        max={1400}
+                        step={10}
+                        value={bgPaws.height}
+                        onChange={(e) => updateBgPaws("height", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-top">Top Offset</label>
+                        <output>{bgPaws.top}px</output>
+                      </div>
+                      <input
+                        id="lp-paws-top"
+                        type="range"
+                        min={-300}
+                        max={500}
+                        value={bgPaws.top}
+                        onChange={(e) => updateBgPaws("top", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-right">Left Offset</label>
+                        <output>{bgPaws.right}px</output>
+                      </div>
+                      <input
+                        id="lp-paws-right"
+                        type="range"
+                        min={-300}
+                        max={700}
+                        value={bgPaws.right}
+                        onChange={(e) => updateBgPaws("right", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-rot">Rotation</label>
+                        <output>{bgPaws.rot}&deg;</output>
+                      </div>
+                      <input
+                        id="lp-paws-rot"
+                        type="range"
+                        min={-180}
+                        max={180}
+                        value={bgPaws.rot}
+                        onChange={(e) => updateBgPaws("rot", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paws-fade">Edge Fade (100% = Sharp)</label>
+                        <output>{bgPaws.fade}%</output>
+                      </div>
+                      <input
+                        id="lp-paws-fade"
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={bgPaws.fade}
+                        onChange={(e) => updateBgPaws("fade", Number(e.target.value))}
+                      />
+                    </div>
+
+                    <label className="lp-ce-toggle">
+                      <span>Repeat Tile Pattern</span>
+                      <input
+                        type="checkbox"
+                        checked={bgPaws.repeat}
+                        onChange={(e) => updateBgPaws("repeat", e.target.checked)}
+                      />
+                    </label>
                   </div>
                 </div>
 
-                <div
-                  className={`lp-ce-item${activeVar === "--paw-btn-ink" ? " is-selected" : ""}`}
-                  onClick={() => setActiveVar("--paw-btn-ink")}
-                >
-                  <div className="lp-ce-row">
-                    <label htmlFor="lp-paw-btn-ink">Menu Lines (&equiv;) Color</label>
-                    <input
-                      id="lp-paw-btn-ink"
-                      type="color"
-                      value={pawInkHex}
-                      onFocus={() => setActiveVar("--paw-btn-ink")}
-                      onChange={(e) => updateVar("--paw-btn-ink", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={textDrafts["--paw-btn-ink"] ?? pawInkHex}
-                      aria-label="Dog paw menu lines color hex"
-                      onFocus={() => setActiveVar("--paw-btn-ink")}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setTextDrafts((d) => ({ ...d, "--paw-btn-ink": raw }));
-                        const hex = normalizeHex(raw);
-                        if (hex) updateVar("--paw-btn-ink", hex);
-                      }}
-                      onBlur={() =>
-                        setTextDrafts((d) => ({ ...d, "--paw-btn-ink": pawInkHex }))
-                      }
-                    />
-                  </div>
-                </div>
+                <div className="lp-ce-grp">
+                  <h4>Dog Paw Nav — Color, Opacity, Size &amp; Location</h4>
+                  <div className="lp-ce-sliders">
+                    <div
+                      className={`lp-ce-item${activeVar === "--paw-btn-color" ? " is-selected" : ""}`}
+                      onClick={() => setActiveVar("--paw-btn-color")}
+                    >
+                      <div className="lp-ce-row">
+                        <label htmlFor="lp-paw-btn-color">Paw Button Color</label>
+                        <input
+                          id="lp-paw-btn-color"
+                          type="color"
+                          value={pawBtnHex}
+                          onFocus={() => setActiveVar("--paw-btn-color")}
+                          onChange={(e) => updateVar("--paw-btn-color", e.target.value)}
+                        />
+                        <input
+                          type="text"
+                          value={textDrafts["--paw-btn-color"] ?? pawBtnHex}
+                          aria-label="Dog paw button color hex"
+                          onFocus={() => setActiveVar("--paw-btn-color")}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setTextDrafts((d) => ({ ...d, "--paw-btn-color": raw }));
+                            const hex = normalizeHex(raw);
+                            if (hex) updateVar("--paw-btn-color", hex);
+                          }}
+                          onBlur={() =>
+                            setTextDrafts((d) => ({ ...d, "--paw-btn-color": pawBtnHex }))
+                          }
+                        />
+                      </div>
+                      <div className="lp-ce-mini-sws" aria-label="Quick dog paw button colors">
+                        {PAW_QUICK_SWATCHES.map((sw) => (
+                          <button
+                            key={sw.hex}
+                            type="button"
+                            className={`lp-ce-mini-dot${pawBtnHex === sw.hex ? " is-active" : ""}`}
+                            style={{ background: sw.hex }}
+                            title={`${sw.name} (${sw.hex})`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateVar("--paw-btn-color", sw.hex);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
 
-                <div className="lp-ce-slider">
-                  <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paw-btn-opacity">Paw Button Opacity</label>
+                    <div
+                      className={`lp-ce-item${activeVar === "--paw-btn-ink" ? " is-selected" : ""}`}
+                      onClick={() => setActiveVar("--paw-btn-ink")}
+                    >
+                      <div className="lp-ce-row">
+                        <label htmlFor="lp-paw-btn-ink">Menu Lines (&equiv;) Color</label>
+                        <input
+                          id="lp-paw-btn-ink"
+                          type="color"
+                          value={pawInkHex}
+                          onFocus={() => setActiveVar("--paw-btn-ink")}
+                          onChange={(e) => updateVar("--paw-btn-ink", e.target.value)}
+                        />
+                        <input
+                          type="text"
+                          value={textDrafts["--paw-btn-ink"] ?? pawInkHex}
+                          aria-label="Dog paw menu lines color hex"
+                          onFocus={() => setActiveVar("--paw-btn-ink")}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setTextDrafts((d) => ({ ...d, "--paw-btn-ink": raw }));
+                            const hex = normalizeHex(raw);
+                            if (hex) updateVar("--paw-btn-ink", hex);
+                          }}
+                          onBlur={() =>
+                            setTextDrafts((d) => ({ ...d, "--paw-btn-ink": pawInkHex }))
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="lp-ce-slider">
+                      <div className="lp-ce-slider-top">
+                        <label htmlFor="lp-paw-btn-opacity">Paw Button Opacity</label>
                     <output>{pawLayout.opacity ?? 100}%</output>
                   </div>
                   <input
@@ -2576,7 +3281,7 @@ export function ColorStudio() {
                 </div>
                 <div className="lp-ce-slider">
                   <div className="lp-ce-slider-top">
-                    <label htmlFor="lp-paw-rot">Rotation</label>
+                    <label htmlFor="lp-paw-rot">Paw Rotation</label>
                     <output>{pawLayout.rot}&deg;</output>
                   </div>
                   <input
@@ -2587,6 +3292,173 @@ export function ColorStudio() {
                     value={pawLayout.rot}
                     onChange={(e) => updatePawLayout("rot", Number(e.target.value))}
                   />
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 14,
+                    paddingTop: 12,
+                    borderTop: "1px solid #343935",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: "var(--display)",
+                        fontSize: "0.78rem",
+                        fontWeight: 900,
+                        letterSpacing: "0.1em",
+                        textTransform: "uppercase",
+                        color: "#B8924A",
+                      }}
+                    >
+                      Synced &equiv; / &times; Icon Position &amp; Angle
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const btn = document.querySelector<HTMLButtonElement>(".hm-paw-trigger");
+                        btn?.click();
+                      }}
+                      style={{
+                        padding: "4px 9px",
+                        background: "#B8924A",
+                        color: "#1F2321",
+                        border: 0,
+                        fontFamily: "var(--display)",
+                        fontSize: "0.72rem",
+                        fontWeight: 900,
+                        letterSpacing: "0.06em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Toggle &equiv; / &times;
+                    </button>
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-paw-burger-x">Icon X Offset (Shared &equiv; &amp; &times;)</label>
+                      <output>{pawLayout.burgerX ?? 10}px</output>
+                    </div>
+                    <input
+                      id="lp-paw-burger-x"
+                      type="range"
+                      min={-40}
+                      max={40}
+                      value={pawLayout.burgerX ?? 10}
+                      onChange={(e) => updatePawLayout("burgerX", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-paw-burger-y">Icon Y Offset (Shared &equiv; &amp; &times;)</label>
+                      <output>{pawLayout.burgerY ?? 22}px</output>
+                    </div>
+                    <input
+                      id="lp-paw-burger-y"
+                      type="range"
+                      min={-40}
+                      max={50}
+                      value={pawLayout.burgerY ?? 22}
+                      onChange={(e) => updatePawLayout("burgerY", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-paw-burger-rot">Hamburger (&equiv;) Rotation</label>
+                      <output>{pawLayout.burgerRot ?? pawLayout.rot}&deg;</output>
+                    </div>
+                    <input
+                      id="lp-paw-burger-rot"
+                      type="range"
+                      min={-180}
+                      max={180}
+                      value={pawLayout.burgerRot ?? pawLayout.rot}
+                      onChange={(e) => updatePawLayout("burgerRot", Number(e.target.value))}
+                    />
+                    <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => updatePawLayout("burgerRot", pawLayout.rot)}
+                        style={{
+                          flex: 1,
+                          padding: "4px 6px",
+                          background: "#1F2321",
+                          color: "#EDE4D6",
+                          border: "1px solid #343935",
+                          fontFamily: "var(--display)",
+                          fontSize: "0.7rem",
+                          fontWeight: 800,
+                          letterSpacing: "0.06em",
+                          textTransform: "uppercase",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Match Paw ({pawLayout.rot}&deg;)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updatePawLayout("burgerRot", 0)}
+                        style={{
+                          flex: 1,
+                          padding: "4px 6px",
+                          background: "#1F2321",
+                          color: "#EDE4D6",
+                          border: "1px solid #343935",
+                          fontFamily: "var(--display)",
+                          fontSize: "0.7rem",
+                          fontWeight: 800,
+                          letterSpacing: "0.06em",
+                          textTransform: "uppercase",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Level (0&deg;)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-paw-x-rot">Close (&times;) Rotation</label>
+                      <output>{pawLayout.xRot ?? 0}&deg;</output>
+                    </div>
+                    <input
+                      id="lp-paw-x-rot"
+                      type="range"
+                      min={-90}
+                      max={90}
+                      value={pawLayout.xRot ?? 0}
+                      onChange={(e) => updatePawLayout("xRot", Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="lp-ce-slider">
+                    <div className="lp-ce-slider-top">
+                      <label htmlFor="lp-paw-burger-scale">Icon Scale (&equiv; &amp; &times;)</label>
+                      <output>{pawLayout.burgerScale ?? 100}%</output>
+                    </div>
+                    <input
+                      id="lp-paw-burger-scale"
+                      type="range"
+                      min={60}
+                      max={180}
+                      value={pawLayout.burgerScale ?? 100}
+                      onChange={(e) => updatePawLayout("burgerScale", Number(e.target.value))}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

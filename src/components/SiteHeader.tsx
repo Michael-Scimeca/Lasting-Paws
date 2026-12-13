@@ -7,6 +7,7 @@ import { AccountMenu } from "./AccountMenu";
 import { useLanguage } from "./LanguageProvider";
 import { BrandLogo, useSelectedLogoVariant } from "./BrandLogo";
 import { useCart } from "./CartProvider";
+import { useSession } from "./SessionProvider";
 import type { TranslationKey } from "@/lib/i18n";
 
 interface SiteHeaderProps {
@@ -17,7 +18,6 @@ interface SiteHeaderProps {
 }
 
 const DESKTOP_LINKS: { label?: string; key?: TranslationKey; href: string }[] = [
-  { label: "Shop", href: "/shop" },
   { key: "nav.clinics", href: "/clinics" },
   { key: "nav.faq", href: "/faq" },
 ];
@@ -63,6 +63,7 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const { session } = useSession();
   const logoVariant = useSelectedLogoVariant();
   const resolvedCta = ctaLabel ?? t("nav.startKeepsake");
   const [isScrolled, setIsScrolled] = useState(false);
@@ -95,16 +96,36 @@ export function SiteHeader({
           </PawLink>
           {metaLabel && <span className="bar-meta hide-sm">{metaLabel}</span>}
           <div className="header-mobile-actions">
+            <PawLink
+              href={session ? "/account" : "/signin"}
+              className={`lp-header-profile-btn${pathname === "/account" || pathname.startsWith("/account/") ? " is-active" : ""}`}
+              aria-label={session ? "Your profile" : "Log in"}
+              title={session ? "Your profile" : "Log in"}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="square"
+                strokeLinejoin="miter"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+              </svg>
+            </PawLink>
             <BagButton className="lp-bag-mobile" />
             <PawLink className="btn btn-sm header-mobile-cta nav-cta-btn" href="/shop">
-              {t("nav.startKeepsake")}
+              Start now
             </PawLink>
           </div>
           <nav className="site-nav" aria-label="Primary navigation">
             <div className="nav-links-group">
               {DESKTOP_LINKS.map((item) => {
-                const isCurrent =
-                  item.href === "/shop" ? isShopActive : pathname === item.href;
+                const isCurrent = pathname === item.href;
                 return (
                   <span key={item.href} className="nav-link-slot">
                     <PawLink
@@ -118,7 +139,11 @@ export function SiteHeader({
                 );
               })}
             </div>
-            <PawLink className="btn btn-sm nav-cta-btn" href={ctaHref}>
+            <PawLink
+              className="btn btn-sm nav-cta-btn"
+              href={ctaHref}
+              aria-current={ctaHref === "/shop" && isShopActive ? "page" : undefined}
+            >
               {resolvedCta}
             </PawLink>
             <span className="nav-vrule" aria-hidden="true" />

@@ -16,11 +16,6 @@ export function SiteFooter({
 
   return (
     <footer className="site-footer">
-      <div className="bottom-right-paws" aria-hidden="true">
-        <div className="bottom-right-paws-fill">
-          <div className="bottom-right-paws-core" />
-        </div>
-      </div>
       <div className="wrap">
         <div className="foot-grid">
           <div style={{ maxWidth: 320 }}>

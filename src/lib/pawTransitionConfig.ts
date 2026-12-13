@@ -89,9 +89,34 @@ export interface PawTransitionConfig {
   shake: number;
   streaks: boolean;
   streakOpacity: number;
+
+  // Slow-load playful paw-batting while waiting for a route to load
+  slowLoadEnabled: boolean;
+  slowLoadMaxBats: number; // 1 = once (default), 2..6 = cap, 0 = loop until ready
+  slowLoadDelayMs: number;
+  slowLoadBatMs: number;
+  slowLoadPauseMs: number;
+  slowLoadLungeRatio: number; // 15..60 (% of cycle spent lunging forward)
+  slowLoadRecoilRatio: number; // 0..70 (% of reach kept between bats before reset)
+  slowLoadStartX: number; // -60..20 (% X starting edge for bat)
+  slowLoadPeekVw: number; // -10..65 (% X peak bat reach)
+  slowLoadYOffset: number; // -35..35 (% Y vertical offset from swipe start Y)
+  slowLoadArcY: number; // -20..25 (% Y lift arc during bat)
+  slowLoadAngleBoost: number; // -35..45 deg forward wrist flick on hit
+  slowLoadWindupAngle: number; // -30..20 deg recoil cock-back angle
+  slowLoadScaleBoost: number; // 0..20 (% scale punch on impact)
+  slowLoadPawBlur: number; // 0..10 px motion blur during bat
+  slowLoadContactAt: number; // 5..45 (% of cycle when paw hits the page)
+  slowLoadNudgeVw: number; // 0..24 (% X stubborn page nudge)
+  slowLoadNudgeY: number; // -10..10 (% Y stubborn page bump)
+  slowLoadTiltDeg: number; // 0..8 deg stubborn page tilt on hit
+  slowLoadBounce: number; // 0..45 (% spring-back overshoot)
+  slowLoadPageBlur: number; // 0..6 px subtle page blur on hit
+  slowLoadEscalation: number; // 0..25 (% extra reach/nudge per additional bat)
+  slowLoadForceDelayMs: number; // 0..5000 ms artificial live-site test delay (0 = off)
 }
 
-export const PAW_CONFIG_STORAGE_KEY = "lp_paw_transition_cfg_v11";
+export const PAW_CONFIG_STORAGE_KEY = "lp_paw_transition_cfg_v15";
 export const PAW_CONFIG_EVENT = "lp-paw-config-updated";
 
 export const DEFAULT_PAW_CONFIG: PawTransitionConfig = {
@@ -175,7 +200,145 @@ export const DEFAULT_PAW_CONFIG: PawTransitionConfig = {
   shake: 0,
   streaks: false,
   streakOpacity: 28,
+
+  slowLoadEnabled: true,
+  slowLoadMaxBats: 1,
+  slowLoadDelayMs: 110,
+  slowLoadBatMs: 560,
+  slowLoadPauseMs: 0,
+  slowLoadLungeRatio: 36,
+  slowLoadRecoilRatio: 22,
+  slowLoadStartX: -32,
+  slowLoadPeekVw: 16,
+  slowLoadYOffset: 0,
+  slowLoadArcY: 7,
+  slowLoadAngleBoost: 15,
+  slowLoadWindupAngle: -6,
+  slowLoadScaleBoost: 4,
+  slowLoadPawBlur: 2,
+  slowLoadContactAt: 14,
+  slowLoadNudgeVw: 4.5,
+  slowLoadNudgeY: 0,
+  slowLoadTiltDeg: 1.3,
+  slowLoadBounce: 14,
+  slowLoadPageBlur: 0,
+  slowLoadEscalation: 8,
+  slowLoadForceDelayMs: 0,
 };
+
+export interface SlowLoadPreset {
+  id: string;
+  label: string;
+  desc: string;
+  patch: Partial<PawTransitionConfig>;
+}
+
+export const SLOW_LOAD_PRESETS: SlowLoadPreset[] = [
+  {
+    id: "playful",
+    label: "Playful Tap",
+    desc: "Quick light nudges off the left edge",
+    patch: {
+      slowLoadBatMs: 520,
+      slowLoadPauseMs: 0,
+      slowLoadLungeRatio: 36,
+      slowLoadRecoilRatio: 22,
+      slowLoadStartX: -32,
+      slowLoadPeekVw: 16,
+      slowLoadYOffset: 0,
+      slowLoadArcY: 7,
+      slowLoadAngleBoost: 15,
+      slowLoadWindupAngle: -6,
+      slowLoadScaleBoost: 4,
+      slowLoadPawBlur: 2,
+      slowLoadContactAt: 14,
+      slowLoadNudgeVw: 4.5,
+      slowLoadNudgeY: 0,
+      slowLoadTiltDeg: 1.3,
+      slowLoadBounce: 14,
+      slowLoadPageBlur: 0,
+      slowLoadEscalation: 8,
+    },
+  },
+  {
+    id: "impatient",
+    label: "Impatient Cat",
+    desc: "Rapid escalating bats that hover closer & push harder",
+    patch: {
+      slowLoadBatMs: 390,
+      slowLoadPauseMs: 0,
+      slowLoadLungeRatio: 30,
+      slowLoadRecoilRatio: 44,
+      slowLoadStartX: -28,
+      slowLoadPeekVw: 22,
+      slowLoadYOffset: -4,
+      slowLoadArcY: 10,
+      slowLoadAngleBoost: 22,
+      slowLoadWindupAngle: -10,
+      slowLoadScaleBoost: 7,
+      slowLoadPawBlur: 3,
+      slowLoadContactAt: 12,
+      slowLoadNudgeVw: 7,
+      slowLoadNudgeY: 1,
+      slowLoadTiltDeg: 2.4,
+      slowLoadBounce: 22,
+      slowLoadPageBlur: 1,
+      slowLoadEscalation: 16,
+    },
+  },
+  {
+    id: "heavy",
+    label: "Heavy Shove",
+    desc: "Deep deliberate shoves that rock the stubborn page",
+    patch: {
+      slowLoadBatMs: 760,
+      slowLoadPauseMs: 90,
+      slowLoadLungeRatio: 44,
+      slowLoadRecoilRatio: 16,
+      slowLoadStartX: -34,
+      slowLoadPeekVw: 30,
+      slowLoadYOffset: 2,
+      slowLoadArcY: 5,
+      slowLoadAngleBoost: 18,
+      slowLoadWindupAngle: -12,
+      slowLoadScaleBoost: 9,
+      slowLoadPawBlur: 2.5,
+      slowLoadContactAt: 18,
+      slowLoadNudgeVw: 11.5,
+      slowLoadNudgeY: 2.5,
+      slowLoadTiltDeg: 3.6,
+      slowLoadBounce: 18,
+      slowLoadPageBlur: 1.5,
+      slowLoadEscalation: 10,
+    },
+  },
+  {
+    id: "peek",
+    label: "Gentle Poke",
+    desc: "Subtle edge peeks with a tiny spring bounce",
+    patch: {
+      slowLoadBatMs: 620,
+      slowLoadPauseMs: 120,
+      slowLoadLungeRatio: 38,
+      slowLoadRecoilRatio: 12,
+      slowLoadStartX: -34,
+      slowLoadPeekVw: 8,
+      slowLoadYOffset: 4,
+      slowLoadArcY: 4,
+      slowLoadAngleBoost: 10,
+      slowLoadWindupAngle: -3,
+      slowLoadScaleBoost: 2,
+      slowLoadPawBlur: 1,
+      slowLoadContactAt: 16,
+      slowLoadNudgeVw: 2.5,
+      slowLoadNudgeY: 0,
+      slowLoadTiltDeg: 0.7,
+      slowLoadBounce: 10,
+      slowLoadPageBlur: 0,
+      slowLoadEscalation: 4,
+    },
+  },
+];
 
 export interface PawPushExample {
   id: number;
@@ -776,16 +939,263 @@ export function computePawPushFrame(
 }
 
 /**
+ * Computes a single frame of the playful "trying to paw the stubborn page"
+ * batting loop while a slow route is still loading.
+ * At u = 0 and u = 1, the paw & page match computePawPushFrame(0, cfg) exactly
+ * so once the new route is ready, the very next swipe flows seamlessly with zero pop!
+ */
+export function computePawWaitingBatFrame(
+  rawU: number,
+  cfg: PawTransitionConfig,
+  opts: { reverse?: boolean; attemptIndex?: number } = {}
+): ReturnType<typeof computePawPushFrame> {
+  const u = Math.max(0, Math.min(1, rawU));
+  const f0 = computePawPushFrame(0, cfg, { reverse: false });
+
+  const attempt = Math.max(0, opts.attemptIndex ?? 0);
+  const escPerBat = Math.max(0, Math.min(25, cfg.slowLoadEscalation ?? 8)) / 100;
+  // Cap escalation at +65% so even long waits stay controlled and playful
+  const escMult = 1 + Math.min(0.65, attempt * escPerBat);
+
+  const baseStartX = cfg.slowLoadStartX ?? cfg.pawStartX ?? -32;
+  const baseStartY = (cfg.pawStartY ?? 78) + (cfg.pawY ?? 0) + (cfg.slowLoadYOffset ?? 0);
+  const baseAngle = cfg.pawAngle ?? -10;
+
+  const rawPeekX = cfg.slowLoadPeekVw ?? 16;
+  const reachDelta = Math.max(8, (rawPeekX - baseStartX) * escMult);
+  const peekX = Math.min(72, baseStartX + reachDelta);
+
+  const nudgeX = Math.min(32, Math.max(0, (cfg.slowLoadNudgeVw ?? 4.5) * escMult));
+  const nudgeY = (cfg.slowLoadNudgeY ?? 0) * escMult;
+  const maxTilt = Math.min(10, Math.max(0, (cfg.slowLoadTiltDeg ?? 1.3) * escMult));
+  const tiltSign = cfg.oldTilt ? Math.sign(cfg.oldTilt) : 1;
+
+  const arcY = cfg.slowLoadArcY ?? 7;
+  const angleBoost = cfg.slowLoadAngleBoost ?? 15;
+  const windupAngle = cfg.slowLoadWindupAngle ?? -6;
+  const scaleBoost = (cfg.slowLoadScaleBoost ?? 4) / 100;
+  const maxPawBlur = cfg.slowLoadPawBlur ?? 2;
+  const maxPageBlur = cfg.slowLoadPageBlur ?? 0;
+  const bounceAmt = (cfg.slowLoadBounce ?? 14) / 100;
+
+  const lungeEnd = Math.max(0.16, Math.min(0.6, (cfg.slowLoadLungeRatio ?? 36) / 100));
+  const contactStart = Math.max(0.04, Math.min(lungeEnd - 0.05, (cfg.slowLoadContactAt ?? 14) / 100));
+  const recoilEnd = Math.min(0.92, lungeEnd + (1 - lungeEnd) * 0.66);
+  const recoilFrac = Math.max(0, Math.min(0.7, (cfg.slowLoadRecoilRatio ?? 22) / 100));
+  const recoilX = baseStartX + (peekX - baseStartX) * recoilFrac;
+
+  let pawX = baseStartX;
+  let pawY = baseStartY;
+  let pawAngle = baseAngle;
+  let pawScale = 1;
+  let pawBlur = 0;
+  let oldX = 0;
+  let oldY = 0;
+  let oldTilt = 0;
+  let oldBlur = 0;
+
+  if (u <= lungeEnd) {
+    // Forward playful bat lunge!
+    const k = easeOutCubic(u / lungeEnd);
+    pawX = baseStartX + (peekX - baseStartX) * k;
+    pawY = baseStartY - Math.sin(k * Math.PI) * arcY;
+    pawAngle = baseAngle + angleBoost * k;
+    pawScale = 1 + scaleBoost * Math.sin(k * Math.PI);
+    pawBlur = Math.sin(k * Math.PI) * maxPawBlur;
+
+    // Contact & nudge once paw hits the edge
+    if (u >= contactStart) {
+      const c = easeOutCubic((u - contactStart) / Math.max(0.01, lungeEnd - contactStart));
+      oldX = nudgeX * c;
+      oldY = nudgeY * c;
+      oldTilt = tiltSign * maxTilt * c;
+      oldBlur = Math.sin(c * Math.PI) * maxPageBlur;
+    }
+  } else if (u <= recoilEnd) {
+    // Stubborn page springs back to 0 while paw recoils off it
+    const k = easeInOutCubic((u - lungeEnd) / Math.max(0.01, recoilEnd - lungeEnd));
+    pawX = peekX + (recoilX - peekX) * k;
+    pawY = baseStartY + Math.sin(k * Math.PI) * (arcY * 0.55);
+    pawAngle = baseAngle + angleBoost * (1 - k) + windupAngle * k;
+    pawBlur = Math.sin(k * Math.PI) * (maxPawBlur * 0.55);
+
+    // Slight damped spring bounce on the stubborn old page
+    const back = 1 - k;
+    const bounce = Math.sin(k * Math.PI * 1.5) * bounceAmt * (1 - k);
+    oldX = Math.max(0, nudgeX * (back + bounce));
+    oldY = nudgeY * back;
+    oldTilt = tiltSign * maxTilt * back;
+    oldBlur = Math.sin(k * Math.PI) * (maxPageBlur * 0.45);
+  } else {
+    // Smooth wind-up right into exact computePawPushFrame(0) coordinates so the full swipe launches with ZERO jump
+    const k = easeInOutCubic((u - recoilEnd) / Math.max(0.01, 1 - recoilEnd));
+    pawX = recoilX + (f0.pawX - recoilX) * k;
+    pawY = baseStartY + (f0.pawY - baseStartY) * k;
+    pawAngle = baseAngle + windupAngle * (1 - k) + (f0.pawAngle - baseAngle) * k;
+    oldX = 0;
+    oldY = 0;
+    oldTilt = 0;
+    oldBlur = 0;
+  }
+
+  const pawOpacity = 1;
+  const newX = f0.newX;
+  const seamX = 100 + newX;
+
+  if (opts.reverse) {
+    return {
+      ...f0,
+      t: u,
+      seamX: 100 - seamX,
+      newX: -newX,
+      oldX: -oldX,
+      oldY,
+      oldTilt: -oldTilt,
+      oldBlur,
+      pawX: 100 - pawX,
+      pawY,
+      pawAngle: -pawAngle,
+      pawScale,
+      pawOpacity,
+      pawBlur,
+    };
+  }
+
+  return {
+    ...f0,
+    t: u,
+    seamX,
+    newX,
+    oldX,
+    oldY,
+    oldTilt,
+    oldBlur,
+    pawX,
+    pawY,
+    pawAngle,
+    pawScale,
+    pawOpacity,
+    pawBlur,
+  };
+}
+
+/**
+ * Computes a continuous, unbroken, always-moving "cat pushing against a stubborn loading page"
+ * frame for ANY load duration (200ms -> 5000ms+).
+ * - Never finishes early and disappears off-screen while loading.
+ * - Never freezes dead still at an asymptote (uses continuous weighted push-and-give motion).
+ * - Hands off cleanly into the full swipe with zero dead gap the instant the page is ready.
+ */
+export function computePawFluidLoadingFrame(
+  elapsedMs: number,
+  cfg: PawTransitionConfig,
+  opts: { reverse?: boolean } = {}
+): ReturnType<typeof computePawPushFrame> {
+  const f0 = computePawPushFrame(0, cfg, { reverse: false });
+  const tSec = Math.max(0, elapsedMs / 1000);
+  const batSec = Math.max(0.28, (cfg.slowLoadBatMs ?? 560) / 1000);
+
+  const baseStartX = cfg.slowLoadStartX ?? cfg.pawStartX ?? -32;
+  const baseStartY = (cfg.pawStartY ?? 78) + (cfg.pawY ?? 0) + (cfg.slowLoadYOffset ?? 0);
+  const baseAngle = cfg.pawAngle ?? -10;
+
+  const peekX = Math.min(72, Math.max(baseStartX + 10, cfg.slowLoadPeekVw ?? 16));
+  const nudgeX = Math.min(32, Math.max(1.5, cfg.slowLoadNudgeVw ?? 4.5));
+  const nudgeY = cfg.slowLoadNudgeY ?? 0;
+  const maxTilt = Math.min(10, Math.max(0.4, cfg.slowLoadTiltDeg ?? 1.3));
+  const tiltSign = cfg.oldTilt ? Math.sign(cfg.oldTilt) : 1;
+  const arcY = cfg.slowLoadArcY ?? 7;
+  const angleBoost = cfg.slowLoadAngleBoost ?? 15;
+  const scaleBoost = (cfg.slowLoadScaleBoost ?? 4) / 100;
+  const maxPawBlur = cfg.slowLoadPawBlur ?? 2;
+  const maxPageBlur = cfg.slowLoadPageBlur ?? 0;
+
+  // Phase 1: Smooth entry glide onto the edge (0 -> entrySec)
+  const entrySec = Math.max(0.18, Math.min(0.32, batSec * 0.45));
+  const entryK = easeOutCubic(Math.min(1, tSec / entrySec));
+
+  // Phase 2: Continuous weighted cat-paw pushing rhythm while the page is still loading.
+  // Never converges to zero velocity: the paw visibly pushes, eases slightly, and pushes deeper!
+  const afterEntrySec = Math.max(0, tSec - entrySec * 0.65);
+  const cycleHz = 1 / Math.max(0.48, batSec * 1.15);
+  // 0..1 smooth push wave (starts at 0 at contact, crests on push, dips gently to re-push)
+  const wave = 0.5 - 0.5 * Math.cos(afterEntrySec * Math.PI * 2 * cycleHz);
+  // Subtle progressive effort lean the longer the page holds out (capped so it stays tasteful)
+  const creep = 1 - Math.exp(-afterEntrySec * 0.55);
+
+  const pushDepth = entryK * (0.62 + 0.38 * wave + 0.24 * creep);
+  const pawX = baseStartX + (peekX - baseStartX) * Math.min(1.38, pushDepth);
+  const pawY =
+    baseStartY -
+    Math.sin(entryK * Math.PI * 0.65) * arcY * 0.8 -
+    wave * (arcY * 0.42);
+  const pawAngle =
+    baseAngle + angleBoost * entryK * (0.65 + 0.45 * wave + 0.15 * creep);
+  const pawScale = 1 + scaleBoost * entryK * (0.45 + 0.55 * wave);
+  const pawBlur =
+    (1 - entryK) * maxPawBlur * 0.8 +
+    Math.abs(Math.sin(afterEntrySec * Math.PI * 2 * cycleHz)) * maxPawBlur * 0.45;
+
+  // Stubborn old page visibly gives & flexes in direct contact with the pushing paw
+  const contactK = easeOutCubic(Math.max(0, Math.min(1, (tSec - entrySec * 0.28) / (entrySec * 0.72))));
+  const pagePush = contactK * (0.48 + 0.52 * wave + 0.32 * creep);
+  const oldX = nudgeX * pagePush;
+  const oldY = nudgeY * pagePush;
+  const oldTilt = tiltSign * maxTilt * pagePush;
+  const oldBlur = Math.abs(Math.sin(afterEntrySec * Math.PI * 2 * cycleHz)) * maxPageBlur * contactK;
+
+  const pawOpacity = 1;
+  const newX = f0.newX;
+  const seamX = 100 + newX;
+
+  if (opts.reverse) {
+    return {
+      ...f0,
+      t: Math.min(0.99, entryK * 0.5 + 0.5 * wave),
+      seamX: 100 - seamX,
+      newX: -newX,
+      oldX: -oldX,
+      oldY,
+      oldTilt: -oldTilt,
+      oldBlur,
+      pawX: 100 - pawX,
+      pawY,
+      pawAngle: -pawAngle,
+      pawScale,
+      pawOpacity,
+      pawBlur,
+    };
+  }
+
+  return {
+    ...f0,
+    t: Math.min(0.99, entryK * 0.5 + 0.5 * wave),
+    seamX,
+    newX,
+    oldX,
+    oldY,
+    oldTilt,
+    oldBlur,
+    pawX,
+    pawY,
+    pawAngle,
+    pawScale,
+    pawOpacity,
+    pawBlur,
+  };
+}
+
+/**
  * Left-to-right position of each route matching the top SiteHeader navigation bar:
  * 0: LASTING PAWS (/) -> 1: FOR CLINICS -> 2: FAQ -> 3: START YOUR KEEPSAKE -> 4: ACCOUNT / SIGN IN
  */
 export function getNavOrderIndex(rawPath: string): number {
   const path = (rawPath || "/").split("?")[0].split("#")[0].replace(/\/+$/, "") || "/";
   if (path === "/") return 0;
-  if (path === "/shop") return 1;
-  if (path.startsWith("/shop/")) return 1.5;
-  if (path === "/clinics") return 2;
-  if (path === "/faq") return 3;
+  if (path === "/clinics") return 1;
+  if (path === "/faq") return 2;
+  if (path === "/shop") return 3;
+  if (path.startsWith("/shop/")) return 3.5;
   if (path === "/order") return 4;
   if (path === "/account" || path.startsWith("/account/") || path === "/signin") return 5;
   if (path === "/bag") return 6;

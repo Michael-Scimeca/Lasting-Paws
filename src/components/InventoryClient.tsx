@@ -109,6 +109,7 @@ export function InventoryClient() {
   const toOrder = rows.filter((r) => r.needsOrder);
   const orderTotal = toOrder.reduce((s, r) => s + r.orderCost, 0);
   const stockValue = rows.reduce((s, r) => s + r.onHand * unitCost(r.m), 0);
+  const estCount = MATERIALS.filter((m) => m.estimated).length;
 
   if (!stock) {
     return (
@@ -134,6 +135,10 @@ export function InventoryClient() {
         <div className="inv-stat">
           <span>Cost to restock</span>
           <strong>{money(orderTotal)}</strong>
+        </div>
+        <div className="inv-stat">
+          <span>Prices to verify</span>
+          <strong className={estCount ? "inv-warn" : "inv-ok"}>{estCount}</strong>
         </div>
         <button
           type="button"
@@ -174,7 +179,15 @@ export function InventoryClient() {
             <tbody>
               {toOrder.map((r) => (
                 <tr key={r.m.id}>
-                  <td>{r.m.name}</td>
+                  <td>
+                    <div className="lp-bom-mat-cell">
+                      {r.m.image && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={r.m.image} alt={r.m.name} className="lp-bom-thumb" />
+                      )}
+                      <span>{r.m.name}</span>
+                    </div>
+                  </td>
                   <td className="inv-bad">
                     {r.onHand} {r.m.unit}
                   </td>
@@ -263,8 +276,16 @@ export function InventoryClient() {
             {rows.map((r) => (
               <tr key={r.m.id} className={r.needsOrder ? "inv-row-bad" : undefined}>
                 <td>
-                  {r.m.name}
-                  {r.m.notes && <span className="inv-sub">{r.m.notes}</span>}
+                  <div className="lp-bom-mat-cell">
+                    {r.m.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.m.image} alt={r.m.name} className="lp-bom-thumb" />
+                    )}
+                    <div>
+                      {r.m.name}
+                      {r.m.notes && <span className="inv-sub">{r.m.notes}</span>}
+                    </div>
+                  </div>
                 </td>
                 <td>
                   <input
@@ -288,7 +309,14 @@ export function InventoryClient() {
                 </td>
                 <td>{r.rop}</td>
                 <td>{Number.isFinite(r.daysLeft) ? `${r.daysLeft}d` : "—"}</td>
-                <td>{money(unitCost(r.m))}</td>
+                <td>
+                  {money(unitCost(r.m))}
+                  {r.m.estimated && (
+                    <span className="lp-est" title="Estimated price — not a checked supplier quote">
+                      est
+                    </span>
+                  )}
+                </td>
                 <td>
                   {r.m.packSize === 1
                     ? money(r.m.packPrice)

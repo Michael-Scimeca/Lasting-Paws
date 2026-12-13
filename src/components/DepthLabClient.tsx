@@ -320,6 +320,8 @@ function buildDepthVars(p: DepthParams): React.CSSProperties {
     "--dl-btn-hover-shadow": hoverDrop,
     "--dl-btn-ghost-shadow": s > 0.2 ? `0 8px 20px rgba(0,0,0,${(0.35 * s).toFixed(2)})` : "none",
     "--dl-ribbon-shadow": ribbonShadow,
+    "--dl-text-shadow":
+      s > 0.35 ? `0 6px 22px rgba(0,0,0,${(0.45 * s).toFixed(2)})` : "none",
   } as React.CSSProperties;
 }
 

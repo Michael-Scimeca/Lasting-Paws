@@ -62,3 +62,4 @@ export async function DELETE(
     return NextResponse.json({ error: "File not found." }, { status: 404 });
   }
 }
+

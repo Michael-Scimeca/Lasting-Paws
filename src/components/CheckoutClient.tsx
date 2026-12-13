@@ -11,41 +11,6 @@ import {
   type PaymentMethod,
   type PaymentPlan,
 } from "@/lib/deposit";
-import {
-  ACCEPT_UPLOAD_ATTR,
-  checkEngravingDimensions,
-  isAllowedUploadType,
-  isHeicOrPdf,
-  MAX_FILE_BYTES,
-  MAX_UPLOAD_FILES,
-  MIN_FILE_BYTES,
-  MIN_LONG_SIDE_PX,
-  MIN_SHORT_SIDE_PX,
-} from "@/lib/uploadValidation";
-
-interface ValidatedUpload {
-  file: File;
-  width?: number;
-  height?: number;
-  quality: "great" | "usable" | "ready";
-}
-
-function readBrowserImageDimensions(file: File): Promise<{ width: number; height: number } | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const img = new window.Image();
-    img.onload = () => {
-      const dims = { width: img.naturalWidth, height: img.naturalHeight };
-      URL.revokeObjectURL(url);
-      resolve(dims);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-    img.src = url;
-  });
-}
 
 const DEFAULT_FREE_SHIP_THRESHOLD = 75;
 
@@ -107,9 +72,9 @@ export function CheckoutClient() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
 
 
-  const [uploads, setUploads] = useState<ValidatedUpload[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadError, setUploadError] = useState("");
+  const [uploadNote, setUploadNote] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -117,13 +82,11 @@ export function CheckoutClient() {
 
   const filePreviews = useMemo(
     () =>
-      uploads.map((u) => ({
-        ...u,
-        url: u.file.type.startsWith("image/") && !isHeicOrPdf(u.file.name, u.file.type)
-          ? URL.createObjectURL(u.file)
-          : null,
+      files.map((f) => ({
+        file: f,
+        url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null,
       })),
-    [uploads]
+    [files]
   );
 
   useEffect(() => {
@@ -134,82 +97,40 @@ export function CheckoutClient() {
     };
   }, [filePreviews]);
 
-  const addIncomingFiles = async (incoming: FileList | File[] | null) => {
+  const addIncomingFiles = (incoming: FileList | File[] | null) => {
     if (!incoming) return;
     const list = Array.from(incoming);
-    setUploadError("");
-    const accepted: ValidatedUpload[] = [];
-    const errors: string[] = [];
-
+    setUploadNote("");
+    const accepted: File[] = [];
     for (const f of list) {
-      if (!isAllowedUploadType(f.name, f.type)) {
-        errors.push(
-          `"${f.name}" isn't a supported type. Use JPG, PNG, WebP, HEIC, or PDF.`
-        );
+      const okType = f.type.startsWith("image/") || f.type === "application/pdf";
+      if (!okType) {
+        setUploadNote("Only image files or PDFs are supported.");
         continue;
       }
-      if (f.size > MAX_FILE_BYTES) {
-        errors.push(`"${f.name}" is over 12 MB. Please upload a smaller copy.`);
+      if (f.size > 12 * 1024 * 1024) {
+        setUploadNote(`"${f.name}" is over 12 MB and was skipped.`);
         continue;
       }
-      if (f.size < MIN_FILE_BYTES) {
-        errors.push(
-          `"${f.name}" is too small (${Math.round(f.size / 1024)} KB) for crisp engraving. Please use an original full-size photo.`
-        );
-        continue;
-      }
-
-      if (isHeicOrPdf(f.name, f.type)) {
-        accepted.push({ file: f, quality: "ready" });
-        continue;
-      }
-
-      const dims = await readBrowserImageDimensions(f);
-      if (!dims) {
-        errors.push(`"${f.name}" couldn't be read as a valid image. Please export as JPG or PNG.`);
-        continue;
-      }
-
-      const check = checkEngravingDimensions(dims.width, dims.height);
-      if (!check.ok) {
-        errors.push(`"${f.name}" is ${check.reason}`);
-        continue;
-      }
-
-      accepted.push({
-        file: f,
-        width: dims.width,
-        height: dims.height,
-        quality: check.quality,
-      });
+      accepted.push(f);
     }
-
-    if (accepted.length > 0) {
-      setUploads((prev) => {
-        const merged = [...prev];
-        for (const item of accepted) {
-          const exists = merged.some(
-            (m) => m.file.name === item.file.name && m.file.size === item.file.size
-          );
-          if (!exists && merged.length < MAX_UPLOAD_FILES) {
-            merged.push(item);
-          }
-        }
-        if (prev.length + accepted.length > MAX_UPLOAD_FILES) {
-          errors.push(`Maximum ${MAX_UPLOAD_FILES} files per order.`);
-        }
-        return merged;
-      });
-    }
-
-    if (errors.length > 0) {
-      setUploadError(errors[0]);
-    }
+    if (accepted.length === 0) return;
+    setFiles((prev) => {
+      const merged = [...prev];
+      for (const f of accepted) {
+        const exists = merged.some((m) => m.name === f.name && m.size === f.size);
+        if (!exists && merged.length < 6) merged.push(f);
+      }
+      if (prev.length + accepted.length > 6) {
+        setUploadNote("Showing up to 6 files (maximum per order).");
+      }
+      return merged;
+    });
   };
 
   const removeFileAt = (idx: number) => {
-    setUploads((prev) => prev.filter((_, i) => i !== idx));
-    setUploadError("");
+    setFiles((prev) => prev.filter((_, i) => i !== idx));
+    setUploadNote("");
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -315,7 +236,7 @@ export function CheckoutClient() {
 
     const body = new FormData();
     body.append("payload", JSON.stringify(payload));
-    uploads.forEach((u) => body.append("files", u.file));
+    files.forEach((f) => body.append("files", f));
 
     setSubmitting(true);
     let orderNum: string;
@@ -588,11 +509,11 @@ export function CheckoutClient() {
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept={ACCEPT_UPLOAD_ATTR}
+                        accept="image/*,application/pdf"
                         multiple
                         className="lp-dropzone-input"
                         onChange={(e) => {
-                          void addIncomingFiles(e.target.files);
+                          addIncomingFiles(e.target.files);
                           e.target.value = "";
                         }}
                       />
@@ -600,23 +521,20 @@ export function CheckoutClient() {
                       <span className="lp-dropzone-copy">
                         {isDragging
                           ? "Drop your photos here"
-                          : uploads.length > 0
-                          ? `Drag & drop more photos here (${uploads.length}/${MAX_UPLOAD_FILES} attached)`
+                          : files.length > 0
+                          ? `Drag & drop more photos here (${files.length}/6 attached)`
                           : "Drag & drop photos here, or click to browse"}
                       </span>
                     </div>
                   </div>
                   <p className="lp-upload-hint">
-                    Accepted: <strong>JPG, PNG, WebP, HEIC, or PDF</strong> &middot; Minimum{" "}
-                    <strong>
-                      {MIN_LONG_SIDE_PX} &times; {MIN_SHORT_SIDE_PX} px
-                    </strong>{" "}
-                    (original phone photos work best) &middot; Up to {MAX_UPLOAD_FILES} files, 12&nbsp;MB each.
-                    For a clay print, lay it next to a ruler.
+                    Daylight, their face filling the frame. For a clay print, lay it next to a ruler.
+                    Up to six files, 12&nbsp;MB each. You can also send them later by reply &mdash;
+                    nothing is cut until you approve the proof.
                   </p>
-                  {uploadError && (
-                    <p className="lp-checkout-error" role="alert" style={{ marginTop: 10 }}>
-                      {uploadError}
+                  {uploadNote && (
+                    <p className="lp-upload-hint" style={{ color: "var(--yellow)" }}>
+                      {uploadNote}
                     </p>
                   )}
                   {filePreviews.length > 0 && (
@@ -627,25 +545,9 @@ export function CheckoutClient() {
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={item.url} alt="" className="lp-upload-thumb" />
                           ) : (
-                            <span className="lp-upload-pdf">
-                              {item.file.name.toLowerCase().endsWith(".pdf") ? "PDF" : "HEIC"}
-                            </span>
+                            <span className="lp-upload-pdf">PDF</span>
                           )}
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <span className="lp-upload-name" style={{ display: "block", marginLeft: 0 }}>
-                              {item.file.name}
-                            </span>
-                            <span className="lp-upload-meta">
-                              {item.width && item.height
-                                ? `${item.width} × ${item.height} px · `
-                                : ""}
-                              {item.quality === "great"
-                                ? "Great resolution for engraving"
-                                : item.quality === "usable"
-                                ? "Usable resolution (higher-res recommended if available)"
-                                : "Verified format · Ready for workshop"}
-                            </span>
-                          </div>
+                          <span className="lp-upload-name">{item.file.name}</span>
                           <span className="lp-upload-size">
                             {(item.file.size / 1024 / 1024).toFixed(1)} MB
                           </span>

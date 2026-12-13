@@ -20,3 +20,4 @@ export async function PATCH(request: Request) {
   const settings = await saveAdminSettings(body);
   return NextResponse.json({ settings });
 }
+

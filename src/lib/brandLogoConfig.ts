@@ -53,7 +53,7 @@ export const DEFAULT_CUSTOM_LOGO_CONFIG: CustomBrandLogoConfig = {
   grainColor: "#1F2321",
   secondaryWoodColor: "#EDE4D6",
 
-  gap: 10,
+  gap: 12,
 
   layout: "stacked",
   topText: "LASTING",

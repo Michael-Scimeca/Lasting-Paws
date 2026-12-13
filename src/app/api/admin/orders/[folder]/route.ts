@@ -124,3 +124,4 @@ export async function DELETE(
   }
   return NextResponse.json({ deleted: true, folder });
 }
+

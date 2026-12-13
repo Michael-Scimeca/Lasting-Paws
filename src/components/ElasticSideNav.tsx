@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { usePawTransition } from "./PawTransitionProvider";
 import { useSession } from "./SessionProvider";
+import { BrandLogo, useSelectedLogoVariant } from "./BrandLogo";
 import { POLICIES, POLICY_ORDER } from "@/data/policies";
 import {
   buildPawFilter,
@@ -32,8 +33,9 @@ const NAV_ITEMS = [
 
 export function ElasticSideNav() {
   const pathname = usePathname();
-  const { navigateWithPaw } = usePawTransition();
+  const { navigateWithPaw, prefetchRoute } = usePawTransition();
   const { session, signOut } = useSession();
+  const logoVariant = useSelectedLogoVariant();
   const [open, setOpen] = useState(false);
   const [shapeId, setShapeId] = useState<PawShapeId>("classic");
 
@@ -42,6 +44,7 @@ export function ElasticSideNav() {
   const pawRef = useRef<HTMLImageElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const mountedRef = useRef(false);
+  const fadeCloseRef = useRef(false);
 
   useEffect(() => {
     setShapeId(loadPawShapeId());
@@ -61,8 +64,16 @@ export function ElasticSideNav() {
   }, []);
 
   useEffect(() => {
+    fadeCloseRef.current = true;
     setOpen(false);
   }, [pathname]);
+
+  // Burn up route load time as soon as the mobile drawer opens
+  useEffect(() => {
+    if (!open) return;
+    NAV_ITEMS.forEach((item) => prefetchRoute(item.href));
+    prefetchRoute(session ? "/account" : "/signin");
+  }, [open, session, prefetchRoute]);
 
   // Frame-synced Cat Paw Pull-In (open) & Push-Out (close) choreography
   useEffect(() => {
@@ -110,6 +121,8 @@ export function ElasticSideNav() {
 
     if (open) {
       // OPEN: Paw reaches in from off-right (124vw), pulls menu drawer into place, then glides back off-right
+      fadeCloseRef.current = false;
+      drawer.style.opacity = "1";
       const totalMs = 760;
       const pullSplit = 0.62;
       backdrop.style.pointerEvents = "auto";
@@ -133,7 +146,7 @@ export function ElasticSideNav() {
 
           paw.style.opacity = "1";
           paw.style.left = `${pawX.toFixed(2)}vw`;
-          paw.style.top = `${pawY.toFixed(2)}vh`;
+          paw.style.top = `calc(${pawY.toFixed(2)}vh + 200px)`;
           paw.style.transform = `translate(-50%, -50%) rotate(${angle.toFixed(2)}deg) scaleX(-1)`;
           paw.style.filter = buildPawFilter(blur, cfg, true);
         } else {
@@ -151,7 +164,7 @@ export function ElasticSideNav() {
 
           paw.style.opacity = "1";
           paw.style.left = `${pawX.toFixed(2)}vw`;
-          paw.style.top = `${pawY.toFixed(2)}vh`;
+          paw.style.top = `calc(${pawY.toFixed(2)}vh + 200px)`;
           paw.style.transform = `translate(-50%, -50%) rotate(${angle.toFixed(2)}deg) scaleX(-1)`;
           paw.style.filter = buildPawFilter(blur, cfg, true);
         }
@@ -165,8 +178,34 @@ export function ElasticSideNav() {
       };
 
       rafRef.current = requestAnimationFrame(step);
+    } else if (fadeCloseRef.current) {
+      // NAVIGATE CLOSE: Smooth opacity fade-out (no drawer paw swipe) so the page transition plays cleanly
+      fadeCloseRef.current = false;
+      const fadeMs = 220;
+      backdrop.style.pointerEvents = "none";
+      paw.style.opacity = "0";
+      drawer.style.transform = "translate3d(0%, 0, 0)";
+
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / fadeMs);
+        const alpha = (1 - easeOutCubic(t)).toFixed(3);
+        drawer.style.opacity = alpha;
+        backdrop.style.opacity = alpha;
+
+        if (t < 1) {
+          rafRef.current = requestAnimationFrame(step);
+        } else {
+          drawer.style.transform = "translate3d(104%, 0, 0)";
+          drawer.style.opacity = "1";
+          backdrop.style.opacity = "0";
+          rafRef.current = null;
+        }
+      };
+
+      rafRef.current = requestAnimationFrame(step);
     } else {
-      // CLOSE: Paw reaches up at the drawer's left edge, then shoves the drawer right off-screen
+      // MANUAL CLOSE (× / backdrop / Escape): Paw reaches up at the drawer's left edge, then shoves it right off-screen
+      drawer.style.opacity = "1";
       const totalMs = 660;
       const reachSplit = 0.28;
       backdrop.style.pointerEvents = "none";
@@ -232,6 +271,7 @@ export function ElasticSideNav() {
   }, [open]);
 
   const handleLinkClick = (href: string) => {
+    fadeCloseRef.current = true;
     setOpen(false);
     navigateWithPaw(href);
   };
@@ -269,10 +309,22 @@ export function ElasticSideNav() {
         aria-label="Site navigation"
         aria-hidden={!open}
       >
+        <button
+          type="button"
+          className="hm-nav-mobile-logo"
+          aria-label="Lasting Paws Home"
+          tabIndex={open ? 0 : -1}
+          onClick={() => handleLinkClick("/")}
+        >
+          <span className="hm-nav-mobile-logo-inner">
+            <BrandLogo variant={logoVariant} scale="header" />
+          </span>
+        </button>
+
         <div className="hm-nav-inner">
           <div className="hm-nav-kicker">Lasting Paws &middot; Schaumburg, IL</div>
           <ul className="hm-nav-list">
-            {NAV_ITEMS.map((item, idx) => {
+            {NAV_ITEMS.map((item) => {
               const isCurrent =
                 item.href === pathname || (item.href === "/" && pathname === "/");
               return (
@@ -284,7 +336,6 @@ export function ElasticSideNav() {
                     tabIndex={open ? 0 : -1}
                     onClick={() => handleLinkClick(item.href)}
                   >
-                    <span className="hm-nav-num">{String(idx + 1).padStart(2, "0")}</span>
                     <span className="hm-nav-text">
                       <strong>{item.label}</strong>
                       <small>{item.sub}</small>
@@ -327,6 +378,7 @@ export function ElasticSideNav() {
                   style={{ width: "100%" }}
                   tabIndex={open ? 0 : -1}
                   onClick={() => {
+                    fadeCloseRef.current = true;
                     setOpen(false);
                     navigateWithPaw("/");
                     signOut();

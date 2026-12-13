@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PawLink } from "@/components/PawTransitionProvider";
 import { ClinicAnswersLab10 } from "@/components/ClinicAnswersLab10";
-import { ReferralCardGallery20 } from "@/components/ReferralCardGallery20";
+import { ClinicsHeroLayouts10 } from "@/components/ClinicsHeroLayouts10";
 
 export const metadata: Metadata = {
   title: "For veterinary teams",
@@ -34,75 +34,8 @@ export default function ClinicsPage() {
       <SiteHeader wrapClass="wrap wrap-clinics" />
 
       <main id="main">
-        {/* 1. HERO: Value proposition + plain ask */}
-        <section className="clinics-hero clinic">
-          <div className="wrap wrap-clinics" style={{ maxWidth: "var(--site-max-w, 1620px)" }}>
-            <div style={{ maxWidth: 1120 }}>
-              <h1>
-                You already give families the paw print.{" "}
-                <span className="accent-gold">We make what it goes in.</span>
-              </h1>
-            </div>
-          </div>
-          <div className="wrap wrap-clinics clinic-grid" style={{ marginTop: 28 }}>
-            <div>
-              <p className="lede">
-                Your team takes the clay impression and sends the family home holding it in a
-                bag. Months later it is still in a drawer, because nothing was made to hold it.
-              </p>
-              <p>
-                We give them somewhere to put it — with no risk to you, no extra work, and
-                nothing that feels like selling in the room.
-              </p>
-              <ul className="ticks" style={{ marginTop: 22 }}>
-                <li>Free referral cards, no prices on them, restocked whenever you ask</li>
-                <li>A clinic edition you can gift under your own name, at wholesale</li>
-                <li>
-                  Cut to fit the clay disc <em>your</em> clinic actually makes
-                </li>
-                <li>One unconditional piece for your lobby or comfort room</li>
-                <li>Thirty-day pilot, no contract, no exclusivity</li>
-                <li>
-                  <strong>No referral fees, commissions or revenue share — ever</strong>
-                </li>
-              </ul>
-            </div>
-
-            <div className="clinic-card" style={{ padding: 0, overflow: "hidden" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/referral-cards/card-33.jpg?v=2"
-                alt="Lasting Paws 4x6 matte charcoal referral card with two-ring blind-impressed clay paw print and QR code"
-                style={{ width: "100%", height: "auto", display: "block" }}
-              />
-              <div className="askbox" style={{ padding: "24px 26px 26px", marginTop: 0 }}>
-                <h3 style={{ marginTop: 0 }}>
-                  All we need is for you to put this <span className="accent-gold">on your counter.</span>
-                </h3>
-                <p>
-                  We&rsquo;ll mail or drop off a free stack of fifty 4&times;6 cards in a small
-                  wooden stand for your front desk or comfort room &mdash; no prices, no contracts,
-                  no client data, and no extra work for your team.
-                </p>
-                <p style={{ marginBottom: 0 }}>
-                  Families scan the QR code only when they&rsquo;re ready, and we cut every
-                  keepsake in Schaumburg to fit the exact clay paw print your clinic already makes.
-                </p>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 22 }}>
-                  <a
-                    className="btn btn-primary"
-                    href="mailto:hello@lastingpaws.example?subject=Clinic%20counter%20cards"
-                  >
-                    Request free counter cards
-                  </a>
-                  <a className="btn btn-ghost" href="/referral-card.pdf" download>
-                    Download printable PDF
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* 1. HERO: 10 Live Layout Options */}
+        <ClinicsHeroLayouts10 />
 
         {/* 2. THE PROGRAM: What clinics actually get */}
         <section>
@@ -180,14 +113,38 @@ export default function ClinicsPage() {
               hands on the day.
             </p>
 
-            <ReferralCardGallery20 />
+            <div className="grid cols-2" style={{ marginTop: 28, gap: 20 }}>
+              <figure style={{ margin: 0 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/referral-cards/card-33.jpg?v=2"
+                  alt="4x6 matte charcoal Lasting Paws referral card front and back with QR code"
+                  style={{ width: "100%", height: "auto", display: "block" }}
+                />
+                <figcaption className="muted" style={{ fontSize: "0.86rem", marginTop: 10 }}>
+                  4&times;6&Prime; matte charcoal card &mdash; front &amp; back with QR code
+                </figcaption>
+              </figure>
+              <figure style={{ margin: 0 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/referral-cards/card-40.jpg?v=2"
+                  alt="Compact dark American walnut business card holder with matching flat 3.5x2 inch Lasting Paws business cards"
+                  style={{ width: "100%", height: "auto", display: "block" }}
+                />
+                <figcaption className="muted" style={{ fontSize: "0.86rem", marginTop: 10 }}>
+                  Matching 3.5&times;2&Prime; business cards in a compact dark walnut counter holder
+                </figcaption>
+              </figure>
+            </div>
 
-            <div className="grid cols-2" style={{ marginTop: 12 }}>
+            <div className="grid cols-2" style={{ marginTop: 28 }}>
               <div className="card">
-                <h3>We&rsquo;ll mail you a stack</h3>
+                <h3>We&rsquo;ll mail a stack &mdash; or drop it off in person</h3>
                 <p>
-                  Fifty cards and a small wooden stand for the front desk, free, restocked whenever
-                  you ask. Email us and they&rsquo;ll go out the same week.
+                  Fifty cards and a small walnut stand for the front desk, free, restocked whenever
+                  you ask. Email us and we&rsquo;ll mail them out the same week, or hand them off in
+                  person if you&rsquo;re nearby in the Chicago suburbs.
                 </p>
                 <p style={{ margin: 0 }}>
                   <a href="mailto:hello@lastingpaws.example?subject=Clinic%20referral%20cards">
