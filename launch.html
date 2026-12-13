@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Launch &amp; search setup — Lasting Paws (internal)</title>
+<style>
+  :root{
+    --bg:#11140f;--panel:#191d16;--panel2:#20251d;--line:#2f362b;--text:#e8e5dc;--muted:#9aa192;
+    --copper:#d79a62;--sage:#8fae8f;--hot:#e0784f;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.65}
+  .wrap{max-width:900px;margin:0 auto;padding:0 22px}
+  h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+  h1{font-size:clamp(1.9rem,4.6vw,2.9rem);line-height:1.12;margin:0 0 .35em}
+  h2{font-size:clamp(1.35rem,3vw,1.85rem);margin:0 0 .5em}
+  h3{font-size:1.06rem;margin:0 0 .3em}
+  p{margin:0 0 1em}
+  a{color:var(--sage)}
+  code{font-family:var(--mono);font-size:.88em;background:var(--panel2);padding:2px 6px;border-radius:3px;color:#e9dcc8}
+  section{padding:46px 0;border-bottom:1px solid var(--line)}
+  .eyebrow{font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--copper);font-weight:700;margin:0 0 1em}
+  .lede{font-size:1.1rem;color:var(--muted)}
+  .muted{color:var(--muted)}
+  header{background:linear-gradient(170deg,#1c2119,#11140f);padding:54px 0 40px;border-bottom:1px solid var(--line)}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:22px;margin:0 0 16px}
+  .panel.ok{border-left:3px solid var(--sage)}
+  .panel.todo{border-left:3px solid var(--copper)}
+  .panel.warn{border-left:3px solid var(--hot)}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  @media(max-width:760px){.g2{grid-template-columns:1fr}}
+
+  ul.done{list-style:none;padding:0;margin:0}
+  ul.done li{padding-left:28px;position:relative;margin-bottom:9px;font-size:.95rem}
+  ul.done li::before{content:"";position:absolute;left:4px;top:.55em;width:10px;height:10px;
+    border-left:2px solid var(--sage);border-bottom:2px solid var(--sage);transform:rotate(-45deg)}
+
+  ol.steps{list-style:none;counter-reset:st;padding:0;margin:0}
+  ol.steps>li{counter-increment:st;position:relative;padding:0 0 28px 54px;border-left:1px solid var(--line);margin-left:16px}
+  ol.steps>li:last-child{border-left-color:transparent;padding-bottom:0}
+  ol.steps>li::before{content:counter(st);position:absolute;left:-17px;top:0;width:34px;height:34px;border-radius:50%;
+    background:var(--panel2);border:1px solid var(--copper);color:var(--copper);
+    display:flex;align-items:center;justify-content:center;font-family:var(--serif)}
+  ol.steps h3{margin-bottom:.2em}
+  ol.steps p{font-size:.95rem;color:var(--muted);margin:0 0 .6em}
+  ol.steps ul{margin:.4em 0 0;padding-left:20px;color:var(--muted);font-size:.93rem}
+  ol.steps ul li{margin-bottom:5px}
+  .tag{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    padding:3px 8px;border-radius:2px;margin-left:8px;vertical-align:middle}
+  .t-you{background:var(--copper);color:#1d1308}
+  .t-done{background:#4a5b42;color:#e4efdf}
+  .t-opt{background:#2a2f26;color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.7rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .scroll{overflow-x:auto}
+  footer{padding:36px 0 50px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">Internal — not part of the public site</p>
+    <h1>Launch and Google search setup</h1>
+    <p class="lede">Everything that can be done in code is done. What's left is the handful of things only you can do, because they need a credit card, a phone, or a verification postcard.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Already built</p>
+    <h2>What's in the code now</h2>
+    <div class="grid g2">
+      <div class="panel ok">
+        <h3>Search &amp; sharing</h3>
+        <ul class="done">
+          <li>Unique title and meta description per page</li>
+          <li>Canonical URLs, robots directives, large-image preview allowed</li>
+          <li>Open Graph and Twitter cards, so a link posted to Facebook or texted to a vet shows a proper preview</li>
+          <li><code>og-image.png</code> at 1200×630, built from the site's own type</li>
+          <li><code>sitemap.xml</code> and <code>robots.txt</code>, with the internal pages blocked</li>
+          <li>SVG favicon and Apple touch icon</li>
+        </ul>
+      </div>
+      <div class="panel ok">
+        <h3>Structured data (JSON-LD)</h3>
+        <ul class="done">
+          <li><strong>LocalBusiness</strong> — Palatine, with the suburbs you serve listed as areaServed</li>
+          <li><strong>ItemList of 6 Products</strong> with real prices, so Google can show them</li>
+          <li><strong>FAQPage</strong> — generated from the actual FAQ markup at build time, so the two can never drift apart</li>
+          <li><strong>Service</strong> + <strong>BreadcrumbList</strong> on the clinics page</li>
+          <li>No review or rating markup — you have no reviews yet, and faking them gets a manual penalty</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel ok">
+      <h3>Accessibility &amp; basics</h3>
+      <p style="margin:0" class="muted">Skip-to-content link, visible focus rings, <code>prefers-reduced-motion</code> honoured, alt text on the card preview, semantic headings, and a 404 page. No fonts or scripts loaded from anyone else's server — the whole site is self-contained, so it loads fast and there's nothing to break.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Do these in order</p>
+    <h2>What only you can do</h2>
+
+    <ol class="steps" style="margin-top:22px">
+      <li>
+        <h3>Buy the domain <span class="tag t-you">You</span></h3>
+        <p>Nothing else on this page works until there's a real address. I checked availability on 12 Dec 2026:</p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Domain</th><th>Status</th><th>Comment</th></tr></thead>
+            <tbody>
+              <tr><td><code>thekeepsakecase.com</code></td><td style="color:var(--sage)">Available</td><td>Your hero product. Strong, ownable, says what it is.</td></tr>
+              <tr><td><code>theclayprint.com</code></td><td style="color:var(--sage)">Available</td><td>Leans into the vet angle — the thing they already hand out.</td></tr>
+              <tr><td><code>pawprintframes.com</code></td><td style="color:var(--sage)">Available</td><td>Plain and searchable, weaker as a brand.</td></tr>
+              <tr><td><code>palatineengraving.com</code></td><td style="color:var(--sage)">Available</td><td>Good for local search, limits you to one town and one craft.</td></tr>
+              <tr><td><code>stillherekeepsakes.com</code></td><td style="color:var(--sage)">Available</td><td>Warm, a bit long to say on the phone.</td></tr>
+              <tr><td><code>goodboyalways.com</code></td><td style="color:var(--sage)">Available</td><td>Lovely, but dog-only — rules out cats and everything else.</td></tr>
+              <tr><td><code>lastingpaws.com</code></td><td style="color:var(--hot)">Premium</td><td>Available only at a premium price. The placeholder name, and generic anyway.</td></tr>
+              <tr><td><code>pawandcollar.com</code></td><td style="color:var(--hot)">Premium</td><td>Same — priced as a premium listing.</td></tr>
+              <tr><td><code>keepsakepaws.com</code> · <code>oakandpaw.com</code></td><td class="muted">Taken</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:12px">Check the name against Etsy and Illinois business records before you commit — several shops sit near "Lasting Paws."</p>
+      </li>
+
+      <li>
+        <h3>Put the site online <span class="tag t-you">You</span></h3>
+        <p>Same as Hofherr: drag the folder onto Netlify, point the domain at it, done. It's plain HTML with no build step, so there's nothing to configure.</p>
+        <ul>
+          <li>Netlify or Cloudflare Pages, free tier is plenty</li>
+          <li>Force HTTPS and the <code>www</code> → bare redirect (or the reverse — just pick one)</li>
+          <li>Then find-and-replace every <code>lastingpaws.example</code> in the code with the real domain, and the placeholder email and phone with yours</li>
+        </ul>
+      </li>
+
+      <li>
+        <h3>Google Business Profile — the one that actually matters <span class="tag t-you">You</span></h3>
+        <p>For a local service business this outranks everything else on this page combined. It's what puts you in the map pack when someone in Arlington Heights searches "pet memorial" at 11pm.</p>
+        <ul>
+          <li>Create it at <a href="https://business.google.com">business.google.com</a></li>
+          <li><strong>Set it up as a service-area business and hide your street address.</strong> You work from home; you do not want your house on a map. Google supports this — list the suburbs you serve instead</li>
+          <li>Primary category: there's no perfect one. Look at <em>Engraver</em>, <em>Gift shop</em> or <em>Pet funeral service</em> and pick by what your buyers would type</li>
+          <li>Verification usually means a postcard or a video call — it can take a couple of weeks, so start it early</li>
+          <li>Photos matter more than text here. Use the real sample pieces from week 1, not renders</li>
+          <li>Fill the Q&amp;A yourself with the real questions from the site's FAQ</li>
+        </ul>
+      </li>
+
+      <li>
+        <h3>Google Search Console <span class="tag t-you">You</span></h3>
+        <ul>
+          <li>Add the property at <a href="https://search.google.com/search-console">search.google.com/search-console</a>, verify by DNS record</li>
+          <li>Submit <code>sitemap.xml</code> — it's already written and sitting at the root</li>
+          <li>Use "Request indexing" on the home page and the clinics page to skip the queue</li>
+          <li>Come back in a month and read the Queries report. It tells you what people actually type, which is usually not what you guessed</li>
+        </ul>
+      </li>
+
+      <li>
+        <h3>Test the structured data <span class="tag t-done">Built</span></h3>
+        <p>The markup is in, but confirm Google parses it once the site is live:</p>
+        <ul>
+          <li><a href="https://search.google.com/test/rich-results">Rich Results Test</a> — paste the live URL</li>
+          <li>Expect FAQ and Product to be recognised. Google doesn't always <em>show</em> FAQ rich results any more, but valid markup still helps it understand the page</li>
+          <li>If you change the FAQ wording on the page, re-run <code>build-seo.py</code> so the schema regenerates from the markup</li>
+        </ul>
+      </li>
+
+      <li>
+        <h3>Bing, and the rest <span class="tag t-opt">Optional</span></h3>
+        <ul>
+          <li>Bing Webmaster Tools imports straight from Search Console in two clicks. Bing also feeds ChatGPT search, which is worth more than it used to be</li>
+          <li>Apple Business Connect if you want to show in Apple Maps</li>
+        </ul>
+      </li>
+
+      <li>
+        <h3>Analytics <span class="tag t-opt">Optional</span></h3>
+        <p>Nothing is tracking right now, which is a deliberate choice — no cookie banner, no consent problem, nothing slowing the page. If you want numbers, use something light like Plausible or Fathom rather than GA4; you want to know how many people hit the order form, not build an ad audience.</p>
+      </li>
+
+      <li>
+        <h3>Be findable in the same way everywhere <span class="tag t-you">You</span></h3>
+        <p>Name, address and phone identical, character for character, wherever they appear — Google Business Profile, the site, Etsy, Facebook, the referral card. Mismatches are the most common reason a small local business doesn't rank.</p>
+      </li>
+
+      <li>
+        <h3>Reviews — the honest way <span class="tag t-you">You</span></h3>
+        <p>Reviews are the strongest local ranking factor you can influence. Ask real customers, once, after you've delivered something they're happy with. Never write them yourself, never offer a discount in exchange — Google filters them and will penalise the profile, and in this market a fake review about someone's dead dog is the worst possible look.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Before you go live</p>
+    <h2>Find and replace</h2>
+    <p class="muted">Placeholders are deliberately obvious so nothing fake slips through. <code>.example</code> is a reserved domain that can never be a real site, so there's no chance of pointing at someone else's business by accident.</p>
+    <div class="scroll" style="margin-top:16px">
+      <table>
+        <thead><tr><th>Placeholder</th><th>Appears in</th><th>Replace with</th></tr></thead>
+        <tbody>
+          <tr><td><code>lastingpaws.example</code></td><td>Every page, sitemap, robots, JSON-LD, both forms, the card</td><td>Your real domain</td></tr>
+          <tr><td><code>hello@lastingpaws.example</code></td><td>Both forms' scripts, footers, the card</td><td>Your real inbox</td></tr>
+          <tr><td><code>(000) 000-0000</code></td><td>Footers, LocalBusiness schema, the card</td><td>A number you'll answer</td></tr>
+          <tr><td><code>60067</code></td><td>LocalBusiness schema</td><td>Your actual ZIP</td></tr>
+          <tr><td>"Lasting Paws"</td><td>Everywhere</td><td>Whatever name you land on</td></tr>
+          <tr><td><code>"sameAs": []</code></td><td>LocalBusiness schema</td><td>Your Facebook, Instagram and Etsy URLs once they exist</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel warn" style="margin-top:20px">
+      <h3>One thing to not get wrong</h3>
+      <p style="margin:0">The prices in the Product schema must match the prices on the page. If you change one, change both — Google cross-checks, and mismatched price markup is a manual-action risk. Easiest habit: edit the page, then re-run <code>build-seo.py</code>.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">Domain availability checked 12 Dec 2026 and changes daily — re-check before buying. Google's product names and interfaces change; where a step here doesn't match what you see, trust the screen.</p>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,1517 @@
+"use client";
+
+import { DragEvent, useMemo, useRef, useState } from "react";
+import { CATALOG_PRODUCTS } from "@/data/catalog";
+import { PawLink } from "./PawTransitionProvider";
+import { useSession } from "./SessionProvider";
+import { useCart } from "./CartProvider";
+import { calculateDeposit, PAYMENT_METHOD_LABELS } from "@/lib/deposit";
+import type {
+  AdminOrderFile,
+  AdminOrderRecord,
+  AdminSettings,
+  DepositPaymentStatus,
+  OrderWorkflowStatus,
+} from "@/lib/admin/store";
+
+type AdminTab = "orders" | "files" | "settings" | "catalog" | "tools";
+
+const WORKFLOW_STATUSES: { value: OrderWorkflowStatus; label: string; tone: string }[] = [
+  { value: "new", label: "New Order", tone: "gold" },
+  { value: "deposit_paid", label: "Deposit Paid", tone: "gold" },
+  { value: "proof_sent", label: "Proof Sent", tone: "sage" },
+  { value: "approved", label: "Proof Approved", tone: "sage" },
+  { value: "engraving", label: "Engraving", tone: "gold" },
+  { value: "ready_pickup", label: "Ready for Pickup", tone: "sage" },
+  { value: "shipped", label: "Shipped", tone: "sage" },
+  { value: "completed", label: "Completed", tone: "muted" },
+  { value: "cancelled", label: "Cancelled", tone: "danger" },
+];
+
+const DEPOSIT_STATUSES: { value: DepositPaymentStatus; label: string }[] = [
+  { value: "deposit_pending", label: "Deposit Pending" },
+  { value: "deposit_paid", label: "Deposit Paid" },
+  { value: "paid_in_full", label: "Paid in Full" },
+  { value: "refunded", label: "Refunded" },
+];
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function statusLabel(status: OrderWorkflowStatus): string {
+  return WORKFLOW_STATUSES.find((s) => s.value === status)?.label ?? status;
+}
+
+function statusTone(status: OrderWorkflowStatus): string {
+  return WORKFLOW_STATUSES.find((s) => s.value === status)?.tone ?? "muted";
+}
+
+function depositStatusLabel(status: DepositPaymentStatus): string {
+  return DEPOSIT_STATUSES.find((s) => s.value === status)?.label ?? status;
+}
+
+export function AdminDashboardClient({
+  initialOrders,
+  initialSettings,
+}: {
+  initialOrders: AdminOrderRecord[];
+  initialSettings: AdminSettings;
+}) {
+  const { session, signIn, signOut } = useSession();
+  const { itemCount, clearCart } = useCart();
+
+  const [tab, setTab] = useState<AdminTab>("orders");
+  const [orders, setOrders] = useState<AdminOrderRecord[]>(initialOrders);
+  const [settings, setSettings] = useState<AdminSettings>(initialSettings);
+
+  const [selectedFolder, setSelectedFolder] = useState<string | null>(
+    initialOrders[0]?.folder ?? null,
+  );
+  const [orderSearch, setOrderSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const [fileSearch, setFileSearch] = useState("");
+  const [fileTypeFilter, setFileTypeFilter] = useState<"all" | "images" | "pdfs">("all");
+  const [lightboxFile, setLightboxFile] = useState<AdminOrderFile | null>(null);
+
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogCat, setCatalogCat] = useState<string>("all");
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [isDraggingProof, setIsDraggingProof] = useState(false);
+  const [toast, setToast] = useState<string>("");
+
+  const proofInputRef = useRef<HTMLInputElement | null>(null);
+
+  const flashToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((cur) => (cur === msg ? "" : cur));
+    }, 3200);
+  };
+
+  const selectedOrder = useMemo(
+    () => orders.find((o) => o.folder === selectedFolder) ?? orders[0] ?? null,
+    [orders, selectedFolder],
+  );
+
+  // Editable draft fields synced when selected order changes
+  const [draftStatus, setDraftStatus] = useState<OrderWorkflowStatus>(
+    selectedOrder?.status ?? "new",
+  );
+  const [draftDepositStatus, setDraftDepositStatus] = useState<DepositPaymentStatus>(
+    selectedOrder?.depositStatus ?? "deposit_pending",
+  );
+  const [draftTracking, setDraftTracking] = useState(selectedOrder?.trackingNumber ?? "");
+  const [draftNotes, setDraftNotes] = useState(selectedOrder?.adminNotes ?? "");
+
+  const selectOrder = (ord: AdminOrderRecord) => {
+    setSelectedFolder(ord.folder);
+    setDraftStatus(ord.status);
+    setDraftDepositStatus(ord.depositStatus);
+    setDraftTracking(ord.trackingNumber);
+    setDraftNotes(ord.adminNotes);
+  };
+
+  const refreshAll = async () => {
+    setRefreshing(true);
+    try {
+      const [ordRes, setRes] = await Promise.all([
+        fetch("/api/admin/orders", { cache: "no-store" }),
+        fetch("/api/admin/settings", { cache: "no-store" }),
+      ]);
+      if (ordRes.ok) {
+        const ordData = await ordRes.json();
+        const nextOrders: AdminOrderRecord[] = ordData.orders ?? [];
+        setOrders(nextOrders);
+        if (nextOrders.length > 0) {
+          const match = nextOrders.find((o) => o.folder === selectedFolder) ?? nextOrders[0];
+          selectOrder(match);
+        } else {
+          setSelectedFolder(null);
+        }
+      }
+      if (setRes.ok) {
+        const setData = await setRes.json();
+        if (setData.settings) setSettings(setData.settings);
+      }
+      flashToast("Dashboard refreshed");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (!selectedOrder) return;
+    setSavingOrder(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(selectedOrder.folder)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: draftStatus,
+          depositStatus: draftDepositStatus,
+          trackingNumber: draftTracking,
+          adminNotes: draftNotes,
+        }),
+      });
+      if (!res.ok) {
+        flashToast("Could not save order changes");
+        return;
+      }
+      const data = await res.json();
+      const updated: AdminOrderRecord = data.order;
+      setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
+      flashToast(`Saved ${updated.reference}`);
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const handleUploadFilesToOrder = async (folder: string, incoming: FileList | File[] | null) => {
+    if (!incoming || incoming.length === 0) return;
+    const form = new FormData();
+    Array.from(incoming).forEach((f) => form.append("files", f));
+    setUploadingFiles(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(folder)}`, {
+        method: "POST",
+        body: form,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        flashToast(err.error || "Upload failed");
+        return;
+      }
+      const data = await res.json();
+      const updated: AdminOrderRecord = data.order;
+      setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
+      flashToast(`Uploaded ${incoming.length} file${incoming.length === 1 ? "" : "s"} to ${updated.reference}`);
+    } finally {
+      setUploadingFiles(false);
+    }
+  };
+
+  const handleDeleteFile = async (file: AdminOrderFile) => {
+    if (!window.confirm(`Delete "${file.name}" from order ${file.orderReference}?`)) return;
+    const res = await fetch(file.url, { method: "DELETE" });
+    if (res.ok) {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.folder === file.folder
+            ? { ...o, files: o.files.filter((f) => f.name !== file.name) }
+            : o,
+        ),
+      );
+      if (lightboxFile?.url === file.url) setLightboxFile(null);
+      flashToast(`Deleted ${file.name}`);
+    }
+  };
+
+  const handleDeleteOrder = async (order: AdminOrderRecord) => {
+    if (
+      !window.confirm(
+        `Permanently delete order ${order.reference} (${order.customerName}) and its uploaded files?`,
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.folder)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      const remaining = orders.filter((o) => o.folder !== order.folder);
+      setOrders(remaining);
+      if (remaining.length > 0) selectOrder(remaining[0]);
+      else setSelectedFolder(null);
+      flashToast(`Deleted order ${order.reference}`);
+    }
+  };
+
+  const handleCreateSampleOrder = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/orders", { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        const created: AdminOrderRecord = data.order;
+        setOrders((prev) => [created, ...prev]);
+        selectOrder(created);
+        setTab("orders");
+        flashToast(`Created sample order ${created.reference} with 2 attached photos`);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleSaveSettings = async (nextSettings: AdminSettings = settings) => {
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextSettings),
+      });
+      if (!res.ok) {
+        flashToast("Could not save settings");
+        return;
+      }
+      const data = await res.json();
+      if (data.settings) setSettings(data.settings);
+      flashToast("Store settings saved live");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const header = [
+      "Reference",
+      "Date",
+      "Status",
+      "Deposit Status",
+      "Customer",
+      "Email",
+      "Phone",
+      "Clinic",
+      "Fulfillment",
+      "Total",
+      "Deposit",
+      "Balance Due",
+      "Items",
+      "Files",
+      "Tracking",
+    ];
+    const rows = orders.map((o) => [
+      o.reference,
+      o.receivedAt,
+      statusLabel(o.status),
+      depositStatusLabel(o.depositStatus),
+      o.customerName,
+      o.email,
+      o.phone,
+      o.clinic,
+      o.fulfillment === "pickup" ? "Schaumburg Pickup" : `${o.address}, ${o.city} ${o.state} ${o.zip}`,
+      o.total,
+      o.depositAmount,
+      o.balanceDue,
+      o.items.map((i) => `${i.quantity}x ${i.productName}`).join(" | "),
+      o.files.map((f) => f.name).join(" | "),
+      o.trackingNumber,
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lasting-paws-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flashToast("Exported orders CSV");
+  };
+
+  // KPI metrics
+  const kpis = useMemo(() => {
+    const active = orders.filter((o) => o.status !== "cancelled");
+    const allFiles = orders.flatMap((o) => o.files);
+    return {
+      totalOrders: orders.length,
+      openQueue: active.filter((o) => o.status !== "completed" && o.status !== "shipped").length,
+      totalRevenue: active.reduce((s, o) => s + o.total, 0),
+      totalDeposits: active.reduce((s, o) => s + o.depositAmount, 0),
+      totalBalances: active.reduce(
+        (s, o) => s + (o.depositStatus === "paid_in_full" ? 0 : o.balanceDue),
+        0,
+      ),
+      totalFiles: allFiles.length,
+      totalBytes: allFiles.reduce((s, f) => s + f.sizeBytes, 0),
+    };
+  }, [orders]);
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (statusFilter !== "all" && o.status !== statusFilter) return false;
+      if (!q) return true;
+      const hay = [
+        o.reference,
+        o.customerName,
+        o.email,
+        o.clinic,
+        o.trackingNumber,
+        ...o.items.map((i) => `${i.productName} ${i.personalization?.petName ?? ""}`),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [orders, orderSearch, statusFilter]);
+
+  const allFiles = useMemo(() => orders.flatMap((o) => o.files), [orders]);
+
+  const filteredFiles = useMemo(() => {
+    const q = fileSearch.trim().toLowerCase();
+    return allFiles.filter((f) => {
+      if (fileTypeFilter === "images" && !f.isImage) return false;
+      if (fileTypeFilter === "pdfs" && !f.isPdf) return false;
+      if (!q) return true;
+      const hay = `${f.name} ${f.orderReference} ${f.customerName} ${f.petNames.join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [allFiles, fileSearch, fileTypeFilter]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return CATALOG_PRODUCTS.filter((p) => {
+      if (catalogCat !== "all" && p.category !== catalogCat) return false;
+      if (!q) return true;
+      return `${p.name} ${p.slug} ${p.materials} ${p.tagline}`.toLowerCase().includes(q);
+    });
+  }, [catalogSearch, catalogCat]);
+
+  const previewDepositSample = calculateDeposit(
+    85,
+    "deposit",
+    settings.requireDeposit ? settings.depositPercent / 100 : 0,
+  );
+
+  const handleProofDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingProof(false);
+    if (selectedOrder) {
+      handleUploadFilesToOrder(selectedOrder.folder, e.dataTransfer.files);
+    }
+  };
+
+  const updateProductOverride = (
+    slug: string,
+    patch: Partial<{ enabled: boolean; priceOverride?: number; badgeOverride?: string }>,
+  ) => {
+    const current = settings.productOverrides[slug] ?? { enabled: true };
+    const next: AdminSettings = {
+      ...settings,
+      productOverrides: {
+        ...settings.productOverrides,
+        [slug]: { ...current, ...patch },
+      },
+    };
+    setSettings(next);
+  };
+
+  return (
+    <section className="lp-admin-section">
+      <div className="wrap">
+        {/* Top Command Header */}
+        <div className="lp-admin-top">
+          <div>
+            <span className="lp-admin-kicker">Schaumburg Workshop Control Center</span>
+            <h1 className="lp-admin-title">
+              Lasting Paws <span className="accent-gold">Admin</span>
+            </h1>
+          </div>
+
+          <div className="lp-admin-top-actions">
+            <span className={`lp-admin-live-pill${settings.acceptingOrders ? "" : " is-paused"}`}>
+              {settings.acceptingOrders ? "Accepting Orders" : "Orders Paused"}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={handleCreateSampleOrder}
+              disabled={refreshing}
+            >
+              + Sample Order w/ Photos
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={handleExportCsv}
+              disabled={orders.length === 0}
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={refreshAll}
+              disabled={refreshing}
+            >
+              {refreshing ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+        </div>
+
+        {toast && (
+          <div className="lp-admin-toast" role="status">
+            {toast}
+          </div>
+        )}
+
+        {/* KPI Metric Strip */}
+        <div className="lp-admin-kpi-grid">
+          <div className="lp-admin-kpi">
+            <span>Total Purchases</span>
+            <strong>{kpis.totalOrders}</strong>
+            <small>{kpis.openQueue} active in queue</small>
+          </div>
+          <div className="lp-admin-kpi is-gold">
+            <span>Order Volume</span>
+            <strong>${kpis.totalRevenue}</strong>
+            <small>Excluding cancelled</small>
+          </div>
+          <div className="lp-admin-kpi">
+            <span>Deposits ({settings.requireDeposit ? `${settings.depositPercent}%` : "Off"})</span>
+            <strong>${kpis.totalDeposits}</strong>
+            <small>Required to lock in</small>
+          </div>
+          <div className="lp-admin-kpi">
+            <span>Remaining Balances</span>
+            <strong>${kpis.totalBalances}</strong>
+            <small>Due after proof approval</small>
+          </div>
+          <div className="lp-admin-kpi">
+            <span>Customer &amp; Proof Files</span>
+            <strong>{kpis.totalFiles}</strong>
+            <small>{formatBytes(kpis.totalBytes)} in .orders/</small>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="lp-admin-tabs" role="tablist" aria-label="Admin sections">
+          {(
+            [
+              { id: "orders", label: `Purchases & Orders (${orders.length})` },
+              { id: "files", label: `Files & Photos (${allFiles.length})` },
+              { id: "settings", label: "Deposit & Store Controls" },
+              { id: "catalog", label: `Catalog & Pricing (${CATALOG_PRODUCTS.length})` },
+              { id: "tools", label: "Site Tools & Quick Launch" },
+            ] as { id: AdminTab; label: string }[]
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`lp-admin-tab${tab === t.id ? " is-active" : ""}`}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ================================================================
+            TAB 1: PURCHASES & ORDERS
+           ================================================================ */}
+        {tab === "orders" && (
+          <div className="lp-admin-orders-layout">
+            {/* LEFT: Order List */}
+            <div className="lp-admin-panel">
+              <div className="lp-admin-filter-row">
+                <input
+                  type="search"
+                  className="lp-admin-input"
+                  placeholder="Search order #, name, email, pet, clinic..."
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                />
+                <select
+                  className="lp-admin-select"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  aria-label="Filter by status"
+                >
+                  <option value="all">All statuses</option>
+                  {WORKFLOW_STATUSES.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {filteredOrders.length === 0 ? (
+                <div className="lp-admin-empty">
+                  <p>No matching orders found in `.orders/`.</p>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={handleCreateSampleOrder}
+                  >
+                    Create sample order with photos
+                  </button>
+                </div>
+              ) : (
+                <div className="lp-admin-order-list">
+                  {filteredOrders.map((ord) => {
+                    const active = selectedOrder?.folder === ord.folder;
+                    const petSummary = ord.items
+                      .map((i) => i.personalization?.petName)
+                      .filter(Boolean)
+                      .join(", ");
+                    return (
+                      <button
+                        key={ord.folder}
+                        type="button"
+                        className={`lp-admin-order-row${active ? " is-active" : ""}`}
+                        onClick={() => selectOrder(ord)}
+                      >
+                        <div className="lp-admin-order-row-top">
+                          <strong>{ord.reference}</strong>
+                          <span className={`lp-admin-badge is-${statusTone(ord.status)}`}>
+                            {statusLabel(ord.status)}
+                          </span>
+                        </div>
+                        <div className="lp-admin-order-row-mid">
+                          <span>{ord.customerName}</span>
+                          <strong className="lp-admin-price">${ord.total}</strong>
+                        </div>
+                        <div className="lp-admin-order-row-meta">
+                          <span>
+                            {ord.items.reduce((s, i) => s + i.quantity, 0)} item
+                            {ord.items.reduce((s, i) => s + i.quantity, 0) === 1 ? "" : "s"}
+                            {petSummary ? ` · ${petSummary}` : ""}
+                          </span>
+                          <span>
+                            Deposit ${ord.depositAmount} &middot;{" "}
+                            {ord.files.length} {ord.files.length === 1 ? "file" : "files"}
+                          </span>
+                        </div>
+                        <div className="lp-admin-order-row-date">{formatDate(ord.receivedAt)}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT: Order Inspector */}
+            <div className="lp-admin-panel">
+              {!selectedOrder ? (
+                <div className="lp-admin-empty">
+                  <p>Select an order on the left to view items, customer files, and controls.</p>
+                </div>
+              ) : (
+                <div className="lp-admin-inspector">
+                  <div className="lp-admin-inspector-head">
+                    <div>
+                      <span className="lp-admin-kicker">Folder: .orders/{selectedOrder.folder}</span>
+                      <h2>
+                        {selectedOrder.reference} &mdash;{" "}
+                        <span className="accent-gold">{selectedOrder.customerName}</span>
+                      </h2>
+                      <p className="lp-admin-sub">
+                        Received {formatDate(selectedOrder.receivedAt)} &middot;{" "}
+                        <a href={`mailto:${selectedOrder.email}`}>{selectedOrder.email}</a>
+                        {selectedOrder.phone ? ` · ${selectedOrder.phone}` : ""}
+                      </p>
+                    </div>
+                    <div className="lp-admin-inspector-totals">
+                      <div>
+                        <span>Order Total</span>
+                        <strong>${selectedOrder.total}</strong>
+                      </div>
+                      <div>
+                        <span>Deposit ({selectedOrder.depositPercent}%)</span>
+                        <strong className="accent-gold">${selectedOrder.depositAmount}</strong>
+                      </div>
+                      <div>
+                        <span>Balance Due</span>
+                        <strong>${selectedOrder.balanceDue}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Workflow & Payment Controls */}
+                  <div className="lp-admin-controls-grid">
+                    <label className="lp-field">
+                      <span>Order Workflow Status</span>
+                      <select
+                        className="lp-admin-select"
+                        value={draftStatus}
+                        onChange={(e) => setDraftStatus(e.target.value as OrderWorkflowStatus)}
+                      >
+                        {WORKFLOW_STATUSES.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="lp-field">
+                      <span>Deposit / Payment Status</span>
+                      <select
+                        className="lp-admin-select"
+                        value={draftDepositStatus}
+                        onChange={(e) =>
+                          setDraftDepositStatus(e.target.value as DepositPaymentStatus)
+                        }
+                      >
+                        {DEPOSIT_STATUSES.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="lp-field">
+                      <span>USPS / Carrier Tracking Number</span>
+                      <input
+                        type="text"
+                        value={draftTracking}
+                        onChange={(e) => setDraftTracking(e.target.value)}
+                        placeholder="e.g. 9405 5112 0621 3849 1204 88"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="lp-field" style={{ marginTop: 12 }}>
+                    <span>Internal Workshop Notes</span>
+                    <textarea
+                      rows={2}
+                      value={draftNotes}
+                      onChange={(e) => setDraftNotes(e.target.value)}
+                      placeholder="Clay disc diameter, wood grain preference, proof revision notes..."
+                    />
+                  </label>
+
+                  <div className="lp-admin-action-bar">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={handleSaveOrder}
+                      disabled={savingOrder}
+                    >
+                      {savingOrder ? "Saving..." : "Save Order Changes"}
+                    </button>
+                    <a
+                      className="btn btn-sm btn-ghost"
+                      href={`mailto:${selectedOrder.email}?subject=${encodeURIComponent(
+                        `Your Lasting Paws proof & order (${selectedOrder.reference})`,
+                      )}`}
+                    >
+                      Email Customer
+                    </a>
+                    <button
+                      type="button"
+                      className="lp-admin-danger-btn"
+                      onClick={() => handleDeleteOrder(selectedOrder)}
+                    >
+                      Delete Order
+                    </button>
+                  </div>
+
+                  {/* Customer & Delivery Details */}
+                  <div className="lp-admin-detail-block">
+                    <h3>Customer &amp; Delivery</h3>
+                    <div className="lp-admin-kv-grid">
+                      <div>
+                        <span>Fulfillment</span>
+                        <strong>
+                          {selectedOrder.fulfillment === "pickup"
+                            ? "Local Schaumburg Pickup"
+                            : selectedOrder.shippingLabel || "USPS Shipping"}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Shipping Address</span>
+                        <strong>
+                          {selectedOrder.fulfillment === "pickup"
+                            ? settings.pickupLocation
+                            : `${selectedOrder.address || "—"}, ${selectedOrder.city} ${selectedOrder.state} ${selectedOrder.zip}`}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Payment Method</span>
+                        <strong>
+                          {PAYMENT_METHOD_LABELS[selectedOrder.paymentMethod] ?? "Card"} (
+                          {selectedOrder.paymentPlan === "full" ? "Paid in full" : "Deposit plan"})
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Referring Clinic</span>
+                        <strong>{selectedOrder.clinic || "None"}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Purchased Items & Engraving Details */}
+                  <div className="lp-admin-detail-block">
+                    <h3>Purchased Items &amp; Engraving ({selectedOrder.items.length})</h3>
+                    <div className="lp-admin-items-stack">
+                      {selectedOrder.items.map((item, idx) => (
+                        <div key={item.lineId || idx} className="lp-admin-item-card">
+                          {item.image && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={item.image} alt={item.productName} className="lp-admin-item-img" />
+                          )}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="lp-admin-item-head">
+                              <strong>
+                                {item.productName} &times; {item.quantity}
+                              </strong>
+                              <strong className="accent-gold">
+                                ${item.unitPrice * item.quantity}
+                              </strong>
+                            </div>
+                            {item.variantLabel && (
+                              <div className="lp-admin-item-meta">{item.variantLabel}</div>
+                            )}
+                            {item.personalization && (
+                              <div className="lp-admin-pers-box">
+                                {item.personalization.petName && (
+                                  <div>
+                                    <span>Pet Name:</span> <strong>{item.personalization.petName}</strong>
+                                  </div>
+                                )}
+                                {item.personalization.dates && (
+                                  <div>
+                                    <span>Dates:</span> <strong>{item.personalization.dates}</strong>
+                                  </div>
+                                )}
+                                {item.personalization.engravingNote && (
+                                  <div>
+                                    <span>Quote / Note:</span>{" "}
+                                    <strong>&ldquo;{item.personalization.engravingNote}&rdquo;</strong>
+                                  </div>
+                                )}
+                                {item.personalization.pawMeasurement && (
+                                  <div>
+                                    <span>Clay Measurement:</span>{" "}
+                                    <strong>{item.personalization.pawMeasurement}</strong>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {item.addons && item.addons.length > 0 && (
+                              <div className="lp-admin-item-addons">
+                                {item.addons.map((a) => `+ ${a.label} ($${a.price})`).join(" · ")}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Attached Customer Files & Proof Uploads */}
+                  <div className="lp-admin-detail-block">
+                    <div className="lp-admin-block-head">
+                      <h3>Attached Customer Files &amp; Proofs ({selectedOrder.files.length})</h3>
+                      <span className="lp-admin-sub">Stored on disk in .orders/{selectedOrder.folder}</span>
+                    </div>
+
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      className={`lp-dropzone${isDraggingProof ? " is-dragover" : ""}`}
+                      onClick={() => proofInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          proofInputRef.current?.click();
+                        }
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDraggingProof(true);
+                      }}
+                      onDragLeave={() => setIsDraggingProof(false)}
+                      onDrop={handleProofDrop}
+                    >
+                      <input
+                        ref={proofInputRef}
+                        type="file"
+                        multiple
+                        accept="image/*,application/pdf"
+                        className="lp-dropzone-input"
+                        onChange={(e) => {
+                          handleUploadFilesToOrder(selectedOrder.folder, e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                      <span className="lp-dropzone-btn">
+                        {uploadingFiles ? "Uploading..." : "Upload proof / file"}
+                      </span>
+                      <span className="lp-dropzone-copy">
+                        Drag &amp; drop proof mockups or customer photos into {selectedOrder.reference}
+                      </span>
+                    </div>
+
+                    {selectedOrder.files.length === 0 ? (
+                      <p className="lp-admin-sub" style={{ marginTop: 12 }}>
+                        No files attached to this order yet. Customers can upload during checkout or
+                        you can drop proof files above.
+                      </p>
+                    ) : (
+                      <div className="lp-admin-files-grid" style={{ marginTop: 14 }}>
+                        {selectedOrder.files.map((file) => (
+                          <div key={file.name} className="lp-admin-file-card">
+                            <button
+                              type="button"
+                              className="lp-admin-file-preview"
+                              onClick={() => setLightboxFile(file)}
+                              title={`Inspect ${file.name}`}
+                            >
+                              {file.isImage ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={file.url} alt={file.name} />
+                              ) : (
+                                <span className="lp-admin-file-pdf">
+                                  {file.isPdf ? "PDF" : "FILE"}
+                                </span>
+                              )}
+                            </button>
+                            <div className="lp-admin-file-body">
+                              <strong title={file.name}>{file.name}</strong>
+                              <small>{formatBytes(file.sizeBytes)}</small>
+                              <div className="lp-admin-file-actions">
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxFile(file)}
+                                >
+                                  View
+                                </button>
+                                <a href={file.downloadUrl} download={file.name}>
+                                  Download
+                                </a>
+                                <button
+                                  type="button"
+                                  className="is-danger"
+                                  onClick={() => handleDeleteFile(file)}
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================
+            TAB 2: ALL FILES & PHOTOS VAULT
+           ================================================================ */}
+        {tab === "files" && (
+          <div className="lp-admin-panel">
+            <div className="lp-admin-filter-row" style={{ marginBottom: 18 }}>
+              <input
+                type="search"
+                className="lp-admin-input"
+                placeholder="Search filename, order #, customer, or pet name..."
+                value={fileSearch}
+                onChange={(e) => setFileSearch(e.target.value)}
+              />
+              <div className="lp-checkout-radio-row">
+                {(["all", "images", "pdfs"] as const).map((ft) => (
+                  <button
+                    key={ft}
+                    type="button"
+                    className={`lp-choice-pill${fileTypeFilter === ft ? " is-active" : ""}`}
+                    onClick={() => setFileTypeFilter(ft)}
+                  >
+                    {ft === "all" ? "All Files" : ft === "images" ? "Photos" : "PDFs"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredFiles.length === 0 ? (
+              <div className="lp-admin-empty">
+                <p>No customer files stored yet across `.orders/`.</p>
+                <p className="lp-admin-sub">
+                  Upload photos during checkout at /checkout, drop proofs inside any order, or click{" "}
+                  <strong>+ Sample Order w/ Photos</strong> above to test immediately.
+                </p>
+              </div>
+            ) : (
+              <div className="lp-admin-files-grid is-vault">
+                {filteredFiles.map((file) => (
+                  <div key={`${file.folder}/${file.name}`} className="lp-admin-file-card">
+                    <button
+                      type="button"
+                      className="lp-admin-file-preview"
+                      onClick={() => setLightboxFile(file)}
+                    >
+                      {file.isImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={file.url} alt={file.name} />
+                      ) : (
+                        <span className="lp-admin-file-pdf">{file.isPdf ? "PDF" : "FILE"}</span>
+                      )}
+                    </button>
+                    <div className="lp-admin-file-body">
+                      <strong title={file.name}>{file.name}</strong>
+                      <small>
+                        {file.orderReference} &middot; {file.customerName}
+                        {file.petNames.length > 0 ? ` (${file.petNames.join(", ")})` : ""}
+                      </small>
+                      <small>
+                        {formatBytes(file.sizeBytes)} &middot; {formatDate(file.modifiedAt)}
+                      </small>
+                      <div className="lp-admin-file-actions">
+                        <button type="button" onClick={() => setLightboxFile(file)}>
+                          View
+                        </button>
+                        <a href={file.downloadUrl} download={file.name}>
+                          Download
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ord = orders.find((o) => o.folder === file.folder);
+                            if (ord) {
+                              selectOrder(ord);
+                              setTab("orders");
+                            }
+                          }}
+                        >
+                          Open Order
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================================================================
+            TAB 3: DEPOSIT, SHIPPING & STORE CONTROLS
+           ================================================================ */}
+        {tab === "settings" && (
+          <div className="lp-admin-settings-grid">
+            {/* Deposit Settings */}
+            <div className="lp-admin-panel">
+              <h2>Deposit &amp; Payment Rules</h2>
+              <p className="lp-admin-sub" style={{ marginBottom: 16 }}>
+                Changes saved here apply live to Checkout and `/api/order`.
+              </p>
+
+              <label className="lp-admin-toggle-row">
+                <input
+                  type="checkbox"
+                  checked={settings.requireDeposit}
+                  onChange={(e) =>
+                    setSettings((s) => ({ ...s, requireDeposit: e.target.checked }))
+                  }
+                />
+                <span>
+                  <strong>Require deposit to lock in order</strong>
+                  <small>Locks in workshop spot &amp; 24-hr proof before engraving</small>
+                </span>
+              </label>
+
+              <div style={{ marginTop: 16 }}>
+                <div className="lp-admin-slider-head">
+                  <span>Deposit Percentage</span>
+                  <strong className="accent-gold">{settings.depositPercent}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={settings.depositPercent}
+                  disabled={!settings.requireDeposit}
+                  onChange={(e) =>
+                    setSettings((s) => ({ ...s, depositPercent: Number(e.target.value) }))
+                  }
+                  className="lp-admin-range"
+                />
+                <div className="lp-checkout-radio-row" style={{ marginTop: 10 }}>
+                  {[25, 35, 50, 75, 100].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      className={`lp-choice-pill${settings.depositPercent === pct ? " is-active" : ""}`}
+                      onClick={() =>
+                        setSettings((s) => ({ ...s, requireDeposit: true, depositPercent: pct }))
+                      }
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lp-deposit-ledger" style={{ marginTop: 18 }}>
+                <div className="lp-deposit-ledger-row">
+                  <span>Live preview on an $85 Keepsake Case</span>
+                  <strong>$85</strong>
+                </div>
+                <div className="lp-deposit-ledger-row is-highlight">
+                  <span>Deposit due at checkout</span>
+                  <strong>${previewDepositSample.amountDueToday}</strong>
+                </div>
+                <div className="lp-deposit-ledger-row is-muted">
+                  <span>Balance due after proof approval</span>
+                  <strong>${previewDepositSample.balanceDue}</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Shipping & Pickup Settings */}
+            <div className="lp-admin-panel">
+              <h2>Shipping &amp; Schaumburg Pickup</h2>
+              <div className="lp-pdp-pers-grid" style={{ marginTop: 12 }}>
+                <label className="lp-field">
+                  <span>Free Shipping Threshold ($)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={settings.freeShippingThreshold}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        freeShippingThreshold: Number(e.target.value) || 0,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="lp-field">
+                  <span>USPS Priority Rate ($)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={settings.standardShippingCost}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        standardShippingCost: Number(e.target.value) || 0,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+              <div className="lp-pdp-pers-grid" style={{ marginTop: 12 }}>
+                <label className="lp-field">
+                  <span>USPS Priority Express ($)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={settings.expressShippingCost}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        expressShippingCost: Number(e.target.value) || 0,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="lp-field">
+                  <span>Workshop Pickup Location</span>
+                  <input
+                    type="text"
+                    value={settings.pickupLocation}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, pickupLocation: e.target.value }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <label className="lp-admin-toggle-row" style={{ marginTop: 16 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.localPickupEnabled}
+                  onChange={(e) =>
+                    setSettings((s) => ({ ...s, localPickupEnabled: e.target.checked }))
+                  }
+                />
+                <span>
+                  <strong>Enable Free Local Pickup</strong>
+                  <small>Allow northwest-suburb customers to pick up at the workshop</small>
+                </span>
+              </label>
+            </div>
+
+            {/* Workshop Operations & Intake */}
+            <div className="lp-admin-panel">
+              <h2>Workshop Operations &amp; Intake</h2>
+              <label className="lp-admin-toggle-row" style={{ marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.acceptingOrders}
+                  onChange={(e) =>
+                    setSettings((s) => ({ ...s, acceptingOrders: e.target.checked }))
+                  }
+                />
+                <span>
+                  <strong>Accepting New Orders</strong>
+                  <small>Turn off to temporarily pause checkout intake</small>
+                </span>
+              </label>
+
+              {!settings.acceptingOrders && (
+                <label className="lp-field" style={{ marginTop: 12 }}>
+                  <span>Pause message shown at checkout</span>
+                  <textarea
+                    rows={2}
+                    value={settings.pauseMessage}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, pauseMessage: e.target.value }))
+                    }
+                  />
+                </label>
+              )}
+
+              <div className="lp-pdp-pers-grid" style={{ marginTop: 14 }}>
+                <label className="lp-field">
+                  <span>Proof Turnaround</span>
+                  <input
+                    type="text"
+                    value={settings.proofTurnaround}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, proofTurnaround: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="lp-field">
+                  <span>Production Turnaround</span>
+                  <input
+                    type="text"
+                    value={settings.productionTurnaround}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, productionTurnaround: e.target.value }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <label className="lp-field" style={{ marginTop: 12 }}>
+                <span>Workshop Reply Email</span>
+                <input
+                  type="email"
+                  value={settings.workshopEmail}
+                  onChange={(e) =>
+                    setSettings((s) => ({ ...s, workshopEmail: e.target.value }))
+                  }
+                />
+              </label>
+            </div>
+
+            {/* Announcement Banner & Save */}
+            <div className="lp-admin-panel">
+              <h2>Storefront Announcement &amp; Save</h2>
+              <label className="lp-admin-toggle-row" style={{ marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.announcementEnabled}
+                  onChange={(e) =>
+                    setSettings((s) => ({ ...s, announcementEnabled: e.target.checked }))
+                  }
+                />
+                <span>
+                  <strong>Enable Site Announcement Banner</strong>
+                  <small>Show a top-of-site workshop notice (holiday cutoffs, etc.)</small>
+                </span>
+              </label>
+
+              <label className="lp-field" style={{ marginTop: 12 }}>
+                <span>Announcement Text</span>
+                <input
+                  type="text"
+                  value={settings.announcementText}
+                  onChange={(e) =>
+                    setSettings((s) => ({ ...s, announcementText: e.target.value }))
+                  }
+                />
+              </label>
+
+              <div style={{ marginTop: 22, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleSaveSettings(settings)}
+                  disabled={savingSettings}
+                >
+                  {savingSettings ? "Saving Settings..." : "Save All Store Settings"}
+                </button>
+              </div>
+              {settings.updatedAt && (
+                <p className="lp-admin-sub" style={{ marginTop: 10 }}>
+                  Last saved {formatDate(settings.updatedAt)} to `.admin/settings.json`
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================
+            TAB 4: CATALOG & PRICING
+           ================================================================ */}
+        {tab === "catalog" && (
+          <div className="lp-admin-panel">
+            <div className="lp-admin-filter-row" style={{ marginBottom: 16 }}>
+              <input
+                type="search"
+                className="lp-admin-input"
+                placeholder="Search 33 products by name, wood, or category..."
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+              />
+              <select
+                className="lp-admin-select"
+                value={catalogCat}
+                onChange={(e) => setCatalogCat(e.target.value)}
+                aria-label="Filter category"
+              >
+                <option value="all">All categories</option>
+                <option value="fur">Fur &amp; Keepsake Boxes</option>
+                <option value="paw">Paw Prints</option>
+                <option value="home">Home &amp; Collar Display</option>
+                <option value="gift">Ornaments &amp; Keychains</option>
+                <option value="photo">Photo Portraits</option>
+                <option value="garden">Garden &amp; Outdoor</option>
+              </select>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => handleSaveSettings(settings)}
+                disabled={savingSettings}
+              >
+                {savingSettings ? "Saving..." : "Save Catalog Changes"}
+              </button>
+            </div>
+
+            <div className="lp-admin-catalog-list">
+              {filteredCatalog.map((prod) => {
+                const ov = settings.productOverrides[prod.slug] ?? { enabled: true };
+                const effectivePrice = ov.priceOverride ?? prod.basePrice;
+                const dep = calculateDeposit(
+                  effectivePrice,
+                  "deposit",
+                  settings.requireDeposit ? settings.depositPercent / 100 : 0,
+                );
+                return (
+                  <div
+                    key={prod.slug}
+                    className={`lp-admin-catalog-row${ov.enabled === false ? " is-disabled" : ""}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={prod.image} alt={prod.name} className="lp-admin-item-img" />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="lp-admin-item-head">
+                        <strong>{prod.name}</strong>
+                        <span className="lp-admin-sub">
+                          {prod.variants.length} variants &middot; {prod.addons.length} add-ons
+                        </span>
+                      </div>
+                      <small className="lp-admin-sub">{prod.materials}</small>
+                    </div>
+                    <label className="lp-admin-inline-field">
+                      <span>Base $</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={effectivePrice}
+                        onChange={(e) =>
+                          updateProductOverride(prod.slug, {
+                            priceOverride: Number(e.target.value) || prod.basePrice,
+                          })
+                        }
+                      />
+                    </label>
+                    <div className="lp-admin-dep-col">
+                      <span>Deposit</span>
+                      <strong className="accent-gold">${dep.depositAmount}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      className={`lp-choice-pill${ov.enabled !== false ? " is-active" : ""}`}
+                      onClick={() =>
+                        updateProductOverride(prod.slug, { enabled: ov.enabled === false })
+                      }
+                    >
+                      {ov.enabled !== false ? "Active" : "Hidden"}
+                    </button>
+                    <PawLink href={`/shop/${prod.slug}`} className="btn btn-sm btn-ghost">
+                      View
+                    </PawLink>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================
+            TAB 5: SITE TOOLS & QUICK LAUNCH
+           ================================================================ */}
+        {tab === "tools" && (
+          <div className="lp-admin-settings-grid">
+            <div className="lp-admin-panel">
+              <h2>Account &amp; Session Controls</h2>
+              <p className="lp-admin-sub" style={{ marginBottom: 14 }}>
+                Current session:{" "}
+                <strong style={{ color: "var(--on-bg)" }}>
+                  {session?.customer
+                    ? `${session.customer.name || "Customer"} (${session.customer.email})`
+                    : "Signed out"}
+                </strong>
+              </p>
+              <div className="lp-admin-action-bar" style={{ marginTop: 0 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => {
+                    signIn();
+                    flashToast("God Mode enabled — signed into sample profile");
+                  }}
+                >
+                  Enable God Mode Profile
+                </button>
+                <PawLink href="/account" className="btn btn-sm btn-ghost">
+                  Open /account
+                </PawLink>
+                {session && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => {
+                      signOut();
+                      flashToast("Signed out");
+                    }}
+                  >
+                    Sign Out
+                  </button>
+                )}
+              </div>
+
+              <h3 style={{ marginTop: 24, marginBottom: 8 }}>Shopping Bag Utilities</h3>
+              <p className="lp-admin-sub" style={{ marginBottom: 12 }}>
+                Current bag items: <strong>{itemCount}</strong>
+              </p>
+              <div className="lp-admin-action-bar" style={{ marginTop: 0 }}>
+                <PawLink href="/checkout" className="btn btn-sm btn-ghost">
+                  Open Checkout
+                </PawLink>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => {
+                    clearCart();
+                    flashToast("Cleared shopping bag");
+                  }}
+                >
+                  Clear Local Bag
+                </button>
+              </div>
+            </div>
+
+            <div className="lp-admin-panel">
+              <h2>Brand, Email &amp; Workshop Studios</h2>
+              <div className="lp-admin-links-grid">
+                {[
+                  { href: "/emails", title: "4 Transactional Emails", desc: "Confirm, welcome, deposit confirmation & delivery" },
+                  { href: "/logos", title: "Brand Logo Studio", desc: "72 woodgrain tag & emblem concepts + live tuner" },
+                  { href: "/paw-transition", title: "Paw Swipe Studio", desc: "Tune page swipe timing, arc & shadow" },
+                  { href: "/clinics", title: "Clinic Referral Cards", desc: "26 printable clay-paw clinic cards & vet pitch" },
+                  { href: "/playbook", title: "Clinic Playbook", desc: "Outreach scripts & Schaumburg clinic workflow" },
+                  { href: "/ideas", title: "24 Laser Concepts", desc: "10W diode laser product lookbook & specs" },
+                  { href: "/style-guide", title: "Design Style Guide", desc: "Colors, typography, buttons & cards" },
+                  { href: "/shop", title: "Live Storefront", desc: "Browse all 33 keepsakes as a customer" },
+                ].map((link) => (
+                  <PawLink key={link.href} href={link.href} className="lp-admin-quick-card">
+                    <strong>{link.title}</strong>
+                    <span>{link.desc}</span>
+                  </PawLink>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Full-Size File / Image Lightbox Modal */}
+      {lightboxFile && (
+        <div
+          className="lp-admin-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Preview ${lightboxFile.name}`}
+          onClick={() => setLightboxFile(null)}
+        >
+          <div className="lp-admin-lightbox-inner" onClick={(e) => e.stopPropagation()}>
+            <div className="lp-admin-lightbox-head">
+              <div>
+                <strong>{lightboxFile.name}</strong>
+                <span>
+                  {lightboxFile.orderReference} &middot; {lightboxFile.customerName} &middot;{" "}
+                  {formatBytes(lightboxFile.sizeBytes)}
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <a
+                  href={lightboxFile.downloadUrl}
+                  download={lightboxFile.name}
+                  className="btn btn-sm btn-primary"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => setLightboxFile(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="lp-admin-lightbox-body">
+              {lightboxFile.isImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={lightboxFile.url} alt={lightboxFile.name} />
+              ) : lightboxFile.isPdf ? (
+                <iframe src={lightboxFile.url} title={lightboxFile.name} />
+              ) : (
+                <div className="lp-admin-empty">
+                  <p>Preview not available for this file format.</p>
+                  <a
+                    href={lightboxFile.downloadUrl}
+                    download={lightboxFile.name}
+                    className="btn btn-primary"
+                  >
+                    Download {lightboxFile.name}
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

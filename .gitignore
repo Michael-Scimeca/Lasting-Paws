@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+.DS_Store
+*.log
+next-env.d.ts
+*.tsbuildinfo
+*.bak-*
+
+# Local runtime data & secrets
+.orders/
+.admin/
+.inventory/
+.env*
+!.env.local.example

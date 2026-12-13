@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lasting Paws — Referral card, print-ready</title>
+<style>
+  :root{
+    --cream:#f8f5ef;--ink:#20251f;--soft:#5a635b;--line:#d8d1c4;--copper:#8d5a37;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#4a514a;color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+
+  /* ---------- screen chrome (hidden when printing) ---------- */
+  .chrome{max-width:880px;margin:0 auto;padding:40px 24px 10px;color:#f0ece2}
+  .chrome h1{font-family:var(--serif);font-weight:400;font-size:2rem;margin:0 0 .4em}
+  .chrome p{margin:0 0 .9em;color:rgba(240,236,226,.85);font-size:.97rem}
+  .chrome ol{color:rgba(240,236,226,.85);font-size:.95rem;padding-left:22px}
+  .chrome li{margin-bottom:7px}
+  .chrome strong{color:#fff}
+  .printbtn{
+    display:inline-block;background:#f8f5ef;color:#20251f;border:0;border-radius:4px;
+    padding:12px 22px;font:inherit;font-size:.95rem;font-weight:600;cursor:pointer;margin:6px 0 10px;
+  }
+  .note{background:rgba(0,0,0,.22);border-left:3px solid #c08b5c;padding:14px 18px;border-radius:4px;margin:18px 0 0}
+  .sheet-label{
+    max-width:880px;margin:34px auto 10px;padding:0 24px;color:#cfc8b8;
+    font-size:.74rem;letter-spacing:.18em;text-transform:uppercase;font-weight:700;
+  }
+
+  /* ---------- sheets ---------- */
+  .sheet{
+    width:8.5in;height:11in;background:#fff;margin:0 auto 26px;position:relative;
+    padding:.25in;display:flex;flex-wrap:wrap;align-content:flex-start;gap:0;
+    box-shadow:0 10px 34px rgba(0,0,0,.35);
+  }
+  .cut{border:1px dashed #c9c2b4}   /* border, not outline: outlines re-paint across print fragments */
+
+  /* ---------- the 4x6 card ---------- */
+  .card4{
+    width:4in;height:6in;background:var(--cream);position:relative;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  .card4.front{align-items:center;justify-content:center;text-align:center;padding:.5in .45in}
+  .mark{width:52px;height:52px;margin:0 auto .34in}
+  .card4.front .head{
+    font-family:var(--serif);font-size:25pt;line-height:1.22;margin:0;letter-spacing:-.01em;
+  }
+  .card4.front .rule{width:46px;height:1px;background:var(--copper);margin:.3in auto}
+  .card4.front .sig{font-family:var(--serif);font-size:13pt;letter-spacing:.02em;margin:0}
+  .card4.front .loc{font-size:7.5pt;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);margin:.07in 0 0}
+
+  .card4.back{padding:.46in .45in}
+  .card4.back p{font-size:10pt;line-height:1.56;margin:0 0 .17in;color:#2b312a}
+  .card4.back .open{font-family:var(--serif);font-size:12.5pt;line-height:1.42;margin-bottom:.2in}
+  .card4.back .quiet{color:var(--soft);font-size:9.5pt;font-style:italic}
+  .card4.back .foot{
+    margin-top:auto;padding-top:.17in;border-top:1px solid var(--line);
+    font-size:9pt;line-height:1.55;
+  }
+  .card4.back .foot .site{font-family:var(--serif);font-size:11.5pt;display:block;margin-bottom:.03in}
+  .card4.back .foot .disc{color:var(--copper);font-weight:600;display:block;margin-top:.07in}
+
+  /* ---------- business card 3.5x2 ---------- */
+  .card2{
+    width:3.5in;height:2in;background:var(--cream);overflow:hidden;
+    padding:.2in .24in;display:flex;flex-direction:column;
+  }
+  .card2 .top{display:flex;align-items:center;gap:.14in}
+  .card2 .mark-sm{width:26px;height:26px;flex:none}
+  .card2 .nm{font-family:var(--serif);font-size:12pt;line-height:1.1;margin:0}
+  .card2 .sub{font-size:6.2pt;letter-spacing:.17em;text-transform:uppercase;color:var(--soft);margin:.02in 0 0}
+  .card2 .line{font-family:var(--serif);font-size:10.5pt;line-height:1.3;margin:.15in 0 0;color:#2b312a}
+  .card2 .bot{margin-top:auto;font-size:7.6pt;line-height:1.5;color:var(--soft)}
+  .card2 .bot b{color:var(--ink);font-weight:600}
+
+  @media print{
+    body{background:#fff}
+    .chrome,.sheet-label{display:none !important}
+    .sheet{
+      box-shadow:none;margin:0;width:auto;height:auto;
+      padding:0;                 /* @page margin already provides the edge */
+      page-break-after:always;break-after:page;
+    }
+    .sheet.four{flex-wrap:nowrap}   /* two 4in cards must stay on one row */
+    .sheet:last-of-type{page-break-after:auto;break-after:auto}
+    .cut{border:1px dashed #ddd8cc}
+    @page{size:letter;margin:.25in}
+  }
+</style>
+</head>
+<body>
+
+<div class="chrome">
+  <h1>The referral card</h1>
+  <p>Three sheets below. No prices anywhere on the card, nothing that reads as a sales pitch, and nothing a clinic would be uncomfortable putting in a sympathy envelope.</p>
+  <button class="printbtn" onclick="window.print()">Print all three sheets</button>
+  <ol>
+    <li><strong>Sheets 1 and 2</strong> are the 4&times;6 card, two per sheet — front on sheet 1, backs on sheet 2 <em>already swapped left-to-right</em> so a long-edge duplex print lines up.</li>
+    <li><strong>Sheet 3</strong> is ten business cards, single-sided, for the front desk and your own pocket.</li>
+    <li>Print on cream or natural white cardstock, 80–110 lb cover. Uncoated — it suits the subject and takes a pen if someone writes a name on it.</li>
+    <li>Set the printer to <strong>Actual size / 100%</strong>, never "fit to page," or the cards won't cut true.</li>
+    <li>Cut on the dashed guides. The guides print very light; trim them off.</li>
+  </ol>
+  <div class="note">
+    <p style="margin:0"><strong>Before you print a batch:</strong> replace the placeholder name, domain, email and phone, and have a print shop run a single proof first. The card has no prices on it deliberately — a price list is what makes a clinic stop handing something out.</p>
+  </div>
+</div>
+
+<!-- ========================= SHEET 1 — FRONTS ========================= -->
+<p class="sheet-label">Sheet 1 — fronts</p>
+<div class="sheet four">
+
+  <div class="card4 front cut">
+    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+      <g fill="#8d5a37">
+        <ellipse cx="24" cy="31" rx="9.5" ry="8"/>
+        <ellipse cx="12.5" cy="20" rx="4.1" ry="5.2"/>
+        <ellipse cx="20.5" cy="14.5" rx="4.1" ry="5.4"/>
+        <ellipse cx="29" cy="14.5" rx="4.1" ry="5.4"/>
+        <ellipse cx="36.5" cy="20.5" rx="4.1" ry="5.2"/>
+      </g>
+    </svg>
+    <p class="head">If you'd like<br>somewhere<br>to keep it.</p>
+    <div class="rule"></div>
+    <p class="sig">Lasting Paws</p>
+    <p class="loc">Hand-engraved · Palatine, Illinois</p>
+  </div>
+
+  <div class="card4 front cut">
+    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+      <g fill="#8d5a37">
+        <ellipse cx="24" cy="31" rx="9.5" ry="8"/>
+        <ellipse cx="12.5" cy="20" rx="4.1" ry="5.2"/>
+        <ellipse cx="20.5" cy="14.5" rx="4.1" ry="5.4"/>
+        <ellipse cx="29" cy="14.5" rx="4.1" ry="5.4"/>
+        <ellipse cx="36.5" cy="20.5" rx="4.1" ry="5.2"/>
+      </g>
+    </svg>
+    <p class="head">If you'd like<br>somewhere<br>to keep it.</p>
+    <div class="rule"></div>
+    <p class="sig">Lasting Paws</p>
+    <p class="loc">Hand-engraved · Palatine, Illinois</p>
+  </div>
+
+</div>
+
+<!-- ========================= SHEET 2 — BACKS ========================= -->
+<p class="sheet-label">Sheet 2 — backs (swapped for duplex)</p>
+<div class="sheet four">
+
+  <div class="card4 back cut">
+    <p class="open">Most families come home holding a paw print, a lock of fur, and a collar — and nothing made to hold them.</p>
+    <p>We're a small workshop in Palatine. We engrave keepsakes by hand: one piece that keeps all three together, or something as small as a tag for your keys.</p>
+    <p>You'll see exactly how it will look, laid out to scale, before anything is cut. Change the wording as many times as you need.</p>
+    <p class="quiet">There's no hurry at all, and no need if it isn't for you. Whenever you're ready — or not.</p>
+    <div class="foot">
+      <span class="site">lastingpaws.example</span>
+      hello@lastingpaws.example &nbsp;·&nbsp; (000) 000-0000
+      <span class="disc">Tell us which clinic you came from and we'll take 10% off.</span>
+    </div>
+  </div>
+
+  <div class="card4 back cut">
+    <p class="open">Most families come home holding a paw print, a lock of fur, and a collar — and nothing made to hold them.</p>
+    <p>We're a small workshop in Palatine. We engrave keepsakes by hand: one piece that keeps all three together, or something as small as a tag for your keys.</p>
+    <p>You'll see exactly how it will look, laid out to scale, before anything is cut. Change the wording as many times as you need.</p>
+    <p class="quiet">There's no hurry at all, and no need if it isn't for you. Whenever you're ready — or not.</p>
+    <div class="foot">
+      <span class="site">lastingpaws.example</span>
+      hello@lastingpaws.example &nbsp;·&nbsp; (000) 000-0000
+      <span class="disc">Tell us which clinic you came from and we'll take 10% off.</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- ========================= SHEET 3 — BUSINESS CARDS ========================= -->
+<p class="sheet-label">Sheet 3 — business cards, 10-up</p>
+<div class="sheet" id="sheet3"></div>
+
+<script>
+(function(){
+  var paw = '<svg class="mark-sm" viewBox="0 0 48 48" aria-hidden="true">'
+    + '<g fill="#8d5a37">'
+    + '<ellipse cx="24" cy="31" rx="9.5" ry="8"/>'
+    + '<ellipse cx="12.5" cy="20" rx="4.1" ry="5.2"/>'
+    + '<ellipse cx="20.5" cy="14.5" rx="4.1" ry="5.4"/>'
+    + '<ellipse cx="29" cy="14.5" rx="4.1" ry="5.4"/>'
+    + '<ellipse cx="36.5" cy="20.5" rx="4.1" ry="5.2"/>'
+    + '</g></svg>';
+
+  var card = '<div class="card2 cut">'
+    + '<div class="top">' + paw
+    + '<div><p class="nm">Lasting Paws</p>'
+    + '<p class="sub">Engraved keepsakes · Palatine, IL</p></div></div>'
+    + '<p class="line">Somewhere to keep the paw print, the fur and the collar.</p>'
+    + '<div class="bot"><b>lastingpaws.example</b><br>'
+    + 'hello@lastingpaws.example · (000) 000-0000</div>'
+    + '</div>';
+
+  document.getElementById("sheet3").innerHTML = new Array(10).fill(card).join("");
+})();
+</script>
+</body>
+</html>

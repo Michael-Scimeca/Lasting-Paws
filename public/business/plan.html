@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lasting Paws — Product &amp; Growth Plan</title>
+<style>
+  :root{
+    --bg:#11140f;
+    --panel:#191d16;
+    --panel-2:#20251d;
+    --line:#2f362b;
+    --text:#e8e5dc;
+    --muted:#9aa192;
+    --copper:#d79a62;
+    --sage:#8fae8f;
+    --hot:#e0784f;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.65}
+  .wrap{max-width:960px;margin:0 auto;padding:0 22px}
+  h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+  h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.1;margin:0 0 .35em}
+  h2{font-size:clamp(1.45rem,3vw,2rem);margin:0 0 .5em}
+  h3{font-size:1.1rem;margin:0 0 .3em}
+  p{margin:0 0 1em}
+  a{color:var(--sage)}
+  section{padding:54px 0;border-bottom:1px solid var(--line)}
+  .eyebrow{font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--copper);font-weight:700;margin:0 0 1em}
+  .lede{font-size:1.12rem;color:var(--muted)}
+  .muted{color:var(--muted)}
+
+  header{background:linear-gradient(170deg,#1c2119,#11140f);padding:62px 0 46px;border-bottom:1px solid var(--line)}
+  .meta-row{display:flex;gap:26px;flex-wrap:wrap;font-size:.84rem;color:var(--muted);margin-top:22px;
+    padding-top:18px;border-top:1px solid var(--line)}
+  .meta-row b{color:var(--text);font-weight:600}
+
+  table{width:100%;border-collapse:collapse;font-size:.92rem;margin:0 0 14px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.72rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:var(--panel)}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  .pill{display:inline-block;font-size:.67rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    padding:3px 8px;border-radius:2px;white-space:nowrap}
+  .p-hot{background:var(--hot);color:#1b1109}
+  .p-warm{background:#4a5b42;color:#e4efdf}
+  .p-cold{background:#2a2f26;color:var(--muted)}
+  .p-now{background:var(--copper);color:#1d1308}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:24px;margin:0 0 18px}
+  .panel.accent{border-left:3px solid var(--copper)}
+  .panel.warn{border-left:3px solid var(--hot)}
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:800px){.g2,.g3{grid-template-columns:1fr}}
+
+  ol.phases{list-style:none;counter-reset:ph;padding:0;margin:0}
+  ol.phases>li{counter-increment:ph;position:relative;padding:0 0 26px 54px;border-left:1px solid var(--line);margin-left:16px}
+  ol.phases>li:last-child{border-left-color:transparent;padding-bottom:0}
+  ol.phases>li::before{
+    content:counter(ph);position:absolute;left:-17px;top:0;width:34px;height:34px;border-radius:50%;
+    background:var(--panel-2);border:1px solid var(--copper);color:var(--copper);
+    display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:1rem;
+  }
+  ol.phases h3{margin-bottom:.15em}
+  ol.phases .when{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--copper);margin-bottom:.5em}
+  ol.phases ul{margin:.5em 0 0;padding-left:20px;color:var(--muted);font-size:.95rem}
+  ol.phases li ul li{margin-bottom:5px}
+
+  ul.checks{list-style:none;padding:0;margin:0}
+  ul.checks li{padding-left:26px;position:relative;margin-bottom:9px;font-size:.96rem}
+  ul.checks li::before{content:"";position:absolute;left:3px;top:.6em;width:9px;height:9px;
+    border-left:2px solid var(--sage);border-bottom:2px solid var(--sage);transform:rotate(-45deg)}
+  ul.nos{list-style:none;padding:0;margin:0}
+  ul.nos li{padding-left:26px;position:relative;margin-bottom:11px;font-size:.96rem}
+  ul.nos li::before{content:"×";position:absolute;left:5px;top:-1px;color:var(--hot);font-size:1.2rem;font-weight:700}
+
+  input[type=number]{
+    width:76px;padding:6px 8px;background:var(--bg);color:var(--text);
+    border:1px solid var(--line);border-radius:3px;font:inherit;font-size:.88rem;
+    font-variant-numeric:tabular-nums;text-align:right;
+  }
+  input[type=number]:focus{outline:2px solid var(--sage);outline-offset:-1px}
+  .calc-out{font-family:var(--mono);font-size:.9rem;font-variant-numeric:tabular-nums}
+  .good{color:var(--sage)}
+  .bad{color:var(--hot)}
+  .hr-note{font-size:.84rem;color:var(--muted);margin-top:10px}
+  .rate-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px;font-size:.9rem}
+  .pull{
+    font-family:var(--serif);font-size:clamp(1.25rem,2.6vw,1.75rem);line-height:1.38;
+    color:var(--text);border-left:3px solid var(--copper);padding:4px 0 4px 26px;
+    margin:0 0 28px;max-width:760px;
+  }
+  .pull .src{display:block;font-family:var(--sans);font-size:.76rem;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--copper);font-weight:700;margin-top:14px}
+  footer{padding:40px 0 56px;color:var(--muted);font-size:.86rem}
+  .kpi{font-family:var(--serif);font-size:2rem;color:var(--copper);line-height:1.1}
+  .kpi-l{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">Internal — not the customer site</p>
+    <h1>Lasting Paws: what to build, what's hot, what to do next</h1>
+    <p class="lede">Market read from Etsy search data and the veterinary clinic supply side, turned into a product lineup and a sequence. Prices are market-anchored; the margin math is yours to fill in.</p>
+    <div class="meta-row">
+      <span><b>Dated</b> 12 Dec 2026</span>
+      <span><b>Machine</b> LONGER Ray5 10W diode</span>
+      <span><b>Base</b> Palatine, IL</span>
+      <span><b>Channel</b> veterinary referral</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The one-paragraph version</p>
+    <h2>Sell the container, not the plaque</h2>
+    <p>The crowded, price-beaten part of this market is engraved plaques and signs. The part with a real opening is <strong>holding what the clinic already gave the family</strong> — the clay paw impression, the fur clipping, the collar. Clinics hand those out by the thousand and nobody sends a family home with anything to put them in. That is a product, a referral story and a reason for a vet to pass your card along, all in one, and it is the most laser-native work on the list: flat plywood, cut and engraved, light assembly.</p>
+    <div class="grid g3" style="margin-top:26px">
+      <div class="panel" style="margin:0">
+        <div class="kpi">$24–50</div>
+        <div class="kpi-l">Where the market actually prices</div>
+      </div>
+      <div class="panel" style="margin:0">
+        <div class="kpi">3</div>
+        <div class="kpi-l">Items the family comes home holding</div>
+      </div>
+      <div class="panel" style="margin:0">
+        <div class="kpi">0</div>
+        <div class="kpi-l">Page-one sellers framing it as a vet referral</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">What's hot</p>
+    <h2>The market, ranked by whether you should build it</h2>
+    <p class="muted">Price bands are where the bulk of listings cluster on Etsy relevance-ranked results, ads excluded. "Ray5 fit" is about whether the machine does the whole job or you're buying skills and parts you don't have yet.</p>
+
+    <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Format</th><th>Heat</th><th class="num">Market price</th><th>Why / why not</th><th>Ray5 fit</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Fur / hair keepsake box</strong></td>
+          <td><span class="pill p-hot">Hottest</span></td>
+          <td class="num">$24–50</td>
+          <td>Repeats endlessly across results with Bestseller badges. Window or compartment for the clipping, photo and name on the lid. The volume winner.</td>
+          <td>Excellent — flat ply, cut + engrave</td>
+        </tr>
+        <tr>
+          <td><strong>Collar holder board</strong></td>
+          <td><span class="pill p-hot">Hot</span></td>
+          <td class="num">$17–35</td>
+          <td>Multiple badged sellers for what is one engraved board plus a hook. Lowest effort-to-revenue on the whole list.</td>
+          <td>Excellent — easiest thing here</td>
+        </tr>
+        <tr>
+          <td><strong>Clay paw print frame / shadow box</strong></td>
+          <td><span class="pill p-now">Your opening</span></td>
+          <td class="num">$34–50</td>
+          <td>Sold as generic decor by everyone, as a vet-referral product by nobody. Glass-front versions reach $78–96, so there's headroom above the band.</td>
+          <td>Good — cut, engrave, light assembly</td>
+        </tr>
+        <tr>
+          <td><strong>Live-edge photo plaque</strong></td>
+          <td><span class="pill p-warm">Proven</span></td>
+          <td class="num">$25–47</td>
+          <td>Big established sellers, high perceived value. But it's a mature, competitive format and slab prep is real work. Keep it; don't lead with it.</td>
+          <td>Good — slab flattening is the cost</td>
+        </tr>
+        <tr>
+          <td><strong>Ornaments</strong></td>
+          <td><span class="pill p-warm">Seasonal</span></td>
+          <td class="num">$5–20</td>
+          <td>Minutes of laser time each, sold in multiples to families. Almost entirely a Q4 product — the 2026 window has effectively closed.</td>
+          <td>Excellent — fastest piece you make</td>
+        </tr>
+        <tr>
+          <td><strong>Nose print pieces</strong></td>
+          <td><span class="pill p-warm">Rising</span></td>
+          <td class="num">$20–36</td>
+          <td>Clearly trending, but the money is in silver and steel jewelry, not wood. Offer it as an engraving add-on, not a product line.</td>
+          <td>Partial — add-on only</td>
+        </tr>
+        <tr>
+          <td><strong>Urns / ashes boxes</strong></td>
+          <td><span class="pill p-cold">Skip for now</span></td>
+          <td class="num">$20–150</td>
+          <td>Resin-inlay versions look spectacular and price high, but that's a pouring-and-sanding craft with a long learning curve and a real ruin-it rate. Sell an engraved plate for the urn they already own instead.</td>
+          <td>Poor — joinery and resin, not laser</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="panel warn">
+      <h3>How much to trust these numbers</h3>
+      <p style="margin:0">The review counts on Etsy result cards are <strong>shop totals, not sales of that listing</strong> — they tell you a shop is big, not that the item moves. Several returned prices ($0.55, $1.88, $3.22) are "from" prices on variant listings, not real. So treat the clustering of formats as the signal and the $24–50 band as the price reality; don't read any single listing as proof of demand.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The lineup</p>
+    <h2>What's now on the site</h2>
+    <p class="muted">Priced at or slightly above the market band, because the free proof, the fitted recess and the clinic referral are things the cheap listings don't offer. Build order is top to bottom.</p>
+
+    <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Piece</th><th class="num">Price</th><th>Role in the lineup</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>The Keepsake Case</strong> 8×10″</td><td class="num">$68</td><td>Hero. Clay print well + fur compartment + collar hook + engraved front. The only piece that solves the whole problem.</td></tr>
+        <tr><td>Keepsake Case 10×12″</td><td class="num">$88</td><td>Upsell, same build, more wood.</td></tr>
+        <tr><td>Paw print frame</td><td class="num">$48</td><td>Entry version of the hero for people who only have the clay print.</td></tr>
+        <tr><td>Fur keepsake box</td><td class="num">$38</td><td>Volume seller. Standalone and giftable.</td></tr>
+        <tr><td>Collar holder board</td><td class="num">$32</td><td>Easiest build, best margin per minute. Likely your most-ordered item.</td></tr>
+        <tr><td>Live-edge photo plaque</td><td class="num">$55+</td><td>High perceived value, slower build.</td></tr>
+        <tr><td>Collar tag keychain</td><td class="num">$22</td><td>Cheapest way in. Needs marking spray for bare steel.</td></tr>
+        <tr><td>Memorial ornament</td><td class="num">$18 / 3 for $45</td><td>Q4 volume, multi-unit orders per family.</td></tr>
+        <tr><td>Slate plaque / urn plate</td><td class="num">$45+ / $28+</td><td>Keep for people who want stone, or already own an urn.</td></tr>
+        <tr><td>Paw-nose print / portrait add-on</td><td class="num">+$12 / +$15</td><td>Pure margin on work you're already set up to do.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Sanity check</p>
+    <h2>Does the price hold up? Put your real numbers in.</h2>
+    <p class="muted">I don't know your material costs or your actual engrave times, so these are placeholders — change them and the margins recalculate. The column that matters is <strong>$/hour</strong>: anything under your target rate is a piece you're subsidising.</p>
+
+    <div class="rate-row">
+      <label for="target">My target rate:</label>
+      <span>$</span><input type="number" id="target" value="30" min="0" step="1">
+      <span class="muted">per hour of hands-on + machine time</span>
+    </div>
+
+    <div class="scroll">
+    <table id="calc">
+      <thead>
+        <tr>
+          <th>Piece</th>
+          <th class="num">Price</th>
+          <th class="num">Material $</th>
+          <th class="num">Minutes</th>
+          <th class="num">Gross $</th>
+          <th class="num">Margin</th>
+          <th class="num">$/hour</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-price="68"><td>Keepsake Case 8×10″</td><td class="num">$68</td>
+          <td class="num"><input type="number" class="mat" value="14" min="0" step="0.5"></td>
+          <td class="num"><input type="number" class="min" value="75" min="1" step="5"></td>
+          <td class="num out-g"></td><td class="num out-m"></td><td class="num out-h calc-out"></td></tr>
+        <tr data-price="48"><td>Paw print frame</td><td class="num">$48</td>
+          <td class="num"><input type="number" class="mat" value="8" min="0" step="0.5"></td>
+          <td class="num"><input type="number" class="min" value="45" min="1" step="5"></td>
+          <td class="num out-g"></td><td class="num out-m"></td><td class="num out-h calc-out"></td></tr>
+        <tr data-price="38"><td>Fur keepsake box</td><td class="num">$38</td>
+          <td class="num"><input type="number" class="mat" value="6" min="0" step="0.5"></td>
+          <td class="num"><input type="number" class="min" value="35" min="1" step="5"></td>
+          <td class="num out-g"></td><td class="num out-m"></td><td class="num out-h calc-out"></td></tr>
+        <tr data-price="32"><td>Collar holder board</td><td class="num">$32</td>
+          <td class="num"><input type="number" class="mat" value="5" min="0" step="0.5"></td>
+          <td class="num"><input type="number" class="min" value="20" min="1" step="5"></td>
+          <td class="num out-g"></td><td class="num out-m"></td><td class="num out-h calc-out"></td></tr>
+        <tr data-price="55"><td>Live-edge photo plaque</td><td class="num">$55</td>
+          <td class="num"><input type="number" class="mat" value="12" min="0" step="0.5"></td>
+          <td class="num"><input type="number" class="min" value="70" min="1" step="5"></td>
+          <td class="num out-g"></td><td class="num out-m"></td><td class="num out-h calc-out"></td></tr>
+        <tr data-price="22"><td>Collar tag keychain</td><td class="num">$22</td>
+          <td class="num"><input type="number" class="mat" value="3" min="0" step="0.5"></td>
+          <td class="num"><input type="number" class="min" value="12" min="1" step="1"></td>
+          <td class="num out-g"></td><td class="num out-m"></td><td class="num out-h calc-out"></td></tr>
+        <tr data-price="18"><td>Memorial ornament</td><td class="num">$18</td>
+          <td class="num"><input type="number" class="mat" value="1.5" min="0" step="0.5"></td>
+          <td class="num"><input type="number" class="min" value="8" min="1" step="1"></td>
+          <td class="num out-g"></td><td class="num out-m"></td><td class="num out-h calc-out"></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="hr-note">Gross excludes shipping, packaging, Etsy or card fees, and the photo-editing time on portrait jobs. Minutes should include your prep, masking, sanding and finishing — not just the burn.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Best course of action</p>
+    <h2>The sequence</h2>
+
+    <ol class="phases">
+      <li>
+        <p class="when">This week — before anything else</p>
+        <h3>Get a clay print in your hand and measure it</h3>
+        <p class="muted" style="margin:0">The whole hero product depends on one number you don't have yet: the diameter and thickness of the clay disc local clinics actually use. Clinics use different kits and the sizes aren't standard.</p>
+        <ul>
+          <li>Call two or three local clinics and ask which paw print kit they use, and whether they'd spare a blank one</li>
+          <li>Measure diameter, thickness, and how much the edges bow</li>
+          <li>Design the recess with clearance, not a press fit — clay varies piece to piece</li>
+        </ul>
+      </li>
+      <li>
+        <p class="when">Week 1–2</p>
+        <h3>Build three samples, not a catalogue</h3>
+        <p class="muted" style="margin:0">You cannot sell any of this from renders. You need physical pieces a vet can pick up off the front desk.</p>
+        <ul>
+          <li>One Keepsake Case, one collar holder, one fur box — all for the same fictional dog, so they read as a family</li>
+          <li>Photograph them in daylight on a plain surface; those photos replace every placeholder on the site</li>
+          <li>Make the mistakes now: scorch marks, masking, how the glass or acrylic seats, whether the hook pulls out of 1/4″ ply</li>
+        </ul>
+      </li>
+      <li>
+        <p class="when">Week 2–3</p>
+        <h3>Get into five clinics — drop off, then book</h3>
+        <p class="muted" style="margin:0">Correction to my earlier advice: do <em>not</em> treat this as a pitch visit. A practice manager quoted in the veterinary trade press said flatly that if a rep just pops in, she won't see them. Walk in to leave something and ask for a time, not to present.</p>
+        <ul>
+          <li><strong>Independent, owner-led practices first.</strong> Corporate groups buy centrally and local managers often can't approve a new vendor. Check the website footer for "part of the ___ family" — corporate-owned clinics often look independent from the street</li>
+          <li><strong>Then clinics that already memorialize</strong> — the ones with an Angel Fund or an in-memoriam page have shown they care about this</li>
+          <li><strong>Then in-home euthanasia vets</strong> serving the northwest suburbs. Every single visit produces a print and a fur clipping</li>
+          <li><strong>Last:</strong> ER, specialty and obvious corporate brands</li>
+          <li>Tuesday to Thursday, 10am–2pm. Avoid Monday catch-up, Friday afternoons, and the lunch hour</li>
+          <li>Ask the front desk <em>who handles your sympathy cards and memorial items</em> — that's your person, and it may be a lead CSR rather than the manager</li>
+          <li>Leave one sample and the one-pager. Ask for fifteen minutes. Get the clay disc measurement before you leave</li>
+          <li>Offer to bring lunch for the team as the second meeting — catered lunch-and-learns are a normal, expected channel in veterinary practices</li>
+        </ul>
+      </li>
+      <li>
+        <p class="when">Week 3–4</p>
+        <h3>List the easy pieces on Etsy — as a proving ground, not the plan</h3>
+        <p class="muted" style="margin:0">Etsy gives you early orders, reviews and real pricing feedback while the clinic channel is slow to start. It is not where you win; it's where you learn.</p>
+        <ul>
+          <li>List the collar holder and the fur box first — simplest builds, strongest demand</li>
+          <li>Price in the band, don't undercut; you have no reviews, so compete on the proof-first promise</li>
+          <li>Keep the site as the destination for clinic referrals, and keep it off Etsy's price comparison</li>
+        </ul>
+      </li>
+      <li>
+        <p class="when">Month 2–3</p>
+        <h3>Fix the real bottleneck, then raise prices</h3>
+        <ul>
+          <li>Whichever piece is selling, cut its build time in half with jigs and a saved template per clinic kit size</li>
+          <li>Add payment to the site once you've done a dozen orders by email and know your quote is right</li>
+          <li>Start the ornament line in <strong>September</strong>, not December — that window is gone for this year</li>
+          <li>Raise the hero to $78–88 once you have photographs of real finished work and a handful of reviews</li>
+        </ul>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The clinic's side</p>
+    <h2>What they get, and what the offer should be</h2>
+
+    <p class="pull">This is the right question to stop and research properly — the clinic's incentive is the whole hinge, and getting it wrong means five polite nos.
+      <span class="src">Why this section exists</span></p>
+    <p class="muted">The clinic's payoff is not money — it's keeping a family at the exact point practices lose them. Build the offer around that and the no-commission rule becomes a selling point.</p>
+
+    <div class="grid g3" style="margin:26px 0 30px">
+      <div class="panel" style="margin:0">
+        <div class="kpi">14%</div>
+        <div class="kpi-l">Of 1,250 owners changed vets after a euthanasia — and the leavers were significantly less satisfied (Veterinary Record, 2013)</div>
+      </div>
+      <div class="panel" style="margin:0">
+        <div class="kpi">AAHA</div>
+        <div class="kpi-l">End-of-life guidelines already recommend giving families a memorial item. You're not introducing an idea, you're executing one better</div>
+      </div>
+      <div class="panel" style="margin:0">
+        <div class="kpi">$13–16</div>
+        <div class="kpi-l">What clinics pay for a ClayPaws gift kit — the price anchor in their head. Keep the clinic edition in the $25–40 range</div>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Offer component</th><th>Why it works for them</th><th class="num">Use it?</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Clinic edition at wholesale</strong><br><span class="muted" style="font-size:.88rem">"With love from [Clinic]" on the back</span></td><td>A premium memorial gesture under their own name, with no staff crafting time. Ordinary purchase, zero ethics friction.</td><td class="num"><span class="pill p-now">Lead with it</span></td></tr>
+          <tr><td><strong>Free cards, client discount</strong></td><td>Costs them nothing and the benefit goes to the client, not the practice — which is precisely why it's clean.</td><td class="num"><span class="pill p-now">Always</span></td></tr>
+          <tr><td><strong>Unconditional founding piece</strong></td><td>Lobby plaque or comfort-room sample. Must not be tied to referral volume, or it's a commission in disguise.</td><td class="num"><span class="pill p-hot">Door-opener</span></td></tr>
+          <tr><td><strong>Disclosed charity donation</strong><br><span class="muted" style="font-size:.88rem">flat amount to their Angel Fund</span></td><td>Makes it feel like giving rather than selling. Must go to a 501(c)(3), not their operating account, and be printed on the card.</td><td class="num"><span class="pill p-warm">Optional</span></td></tr>
+          <tr><td><strong>Staff and clinic work first</strong><br><span class="muted" style="font-size:.88rem">signage, recognition pieces</span></td><td>An ordinary sale that builds the relationship before you ask for anything. Documented as how small makers get in.</td><td class="num"><span class="pill p-warm">Warm-up</span></td></tr>
+          <tr><td><strong>Clinic resells at retail</strong></td><td>A margin line for them, but edges toward "selling to the grieving." Fine if they propose it; don't lead with it.</td><td class="num"><span class="pill p-cold">If asked</span></td></tr>
+          <tr><td><strong>Any per-referral payment</strong></td><td>Puts the vet in an ethics bind and, where allowed at all, requires disclosure on the card — which kills the appeal anyway.</td><td class="num"><span class="pill p-cold">Never</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel warn" style="margin-top:22px">
+      <h3>Two things to know before you walk in</h3>
+      <p style="margin:0 0 .6em"><strong>You are not entering an empty space.</strong> Veterinary Wisdom — the ClayPaws people — already sell clinics a memory box that displays a print or a photo. Your edge is local, personalized engraving and <em>one</em> piece that holds print, fur and collar together, not the idea itself.</p>
+      <p style="margin:0"><strong>Clay sizes are genuinely not standardised.</strong> Kits split around a 4-inch disc, staff shape prints by hand, and large dogs sometimes need two patties combined. Design the recess with clearance or a padded mount — never a press fit.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Timing</p>
+    <h2>When the family should hear about you</h2>
+    <p class="muted">Never in the room — the clinic's free paw print owns that moment. Everything below is the follow-up, which is also where the retention evidence actually points.</p>
+    <div class="grid g4" style="margin-top:24px">
+      <div class="panel" style="margin:0"><h3>In the room</h3><p class="muted" style="margin:0;font-size:.92rem">Nothing. You don't exist yet.</p></div>
+      <div class="panel" style="margin:0"><h3>Days later</h3><p class="muted" style="margin:0;font-size:.92rem">The sympathy card mailing — your card tucked in with theirs.</p></div>
+      <div class="panel accent" style="margin:0"><h3>1–2 weeks</h3><p class="muted" style="margin:0;font-size:.92rem">Ashes return. The strongest moment: they're holding print, fur and urn at once.</p></div>
+      <div class="panel" style="margin:0"><h3>3–8 weeks</h3><p class="muted" style="margin:0;font-size:.92rem">After support has faded. A card keeps; a pitch doesn't.</p></div>
+    </div>
+    <p class="hr-note">The 3–8 week advice comes mostly from memorial sellers and grief-gift writers, not controlled research — no study compares being told at euthanasia versus later. The "ask, don't assume" rule is better sourced: a veterinary grief counsellor makes the point that for some clients a physical reminder hurts more than it helps.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Showing the work</p>
+    <h2>Where product can be seen, room by room</h2>
+    <p class="muted">The "nothing in the euthanasia room" rule is narrow and it is often misread as "no product at the clinic." The opposite is true: nobody refers a thing they have never held. Samples are not a nice-to-have, they are the mechanism.</p>
+
+    <div class="scroll" style="margin-top:22px">
+      <table>
+        <thead><tr><th>Where</th><th class="num">Show product?</th><th>What belongs there</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Staff areas</strong><br><span class="muted">break room, back office, behind the desk</span></td>
+            <td class="num"><span class="pill p-now">Essential</span></td>
+            <td>A full sample set the team can pick up, open and turn over. The research is blunt about this: the card stays in a drawer unless the people handling euthanasia paperwork have personally held the piece and know what to say about it.</td>
+          </tr>
+          <tr>
+            <td><strong>Front desk / lobby</strong></td>
+            <td class="num"><span class="pill p-hot">Yes</span></td>
+            <td>One finished piece and a small card stand. Remember these practices already sell food, supplements, leashes and toys — a single memorial sample is <em>less</em> commercial than the retail shelf it sits next to.</td>
+          </tr>
+          <tr>
+            <td><strong>Lobby wall</strong></td>
+            <td class="num"><span class="pill p-hot">Best of all</span></td>
+            <td>The remembrance board with your engraved name plates. AAHA notes memorial displays let current and future clients see that patients are remembered. It is your work on permanent display, and it reads as the clinic honouring pets rather than a vendor advertising.</td>
+          </tr>
+          <tr>
+            <td><strong>Comfort / euthanasia room</strong></td>
+            <td class="num"><span class="pill p-cold">Never</span></td>
+            <td>No display, no price list, no card handed over in the moment. This one room is the whole restriction, and breaking it is what gets a vendor removed.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid g2" style="margin-top:22px">
+      <div class="panel accent" style="margin:0">
+        <h3>The trick: make it the clinic's piece, not yours</h3>
+        <p class="muted" style="margin:0">A sample with your price on it is merchandise. The same object engraved <em>"In memory of the pets cared for here — [Clinic]"</em> is something the practice owns and is proud of. Identical craftsmanship on display; completely different reception. That is exactly what the unconditional founding piece is for, and it is why it must not be tied to referral volume.</p>
+      </div>
+      <div class="panel accent" style="margin:0">
+        <h3>The strongest display you can get</h3>
+        <p class="muted" style="margin:0">Make a free keepsake for a staff member's own pet. It lands on their desk, they show every colleague unprompted, and it is completely genuine — you did a kind thing for a person, not a promotion. One vet tech who loves their piece will refer more families than any counter display, and it costs you about ten dollars of birch.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="grid g2">
+      <div>
+        <h2>Advantages worth protecting</h2>
+        <ul class="checks">
+          <li><strong>Free proof before cutting.</strong> Cheap sellers won't do it. Grieving buyers are terrified of a typo on a permanent object.</li>
+          <li><strong>Fitted to their print.</strong> Everyone else sells a frame and hopes it fits. You cut to the measurement.</li>
+          <li><strong>Local pickup.</strong> People will not put the only paw print they have into the mail.</li>
+          <li><strong>The clinic relationship.</strong> A referral from the vet who was in the room outranks any amount of ad spend.</li>
+          <li><strong>You answer the email.</strong> Not a dropshipper in another time zone.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>What not to do</h2>
+        <ul class="nos">
+          <li><strong>Referral fees, commissions or revenue share.</strong> The single most important finding. AVMA ethics advise vets against financial incentives for referral; Illinois lists promoting goods for the vet's financial gain as a disciplinary ground. Offering money asks a vet to take on an ethics problem for you.</li>
+          <li><strong>Per-card rewards to staff.</strong> No gift cards, bonuses or contests for CSRs. Thank the team unconditionally or not at all.</li>
+          <li><strong>Asking for client names or contact details.</strong> Ever. The family contacts you.</li>
+          <li><strong>Anything in the <em>euthanasia room</em>.</strong> No display, no card handed over on the day, no price list at checkout. Samples everywhere else in the building are wanted &mdash; see the room-by-room map above.</li>
+          <li><strong>Touching remains or ashes.</strong> Don't take custody, don't sell urns, don't undercut their crematory — that contract is a service relationship the clinic needs.</li>
+          <li><strong>Resin inlay.</strong> Beautiful, high-priced, and a different craft with a long tail of ruined pieces.</li>
+          <li><strong>Handling ashes.</strong> Do not take custody of cremated remains. Engrave the plate, let the family fill the urn.</li>
+          <li><strong>Competing on price on Etsy.</strong> There's a seller at $8.45. You will not win that and don't want the customer who does.</li>
+          <li><strong>Bare stainless without marking spray.</strong> A 10W diode won't mark it. Buy coated blanks or budget for Cermark.</li>
+          <li><strong>A storefront full of renders.</strong> Replace every mockup with a photo of a real piece before you push traffic at it.</li>
+          <li><strong>Any sales language in the exam room.</strong> One quiet card. The moment it feels like a pitch, the clinic stops handing it out.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Open decisions</p>
+    <h2>Things only you can answer</h2>
+    <div class="grid g2">
+      <div class="panel accent">
+        <h3>The name</h3>
+        <p style="margin:0">"Lasting Paws" is my placeholder and it's generic — several Etsy shops are in that neighbourhood. Worth 20 minutes on a name you can actually own, plus a domain check, before you print cards.</p>
+      </div>
+      <div class="panel accent">
+        <h3>Do you take custody of keepsakes?</h3>
+        <p style="margin:0">Setting a family's only clay print into the piece yourself is a much better product and a much worse risk. Local pickup makes it safe; mail does not. Decide before you promise it.</p>
+      </div>
+      <div class="panel accent">
+        <h3>Glass, acrylic, or open?</h3>
+        <p style="margin:0">Glass looks right and prices higher. Acrylic you can cut yourself but a diode leaves a rough edge on clear. Open-front is cheapest and fur gets dusty. This choice sets your hero's cost.</p>
+      </div>
+      <div class="panel accent">
+        <h3>How many can you make a week?</h3>
+        <p style="margin:0">Five clinics referring even lightly can outrun one Ray5 fast. Know your ceiling before you hand out the fifth stack of cards, so a backlog doesn't turn into a reputation.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">Market data: Etsy relevance-ranked search results (Dec 2026, US market, ads excluded) across eight queries. Clinic findings: Veterinary Record (2013), AAHA/IAAHPC End-of-Life Care Guidelines, AVMA Principles of Veterinary Medical Ethics, 225 ILCS 115/25, 49 Pa. Code §31.21, Veterinary Wisdom/ClayPaws, and veterinary trade press. Illinois statute text came from a secondary reproduction — have it confirmed before any money arrangement. No study shows a memorial object alone improves retention.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var target = document.getElementById("target");
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#calc tbody tr"));
+
+  function money(n){ return "$" + n.toFixed(2); }
+
+  function recalc(){
+    var rate = parseFloat(target.value) || 0;
+    rows.forEach(function(tr){
+      var price = parseFloat(tr.getAttribute("data-price")) || 0;
+      var mat   = parseFloat(tr.querySelector(".mat").value) || 0;
+      var mins  = parseFloat(tr.querySelector(".min").value) || 0;
+
+      var gross = price - mat;
+      var pct   = price > 0 ? (gross / price) * 100 : 0;
+      var perHr = mins > 0 ? gross / (mins / 60) : 0;
+
+      tr.querySelector(".out-g").textContent = money(gross);
+      tr.querySelector(".out-m").textContent = pct.toFixed(0) + "%";
+
+      var h = tr.querySelector(".out-h");
+      h.textContent = money(perHr) + "/hr";
+      h.className = "num out-h calc-out " + (perHr >= rate ? "good" : "bad");
+    });
+  }
+
+  document.querySelectorAll("#calc input, #target").forEach(function(el){
+    el.addEventListener("input", recalc);
+  });
+  recalc();
+})();
+</script>
+</body>
+</html>

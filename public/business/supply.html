@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Materials &amp; turnaround — Lasting Paws (internal)</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<style>
+  :root{
+    --bg:#11140f;--panel:#191d16;--panel2:#20251d;--line:#2f362b;--text:#e8e5dc;--muted:#9aa192;
+    --copper:#d79a62;--sage:#8fae8f;--hot:#e0784f;--blue:#7fa3c4;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.62}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 22px}
+  h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+  h1{font-size:clamp(1.9rem,4.6vw,2.9rem);line-height:1.12;margin:0 0 .35em}
+  h2{font-size:clamp(1.35rem,3vw,1.9rem);margin:0 0 .4em}
+  h3{font-size:1.05rem;margin:0 0 .3em}
+  p{margin:0 0 1em}
+  a{color:var(--sage)}
+  code{font-family:var(--mono);font-size:.86em;background:var(--panel2);padding:2px 6px;border-radius:3px;color:#e9dcc8}
+  section{padding:46px 0;border-bottom:1px solid var(--line)}
+  .eyebrow{font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--copper);font-weight:700;margin:0 0 1em}
+  .lede{font-size:1.1rem;color:var(--muted)}
+  .muted{color:var(--muted)}
+  header{background:linear-gradient(170deg,#1c2119,#11140f);padding:52px 0 38px;border-bottom:1px solid var(--line)}
+  .topnav{display:flex;gap:18px;flex-wrap:wrap;font-size:.86rem;margin-bottom:22px}
+  .topnav a{color:var(--muted);text-decoration:none}
+  .topnav a:hover{color:var(--text)}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:22px;margin:0 0 16px}
+  .panel.ok{border-left:3px solid var(--sage)}
+  .panel.warn{border-left:3px solid var(--hot)}
+  .panel.note{border-left:3px solid var(--copper)}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:820px){.g2,.g3{grid-template-columns:1fr}}
+
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.68rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);font-weight:700;
+    position:sticky;top:0;background:var(--bg)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tbody tr:hover{background:var(--panel)}
+  .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+  .pill{display:inline-block;font-size:.63rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+    padding:3px 7px;border-radius:2px;white-space:nowrap}
+  .p-stock{background:var(--copper);color:#1d1308}
+  .p-local{background:#4a5b42;color:#e4efdf}
+  .p-slow{background:#3a2f28;color:#d9b89a}
+  .cheap{color:var(--sage);font-weight:600}
+  .fast{color:var(--blue);font-weight:600}
+
+  /* estimator */
+  .calc{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:24px}
+  .row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:18px}
+  .ctl{flex:1;min-width:190px}
+  .ctl label{display:block;font-size:.72rem;letter-spacing:.11em;text-transform:uppercase;
+    color:var(--muted);font-weight:700;margin-bottom:7px}
+  select,input[type=date],input[type=number]{width:100%;padding:11px 12px;font:inherit;font-size:.94rem;
+    background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px}
+  select:focus,input:focus{outline:2px solid var(--sage);outline-offset:-1px}
+  .toggle{display:flex;gap:10px;align-items:center;font-size:.92rem;color:var(--muted)}
+  .toggle input{width:auto}
+  .out{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:6px}
+  @media(max-width:760px){.out{grid-template-columns:repeat(2,1fr)}}
+  .cell{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+  .cell .k{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .cell .v{font-family:var(--serif);font-size:1.5rem;color:var(--copper);line-height:1.15;margin-top:5px}
+  .cell .s{font-size:.8rem;color:var(--muted);margin-top:4px}
+  .verdict{margin-top:16px;padding:15px 17px;border-radius:6px;font-size:.96rem;
+    background:#1b2419;border-left:3px solid var(--sage)}
+  .verdict.bad{background:#271a14;border-left-color:var(--hot)}
+
+  /* stock list */
+  .stock li{list-style:none}
+  ul.stock{padding:0;margin:0}
+  ul.stock li{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line)}
+  ul.stock input{margin-top:5px;flex:none}
+  ul.stock .nm{flex:1;font-size:.94rem}
+  ul.stock .src{display:block;color:var(--muted);font-size:.82rem}
+  ul.stock .amt{font-variant-numeric:tabular-nums;color:var(--copper);font-weight:600;white-space:nowrap}
+  .total{display:flex;justify-content:space-between;align-items:baseline;padding:18px 0 0;font-size:1.05rem}
+  .total .big{font-family:var(--serif);font-size:2rem;color:var(--copper)}
+  footer{padding:36px 0 54px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="topnav">
+      <a href="../index.html">Live site</a>
+      <a href="plan.html">Business plan</a>
+      <a href="ideas.html">Product lookbook</a>
+      <a href="../launch.html">Launch checklist</a>
+      <a href="sign.html">Exam-room sign</a>
+    </div>
+    <p class="eyebrow">Internal · sourcing &amp; lead times</p>
+    <h1>Where to buy it, what it costs, how fast you can ship</h1>
+    <p class="lede">Prices gathered Dec 2026 for delivery to 60067. The rule underneath all of it: stock the things only the internet sells, buy everything else within ten miles on the day you need it.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The estimator</p>
+    <h2>When can it be done?</h2>
+    <p class="muted">The clock starts when the customer <strong>approves the proof</strong>, not when they order — proof approval is on them and can take days. Business days only; weekends excluded.</p>
+
+    <div class="calc" style="margin-top:22px">
+      <div class="row">
+        <div class="ctl">
+          <label for="prod">Product</label>
+          <select id="prod">
+            <option value="tag">Engraved anodized tag</option>
+            <option value="slate">Slate plaque or coaster</option>
+            <option value="ornament">Memorial ornament (3&Prime;)</option>
+            <option value="liveedge">Live-edge photo plaque</option>
+            <option value="collar">Collar holder board</option>
+            <option value="furbox">Fur keepsake box</option>
+            <option value="case" selected>Keepsake case (8&times;10, layered)</option>
+            <option value="casepre">Keepsake case (pre-made shadow box)</option>
+          </select>
+        </div>
+        <div class="ctl">
+          <label for="qty">Quantity</label>
+          <input id="qty" type="number" min="1" max="50" value="1">
+        </div>
+        <div class="ctl">
+          <label for="start">Proof approved on</label>
+          <input id="start" type="date">
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:22px">
+        <div class="toggle">
+          <input type="checkbox" id="instock" checked>
+          <label for="instock" style="text-transform:none;letter-spacing:0;font-size:.94rem;color:var(--text);margin:0">
+            Materials already in stock
+          </label>
+        </div>
+        <div class="toggle">
+          <input type="checkbox" id="ship" checked>
+          <label for="ship" style="text-transform:none;letter-spacing:0;font-size:.94rem;color:var(--text);margin:0">
+            Shipping to them (not local pickup)
+          </label>
+        </div>
+      </div>
+
+      <div class="out">
+        <div class="cell"><div class="k">Materials</div><div class="v" id="o-cost">—</div><div class="s" id="o-costnote"></div></div>
+        <div class="cell"><div class="k">Laser time</div><div class="v" id="o-laser">—</div><div class="s" id="o-lasernote"></div></div>
+        <div class="cell"><div class="k">Ready to ship</div><div class="v" id="o-ready">—</div><div class="s" id="o-readynote"></div></div>
+        <div class="cell"><div class="k">In their hands</div><div class="v" id="o-arrive">—</div><div class="s" id="o-arrivenote"></div></div>
+      </div>
+
+      <div class="verdict" id="verdict"></div>
+    </div>
+
+    <div class="panel note" style="margin-top:18px">
+      <h3>What to actually promise</h3>
+      <p style="margin:0">With stock on hand, <strong>5–7 business days plus shipping</strong> covers everything on the list with room to spare. Quote <strong>10–14 days</strong> for anything you don't stock — walnut ply, large slate, stainless. Never promise a date that depends on a delivery you haven't already received.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The buying rule</p>
+    <h2>Stock these. Drive for the rest.</h2>
+    <div class="grid g2" style="margin-top:20px">
+      <div class="panel" style="margin:0">
+        <h3><span class="pill p-stock">Must stock</span></h3>
+        <p class="muted" style="margin:.7em 0 0">No local store reliably carries these, so a customer order can't wait on them:</p>
+        <p class="muted" style="margin:.5em 0 0">Laser-grade 3mm &amp; 6mm Baltic birch · walnut ply · anodized tags (MOQ 50) · cork vials · veg-tan leather · slate coasters · clear acrylic · marking spray · spare lenses · shipping boxes</p>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3><span class="pill p-local">Same day, under 10 miles</span></h3>
+        <p class="muted" style="margin:.7em 0 0">Never stock more than one spare of these — they're always available:</p>
+        <p class="muted" style="margin:.5em 0 0">Danish oil, spray lacquer, painter's tape, brass cup hooks (Home Depot/Menards) · shadow boxes, frames with glass, ornament hooks, jute twine, live-edge basswood (Hobby Lobby/Michaels) · solid maple &amp; birch boards (Owl Hardwood, Des Plaines)</p>
+      </div>
+    </div>
+    <div class="panel warn">
+      <h3>Never on a customer order</h3>
+      <p style="margin:0">AliExpress and Temu are a third of the price on vials and small hardware, and 1–3+ weeks of unreliable transit. Use them to restock a buffer you already have, never to fill an order you've taken. Also: Jo-Ann is gone — the last 444 stores closed in May 2025, and Michaels bought the brand but none of the locations. Don't drive to one.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Local</p>
+    <h2>Where to drive</h2>
+    <div class="scroll" style="margin-top:18px">
+      <table>
+        <thead><tr><th>Store</th><th>Where</th><th class="num">Miles</th><th>Go there for</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Home Depot / Menards</strong></td><td>Palatine area</td><td class="num">&lt;5</td><td>Danish oil, spray lacquer, ScotchBlue tape, brass cup hooks (100 for $4.24)</td></tr>
+          <tr><td><strong>Hobby Lobby / Michaels</strong></td><td>Schaumburg</td><td class="num">~5–8</td><td>Shadow boxes $7.49–$10.99, 8×10 frame with glass $2.99, basswood planks, ornament hooks, twine</td></tr>
+          <tr><td><strong>Rockler</strong></td><td>253 W Golf Rd, Schaumburg</td><td class="num">~7</td><td>Hardware, finishes, small hardwood panels. <em>Baltic birch stock unconfirmed — call first</em></td></tr>
+          <tr><td><strong>Owl Hardwood Lumber</strong></td><td>926 Graceland Ave, Des Plaines</td><td class="num">~10</td><td>S4S maple and birch cut to size. Best local source for solid plaque stock. Mon–Fri 8–5, Sat 8–3. Prices unpublished — call (847) 824-5025</td></tr>
+          <tr><td>Woodcraft</td><td>Woodridge</td><td class="num">~30</td><td>Hardwood blanks, finishes. Only worth it if you're already south</td></tr>
+          <tr><td>Horigan Urban Forest</td><td>Skokie</td><td class="num">~20</td><td>Larger slabs to cut down. Call ahead</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Material by material</p>
+    <h2>Cheapest vs fastest</h2>
+    <div class="scroll" style="margin-top:18px">
+      <table>
+        <thead><tr><th>Material</th><th>Cheapest</th><th>Fastest</th><th class="num">Delivery</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>3mm Baltic birch</strong><br><span class="muted">the workhorse</span></td>
+            <td><span class="cheap">Ocooch Hardwoods</span><br>12×12 $1.38 · 12×20 $2.30</td>
+            <td><span class="fast">Woodpeckers</span> via Amazon/Walmart<br>8× 12×12 for $22.19 (~$2.77 ea)</td>
+            <td class="num">3–6 days<br>1–3 days</td>
+          </tr>
+          <tr>
+            <td><strong>6mm Baltic birch</strong></td>
+            <td><span class="cheap">Ocooch</span> 12×12 $1.34–1.78</td>
+            <td>Amazon multipacks</td>
+            <td class="num">3–6 days</td>
+          </tr>
+          <tr>
+            <td><strong>Walnut ply 3mm</strong><br><span class="muted">premium upcharge only</span></td>
+            <td><span class="cheap">MakerStock</span> 12×20 $14.95</td>
+            <td>Same — no local source</td>
+            <td class="num">4–7 days</td>
+          </tr>
+          <tr>
+            <td><strong>Live-edge basswood</strong></td>
+            <td><span class="cheap">Walnut Hollow</span> 3-pack $14.99 (~$5 ea)</td>
+            <td><span class="fast">Michaels</span> 7×11 $12.99 · Hobby Lobby 8×23 $16.99 (cuts into 2–3)</td>
+            <td class="num">Same day</td>
+          </tr>
+          <tr>
+            <td><strong>Slate coasters 4&Prime;</strong></td>
+            <td><span class="cheap">MAPRIAL 48-pc $39.19</span> (~$0.82 ea)</td>
+            <td>eBay 12-pc $30.32</td>
+            <td class="num">2–5 days</td>
+          </tr>
+          <tr>
+            <td><strong>Cork vials</strong></td>
+            <td><span class="cheap">Walmart 100× 1ml $11.61</span> (~$0.12)</td>
+            <td>eBay 100-pk $13.89 free ship</td>
+            <td class="num">2–5 days</td>
+          </tr>
+          <tr>
+            <td><strong>Anodized tags</strong><br><span class="muted">lead with these, not stainless</span></td>
+            <td><span class="cheap">DogTagBlanks</span> $0.86 at 100 · $0.69 at 250 <em>(MOQ 50 = $53)</em></td>
+            <td><span class="fast">Alpinetech</span> 10-pk $8.95</td>
+            <td class="num">3–7 days</td>
+          </tr>
+          <tr>
+            <td><strong>Marking spray</strong><br><span class="muted">only if selling stainless</span></td>
+            <td><span class="cheap">LaserBond 100</span> $74.95–$79.95<br>~200–250 tags/can = $0.30–0.40 ea</td>
+            <td>Amazon ~$75</td>
+            <td class="num">3–7 days<br><em>ground only, hazmat</em></td>
+          </tr>
+          <tr>
+            <td><strong>Veg-tan leather fobs</strong></td>
+            <td><span class="cheap">Etsy 10-pk $5.50</span> (~$0.55)</td>
+            <td>Pitka Leather 10-pk $15.90 (US-made)</td>
+            <td class="num">3–7 days</td>
+          </tr>
+          <tr>
+            <td><strong>Window glazing</strong></td>
+            <td><span class="cheap">Hobby Lobby 8×10 frame $2.99</span> — harvest the glass</td>
+            <td>Same, same day</td>
+            <td class="num">Same day</td>
+          </tr>
+          <tr>
+            <td><strong>Clear acrylic 3mm</strong></td>
+            <td>Amazon 6× 12×12 ~$28.49</td>
+            <td>Same</td>
+            <td class="num">2–4 days</td>
+          </tr>
+          <tr>
+            <td><strong>Cup hooks</strong></td>
+            <td><span class="cheap">Home Depot Everbilt 100-pk $4.24</span> (~$0.04)</td>
+            <td>Same, same day</td>
+            <td class="num">Same day</td>
+          </tr>
+          <tr>
+            <td><strong>Shipping boxes</strong></td>
+            <td><span class="cheap">Uline 12×10×4, 25 for $24.50</span> ($0.98 ea)</td>
+            <td>Same — Uline is in Wisconsin</td>
+            <td class="num">1–2 days</td>
+          </tr>
+          <tr>
+            <td><strong>Finishes</strong></td>
+            <td>Watco Danish Oil pint $14.98 · Minwax spray lacquer ~$15</td>
+            <td>Home Depot, same day</td>
+            <td class="num">Same day</td>
+          </tr>
+          <tr>
+            <td><strong>Spare lenses</strong></td>
+            <td>htpowlasers $14.99 · SHEIN 2-pk $15.99</td>
+            <td>LONGER official $19.99</td>
+            <td class="num">3–7 days</td>
+          </tr>
+          <tr>
+            <td><strong>Air assist kit</strong><br><span class="muted">best single upgrade</span></td>
+            <td><span class="cheap">eBay $53.91–$65.62</span></td>
+            <td>LONGER $87.99 (reg. $109)</td>
+            <td class="num">3–7 days</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:14px;font-size:.88rem">Prices collected Nov–Dec 2026 from supplier listings and marketplace search results. Amazon, eBay, Etsy and Hobby Lobby prices move weekly. Re-check before ordering. Ocooch shipping is weight-based — use their cart calculator rather than any figure here.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Build strategy</p>
+    <h2>Buy it pre-made or cut it yourself?</h2>
+    <p class="muted">A 10W diode cuts 3–6mm ply in one or two passes but gets slow and chars badly above 10mm. That one fact decides every build.</p>
+    <div class="grid g3" style="margin-top:20px">
+      <div class="panel ok" style="margin:0">
+        <h3>Cut from sheet</h3>
+        <p class="muted" style="margin:.5em 0 0">Ornaments, fur-box panels, inserts, photo layers, anything 3mm. Material cost is pennies and cut paths are short. This is where custom shapes earn their keep.</p>
+      </div>
+      <div class="panel note" style="margin:0">
+        <h3>Buy pre-made</h3>
+        <p class="muted" style="margin:.5em 0 0">Shadow boxes and frames. A Hobby Lobby 8×10 shadow box is $7.49–$10.99 — about the same as the birch and glazing in a layered build, minus five layers of cutting. Reserve the layered build for a premium tier.</p>
+      </div>
+      <div class="panel warn" style="margin:0">
+        <h3>Engrave only</h3>
+        <p class="muted" style="margin:.5em 0 0">Live-edge planks and solid maple are 5/8&Prime; thick. Don't try to cut them — buy them at the size you need and only burn the face.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Starting stock</p>
+    <h2>What to buy first</h2>
+    <p class="muted">Tick what you've already got. The total updates as you go.</p>
+    <ul class="stock" id="stocklist" style="margin-top:18px"></ul>
+    <div class="total">
+      <span>Still to buy</span>
+      <span class="big" id="stocktotal">—</span>
+    </div>
+    <p class="muted" style="font-size:.88rem;margin-top:10px">Core list runs about $449. With the air assist kit and a can of marking spray it's about $612. Illinois sales tax not included on local buys.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">Sourced Dec 2026. Unverified: Owl Hardwood board-foot prices, Rockler's Baltic birch stock, 5×7/8×10 slate plaque pricing, stainless blank pricing, transfer-tape pricing. Cost-per-piece and spray-coverage figures are calculated from listed prices, not supplier claims. CerMark is officially rated for CO2 35W+ and fiber — diode results are user-reported. LaserBond 100 is marketed as diode-compatible. Test on scrap before selling.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  // ---- product build data -------------------------------------------------
+  // cost = materials incl. packaging; laser = minutes; days = business days of
+  // build + finish drying once materials are on hand.
+  var P = {
+    tag:      {n:"Engraved anodized tag",       cost:1.10, laser:4,  days:1, note:"Blank + split ring"},
+    slate:    {n:"Slate plaque / coaster",      cost:1.00, laser:12, days:1, note:"Engrave only, no finish"},
+    ornament: {n:"Memorial ornament",           cost:0.40, laser:8,  days:1, note:"16 per 12×12 sheet"},
+    liveedge: {n:"Live-edge photo plaque",      cost:6.00, laser:70, days:2, note:"Long burn, needs finish"},
+    collar:   {n:"Collar holder board",         cost:4.00, laser:20, days:2, note:"Ply $1.50 / live edge $7"},
+    furbox:   {n:"Fur keepsake box",            cost:2.00, laser:35, days:2, note:"Cut + glue-up + finish"},
+    case:     {n:"Keepsake case, layered",      cost:10.50,laser:75, days:3, note:"5 layers of 3mm birch"},
+    casepre:  {n:"Keepsake case, pre-made box", cost:11.50,laser:15, days:2, note:"Shadow box + engraved insert"}
+  };
+  var RESTOCK = 6;    // business days to get non-stocked material in
+  var TRANSIT = 4;    // calendar days in the post
+
+  var $ = function(id){ return document.getElementById(id); };
+  var prod=$("prod"), qty=$("qty"), start=$("start"), instock=$("instock"), ship=$("ship");
+
+  // default the date to today
+  var t = new Date();
+  start.value = t.toISOString().slice(0,10);
+
+  function addBusinessDays(d, n){
+    var x = new Date(d.getTime());
+    while(n > 0){
+      x.setDate(x.getDate()+1);
+      var wd = x.getDay();
+      if(wd !== 0 && wd !== 6) n--;
+    }
+    return x;
+  }
+  function fmt(d){
+    return d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+  }
+  function money(n){ return "$" + n.toFixed(2); }
+  function hhmm(mins){
+    if(mins < 60) return Math.round(mins) + " min";
+    var h = Math.floor(mins/60), m = Math.round(mins%60);
+    return h + "h" + (m ? " " + m + "m" : "");
+  }
+
+  function calc(){
+    var p = P[prod.value];
+    var q = Math.max(1, Math.min(50, parseInt(qty.value,10) || 1));
+    var base = start.value ? new Date(start.value + "T12:00:00") : new Date();
+
+    // cost & laser scale with quantity; build days grow sub-linearly (batching)
+    var cost  = p.cost * q;
+    var laser = p.laser * q;
+    var days  = p.days + Math.floor((q-1)/3);          // +1 day per extra 3 units
+    if(!instock.checked) days += RESTOCK;
+
+    var ready  = addBusinessDays(base, days);
+    var arrive = ship.checked ? new Date(ready.getTime() + TRANSIT*86400000) : ready;
+
+    $("o-cost").textContent = money(cost);
+    $("o-costnote").textContent = q > 1 ? money(p.cost) + " each · " + p.note : p.note;
+
+    $("o-laser").textContent = hhmm(laser);
+    $("o-lasernote").textContent = q > 1 ? hhmm(p.laser) + " each" : "machine time";
+
+    $("o-ready").textContent = fmt(ready);
+    $("o-readynote").textContent = days + " business day" + (days===1?"":"s")
+      + (instock.checked ? "" : " (incl. " + RESTOCK + " to restock)");
+
+    $("o-arrive").textContent = ship.checked ? fmt(arrive) : "Pickup";
+    $("o-arrivenote").textContent = ship.checked ? "+" + TRANSIT + " days post" : "ready same day";
+
+    var v = $("verdict");
+    if(!instock.checked){
+      v.className = "verdict bad";
+      v.innerHTML = "<strong>You don't have the material.</strong> Quote 10–14 days, not 5–7 — and don't commit to a date until the delivery is actually in your hands.";
+    } else if(laser > 240){
+      v.className = "verdict bad";
+      v.innerHTML = "<strong>That's " + hhmm(laser) + " of machine time.</strong> At this volume the laser is the bottleneck, not the materials. Either batch it overnight or quote longer.";
+    } else {
+      v.className = "verdict";
+      v.innerHTML = "<strong>Comfortably inside a 5–7 day promise.</strong> Say " +
+        fmt(addBusinessDays(base, days + 2)) + " to leave yourself slack" +
+        (ship.checked ? ", plus about " + TRANSIT + " days in the post." : ".");
+    }
+  }
+
+  [prod,qty,start,instock,ship].forEach(function(el){
+    el.addEventListener("input", calc);
+    el.addEventListener("change", calc);
+  });
+  calc();
+
+  // ---- starting stock list ------------------------------------------------
+  var STOCK = [
+    ["1/8\" Baltic birch 12×20 ×10","Ocooch Hardwoods",23.00],
+    ["1/4\" Baltic birch 12×20 ×5","Ocooch Hardwoods",14.85],
+    ["Ocooch shipping (weight-based est.)","Ocooch Hardwoods",15.00],
+    ["Walnut veneer ply 1/8\" 12×20 ×2 + shipping","MakerStock",41.90],
+    ["Rustic basswood plank 3-pack ×2","Walnut Hollow / Michaels",29.98],
+    ["Slate coasters 4\" ×12","eBay",30.32],
+    ["Cork vials 1ml ×100","eBay / Walmart",13.89],
+    ["Veg-tan keychain blanks ×10","Pitka Leather",15.90],
+    ["Clear cast acrylic 12×12 3mm ×6","Amazon",28.49],
+    ["Anodized aluminum tags ×50 (MOQ)","DogTagBlanks",53.00],
+    ["Split rings 1\" ×100","eBay / Amazon",10.00],
+    ["Brass cup hooks 3/4\" ×100 + 1.5\" ×25","Home Depot",8.70],
+    ["Ornament hooks + jute twine","Hobby Lobby",5.48],
+    ["Danish oil + spray lacquer + conditioner","Home Depot / Menards",41.95],
+    ["ScotchBlue tape + 12\" transfer tape (est.)","Home Depot / Amazon",28.00],
+    ["Shipping boxes 12×10×4 ×25","Uline",24.50],
+    ["Void fill, bubble, tissue (est.)","Uline / local",20.00],
+    ["8×10 shadow boxes ×2 + frames w/ glass ×2","Hobby Lobby",23.96],
+    ["Spare protective lens","LONGER",19.99],
+    ["Air assist kit — optional, best upgrade","LONGER / eBay",87.99],
+    ["LaserBond 100 12oz — only if selling stainless","Modified Supply",74.95]
+  ];
+
+  var list = $("stocklist");
+  STOCK.forEach(function(row,i){
+    var li = document.createElement("li");
+    li.innerHTML = '<input type="checkbox" id="s'+i+'">' +
+      '<span class="nm"><label for="s'+i+'">'+row[0]+'</label>' +
+      '<span class="src">'+row[1]+'</span></span>' +
+      '<span class="amt">$'+row[2].toFixed(2)+'</span>';
+    list.appendChild(li);
+  });
+
+  function totalStock(){
+    var sum = 0;
+    STOCK.forEach(function(row,i){
+      if(!$("s"+i).checked) sum += row[2];
+    });
+    $("stocktotal").textContent = "$" + sum.toFixed(2);
+  }
+  STOCK.forEach(function(_,i){ $("s"+i).addEventListener("change", totalStock); });
+  totalStock();
+})();
+</script>
+</body>
+</html>

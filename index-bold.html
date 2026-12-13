@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lasting Paws — bold theme preview</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo-black/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bitter/index.css">
+<style>
+  :root{
+    /* ---- solid grounds. every section is one flat colour, no gradients ---- */
+    --bone:#f2ece1;
+    --ink:#14170f;
+    --slate:#232a22;
+    --forest:#2f4034;
+    --copper:#b4612f;
+    --clay:#d9c3a5;
+    --sage:#8ba888;
+    --paper:#fffdf8;
+
+    --slab:"Bitter","Rockwell","Roboto Slab",Georgia,"Times New Roman",serif;
+    --fat:"Archivo Black","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --oxblood:#2a1714;
+    --glow:#e8cdb0;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bone);color:var(--ink);
+    font-family:var(--sans);font-size:19px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  img{max-width:100%;display:block}
+  a{color:inherit}
+
+  /* ---------- the system: hard edges, no radius, anywhere ---------- */
+  *,*::before,*::after{border-radius:0 !important}
+
+  h1,h2,h3,.slab{font-family:var(--slab);font-weight:700;letter-spacing:-.025em;line-height:.94}
+  h1{font-size:clamp(2.4rem,6.6vw,5.6rem);margin:0 0 .2em;text-transform:uppercase;overflow-wrap:normal;hyphens:none}
+  h2{font-family:var(--fat);font-weight:400;font-size:clamp(2.1rem,6.4vw,5rem);margin:0 0 .25em;text-transform:uppercase;letter-spacing:-.03em}
+  h3{font-size:clamp(1.3rem,2.4vw,1.9rem);margin:0 0 .25em;line-height:1.02}
+  p{margin:0 0 1.1em}
+
+  .wrap{max-width:1400px;margin:0 auto;padding:0 clamp(20px,4vw,64px)}
+  .band{padding:clamp(64px,9vw,140px) 0}
+  .band--bone{background:var(--bone);color:var(--ink)}
+  .band--slate{background:var(--slate);color:var(--bone)}
+  .band--forest{background:var(--forest);color:var(--bone)}
+  .band--copper{background:var(--copper);color:#fff7ee}
+  .band--clay{background:var(--clay);color:var(--ink)}
+
+  /* oversized body copy, the way the reference does it */
+  .say{font-size:clamp(1.25rem,2.5vw,2.1rem);line-height:1.28;max-width:22ch;font-weight:500}
+  .say--wide{max-width:34ch}
+  .lede{font-size:clamp(1.05rem,1.5vw,1.3rem);line-height:1.45;max-width:46ch;opacity:.86}
+  .kicker{
+    font-family:var(--sans);font-size:.76rem;font-weight:800;letter-spacing:.22em;
+    text-transform:uppercase;margin:0 0 clamp(18px,2.4vw,34px);
+  }
+
+  /* ---------- header ---------- */
+  header{position:sticky;top:0;z-index:60;background:var(--bone);border-bottom:2px solid var(--ink)}
+  .band--slate + header{}
+  .bar{display:flex;align-items:center;gap:28px;height:70px}
+  .logo{font-family:var(--slab);font-weight:700;font-size:1.5rem;text-decoration:none;
+    text-transform:uppercase;letter-spacing:-.02em}
+  nav{margin-left:auto;display:flex;gap:4px;align-items:center}
+  nav a{
+    font-size:.82rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    text-decoration:none;padding:10px 14px;
+  }
+  nav a:hover{background:var(--ink);color:var(--bone)}
+  @media(max-width:820px){nav .hide-sm{display:none}}
+
+  .btn{
+    display:inline-block;font-family:var(--sans);font-weight:800;font-size:.86rem;
+    letter-spacing:.12em;text-transform:uppercase;text-decoration:none;
+    padding:19px 34px;border:2px solid currentColor;cursor:pointer;background:transparent;
+    color:inherit;transition:background .12s,color .12s;
+  }
+  .btn--fill{background:var(--ink);color:var(--bone);border-color:var(--ink)}
+  .btn--fill:hover{background:transparent;color:var(--ink)}
+  .btn:hover{background:currentColor}
+  .btn:hover span{color:var(--bone);mix-blend-mode:difference}
+  .btn-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:clamp(26px,3vw,44px)}
+
+  /* ---------- hero ---------- */
+  /* ---- hero: the type IS the image. two tones, nothing else. ---- */
+  .hero{
+    background:var(--oxblood);color:var(--glow);
+    min-height:calc(100svh - 70px);display:flex;flex-direction:column;
+    padding:0;position:relative;overflow:hidden;
+  }
+  .hero-core{flex:1;display:flex;align-items:center;justify-content:center;
+    padding:clamp(40px,7vh,90px) clamp(20px,4vw,64px)}
+  .hero-type{
+    font-family:var(--fat);font-weight:400;text-transform:uppercase;
+    font-size:clamp(3.1rem,12.5vw,10.5rem);line-height:.86;letter-spacing:-.035em;
+    text-align:center;margin:0;max-width:16ch;
+  }
+  .hero-mark{
+    position:absolute;pointer-events:none;opacity:.9;
+    width:clamp(54px,7vw,104px);height:auto;
+  }
+  .hero-mark--a{top:16%;left:7%;transform:rotate(-14deg)}
+  .hero-mark--b{bottom:22%;right:8%;transform:rotate(12deg)}
+  @media(max-width:700px){.hero-mark{display:none}}
+
+  .hero-meta{
+    background:var(--glow);color:var(--oxblood);
+    display:flex;flex-wrap:wrap;align-items:center;gap:0;
+    font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  }
+  .hero-meta > *{padding:16px clamp(18px,2.5vw,40px);border-right:2px solid var(--oxblood)}
+  .hero-meta > *:last-child{border-right:0}
+  .hero-meta .lbl{opacity:.55;margin-right:8px}
+  .hero-meta a{text-decoration:underline;text-underline-offset:3px}
+  @media(max-width:860px){
+    .hero-meta > *{border-right:0;border-bottom:2px solid var(--oxblood);width:100%}
+    .hero-meta > *:last-child{border-bottom:0}
+  }
+  .hero-old{padding:clamp(48px,6vw,96px) 0 0}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:clamp(28px,4vw,64px);align-items:center}
+  @media(max-width:900px){.hero-grid{grid-template-columns:1fr}}
+  .hero-img{border:2px solid var(--ink);align-self:stretch}
+  .hero-img img{width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center}
+  .hero-foot{border-top:2px solid var(--ink);margin-top:clamp(40px,5vw,72px);
+    display:flex;flex-wrap:wrap;gap:0}
+  .hero-foot div{
+    flex:1 1 200px;padding:22px 24px 22px 0;font-size:.95rem;font-weight:600;
+    border-right:2px solid var(--ink);
+  }
+  .hero-foot div:last-child{border-right:0}
+  @media(max-width:700px){.hero-foot div{border-right:0;border-bottom:2px solid var(--ink);padding-right:0}}
+
+  /* ---------- product grid ---------- */
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:2px solid var(--ink);border-right:0;border-bottom:0}
+  @media(max-width:1080px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  .item{border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);
+    padding:0;display:flex;flex-direction:column;background:var(--paper)}
+  .item img{width:100%;aspect-ratio:4/3;object-fit:cover;border-bottom:2px solid var(--ink)}
+  .item .body{padding:22px 22px 24px;display:flex;flex-direction:column;flex:1}
+  .item p{font-size:.95rem;line-height:1.42;margin:0 0 1em;opacity:.82}
+  .item .meta{font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.55;margin:0 0 14px}
+  .item .price{margin-top:auto;font-family:var(--slab);font-weight:700;font-size:1.9rem;line-height:1}
+
+  /* ---------- big statement ---------- */
+  .statement{font-family:var(--fat);text-transform:uppercase;font-weight:700;letter-spacing:-.025em;line-height:.98;
+    font-size:clamp(2.2rem,6.4vw,5.4rem);max-width:17ch;margin:0}
+  .statement-sub{margin-top:clamp(22px,2.6vw,36px);font-size:clamp(1rem,1.5vw,1.3rem);max-width:40ch;opacity:.8}
+
+  /* ---------- steps ---------- */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:2px solid currentColor}
+  @media(max-width:860px){.steps{grid-template-columns:1fr}}
+  .step{padding:clamp(28px,3.4vw,52px) clamp(24px,2.6vw,40px) clamp(32px,3.4vw,52px) 0;
+    border-right:2px solid currentColor}
+  .step:last-child{border-right:0}
+  @media(max-width:860px){.step{border-right:0;border-bottom:2px solid currentColor;padding-right:0}
+    .step:last-child{border-bottom:0}}
+  .step .n{font-family:var(--slab);font-weight:700;font-size:clamp(3rem,6vw,5rem);line-height:.8;
+    display:block;margin-bottom:18px;opacity:.3}
+  .step p{font-size:1rem;line-height:1.45;margin:0;opacity:.84}
+
+  /* ---------- marquee ---------- */
+  .marquee{overflow:hidden;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);
+    background:var(--bone);padding:16px 0}
+  .marquee-track{display:flex;gap:0;width:max-content;animation:slide 44s linear infinite}
+  .marquee span{font-family:var(--slab);font-weight:700;text-transform:uppercase;
+    font-size:clamp(1.1rem,2vw,1.7rem);letter-spacing:-.01em;padding:0 28px;white-space:nowrap}
+  .marquee span::after{content:"—";margin-left:28px;opacity:.35}
+  @keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media(prefers-reduced-motion:reduce){.marquee-track{animation:none}}
+
+  /* ---------- form ---------- */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid currentColor}
+  @media(max-width:860px){.form-grid{grid-template-columns:1fr}}
+  .form-grid > div{padding:clamp(28px,3.4vw,54px)}
+  .form-grid > div:first-child{border-right:2px solid currentColor}
+  @media(max-width:860px){.form-grid > div:first-child{border-right:0;border-bottom:2px solid currentColor}}
+  label{display:block;font-size:.74rem;font-weight:800;letter-spacing:.14em;
+    text-transform:uppercase;margin-bottom:8px}
+  input,select,textarea{
+    width:100%;padding:15px 16px;font:inherit;font-size:1rem;
+    background:var(--paper);color:var(--ink);border:2px solid var(--ink);margin-bottom:20px;
+  }
+  input:focus,select:focus,textarea:focus{outline:3px solid var(--copper);outline-offset:2px}
+  textarea{min-height:110px;resize:vertical}
+
+  footer{background:var(--ink);color:var(--bone);padding:clamp(54px,6vw,90px) 0 48px}
+  .foot-grid{display:flex;flex-wrap:wrap;gap:40px;justify-content:space-between}
+  .fine{margin-top:48px;padding-top:24px;border-top:2px solid rgba(242,236,225,.25);
+    font-size:.84rem;opacity:.6}
+  :focus-visible{outline:3px solid var(--copper);outline-offset:3px}
+
+  .note{background:var(--copper);color:#fff7ee;padding:14px 0;font-size:.84rem;
+    font-weight:700;letter-spacing:.1em;text-transform:uppercase;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="note">Theme preview · not the live site</div>
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#top">Lasting Paws</a>
+    <nav>
+      <a class="hide-sm" href="#work">Keepsakes</a>
+      <a class="hide-sm" href="#how">How</a>
+      <a href="clinics.html">Clinics</a>
+      <a href="#order" class="btn" style="padding:12px 20px;border-width:2px">Order</a>
+    </nav>
+  </div>
+</header>
+
+<a id="top"></a>
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <svg class="hero-mark hero-mark--a" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#e8cdb0" stroke-width="2.2"><ellipse cx="24" cy="31" rx="9.5" ry="8"/><ellipse cx="12.5" cy="20" rx="4.1" ry="5.2"/><ellipse cx="20.5" cy="14.5" rx="4.1" ry="5.4"/><ellipse cx="29" cy="14.5" rx="4.1" ry="5.4"/><ellipse cx="36.5" cy="20.5" rx="4.1" ry="5.2"/></g></svg>
+  <svg class="hero-mark hero-mark--b" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#e8cdb0" stroke-width="2.2"><ellipse cx="24" cy="31" rx="9.5" ry="8"/><ellipse cx="12.5" cy="20" rx="4.1" ry="5.2"/><ellipse cx="20.5" cy="14.5" rx="4.1" ry="5.4"/><ellipse cx="29" cy="14.5" rx="4.1" ry="5.4"/><ellipse cx="36.5" cy="20.5" rx="4.1" ry="5.2"/></g></svg>
+  <div class="hero-core">
+    <h1 class="hero-type">Somewhere<br>to keep<br>the paw print</h1>
+  </div>
+
+  <div class="hero-meta">
+    <div><a href="#work">See the keepsakes</a></div>
+    <div><span class="lbl">Made in</span>Palatine, Illinois</div>
+    <div><span class="lbl">Materials</span>Maple, walnut, birch, slate</div>
+    <div><span class="lbl">Turnaround</span>5–7 days, proof first</div>
+  </div>
+</section>
+
+<!-- ============ MARQUEE ============ -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <span>Maple</span><span>Walnut</span><span>Birch</span><span>Slate</span><span>Engraved by hand</span>
+    <span>Maple</span><span>Walnut</span><span>Birch</span><span>Slate</span><span>Engraved by hand</span>
+  </div>
+</div>
+
+<!-- ============ STATEMENT ============ -->
+<section class="band band--slate">
+  <div class="wrap">
+    <img src="images/keepsake-case.webp"
+         alt="A maple keepsake case holding a clay paw print, a lock of fur and a collar, engraved with the name Biscuit"
+         style="width:100%;max-width:560px;border:2px solid var(--bone);margin:0 0 clamp(34px,4vw,56px)"
+         width="1024" height="1024" loading="lazy">
+    <p class="kicker" style="opacity:.6">The problem</p>
+    <p class="statement">The clay print stays in the paper bag it came home in.</p>
+    <p class="statement-sub">Not thrown away. Not put anywhere. Just kept, in a drawer, for months. That is the thing we build for.</p>
+  </div>
+</section>
+
+<!-- ============ PRODUCTS ============ -->
+<section class="band band--bone" id="work">
+  <div class="wrap">
+    <p class="kicker">What we make</p>
+    <h2>Eight things<br>worth keeping</h2>
+    <p class="lede" style="margin-bottom:clamp(36px,4vw,64px)">Burned into wood and slate, not printed or stuck on. Nothing is cut until you approve a proof.</p>
+
+    <div class="grid">
+      <div class="item">
+        <img src="images/fur-keepsake-box.webp" alt="Pale birch fur keepsake box with a glass window and an engraved lid" loading="lazy">
+        <div class="body">
+          <h3>Fur keepsake box</h3>
+          <p>A small lidded box with a window. The lock of fur sits behind the glass where you can see it.</p>
+          <p class="meta">4×4″ or 5×5″</p>
+          <div class="price">$38</div>
+        </div>
+      </div>
+      <div class="item">
+        <img src="images/collar-holder-board.webp" alt="Walnut collar holder board with a brass hook and engraved name" loading="lazy">
+        <div class="body">
+          <h3>Collar holder board</h3>
+          <p>An engraved board with a brass hook, so the collar hangs where you can see it.</p>
+          <p class="meta">6×8″ · maple or walnut</p>
+          <div class="price">$32</div>
+        </div>
+      </div>
+      <div class="item">
+        <img src="images/paw-print-frame.webp" alt="Deep walnut frame holding a cream clay paw impression" loading="lazy">
+        <div class="body">
+          <h3>Paw print frame</h3>
+          <p>Cut to hold the clay impression from your clinic, with their name engraved under it.</p>
+          <p class="meta">Sized to your print</p>
+          <div class="price">$48</div>
+        </div>
+      </div>
+      <div class="item">
+        <img src="images/live-edge-plaque.webp" alt="Live-edge maple plaque with an engraved dog portrait" loading="lazy">
+        <div class="body">
+          <h3>Live-edge plaque</h3>
+          <p>Their portrait engraved into a slab with the bark edge left on. Pale woods, so the portrait reads.</p>
+          <p class="meta">6×8″ or 8×10″</p>
+          <div class="price">from $55</div>
+        </div>
+      </div>
+      <div class="item">
+        <img src="images/memorial-ornament.webp" alt="Round wooden memorial ornament engraved with a name and dates" loading="lazy">
+        <div class="body">
+          <h3>Memorial ornament</h3>
+          <p>For the first Christmas without them. Most people order a few, so the family each have one.</p>
+          <p class="meta">3″ round · 3 for $45</p>
+          <div class="price">$18</div>
+        </div>
+      </div>
+      <div class="item">
+        <img src="images/collar-tag-keychain.webp" alt="Round metal memorial keychain engraved with a paw print and name" loading="lazy">
+        <div class="body">
+          <h3>Collar tag keychain</h3>
+          <p>Anodized aluminium, engraved both sides. The laser cuts through the colour to bright silver.</p>
+          <p class="meta">1.25″ · black, slate or green</p>
+          <div class="price">$22</div>
+        </div>
+      </div>
+      <div class="item">
+        <img src="images/slate-wall-plaque.webp" alt="Natural slate memorial plaque engraved in white" loading="lazy">
+        <div class="body">
+          <h3>Slate wall plaque</h3>
+          <p>Natural slate with a chipped edge, for anyone who would rather have stone than wood.</p>
+          <p class="meta">5×7″ or 8×10″</p>
+          <div class="price">from $45</div>
+        </div>
+      </div>
+      <div class="item">
+        <img src="images/urn-box-plate.webp" alt="Engraved plate fitted to a wooden urn" loading="lazy">
+        <div class="body">
+          <h3>Urn or box plate</h3>
+          <p>A thin engraved plate sized to the urn you already have. Send the measurement and we cut it to fit.</p>
+          <p class="meta">Slate or anodized aluminium</p>
+          <div class="price">from $28</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOW ============ -->
+<section class="band band--forest" id="how">
+  <div class="wrap">
+    <p class="kicker" style="opacity:.65">How it works</p>
+    <h2>Three steps.<br>No account.</h2>
+    <div class="steps" style="margin-top:clamp(34px,4vw,60px)">
+      <div class="step">
+        <span class="n">01</span>
+        <h3>Tell us about them</h3>
+        <p>Their name, their dates, and what you have — a clay print, a clipping of fur, a collar, a photo.</p>
+      </div>
+      <div class="step">
+        <span class="n">02</span>
+        <h3>We send a proof</h3>
+        <p>Within a day, laid out to scale. Change the wording as many times as you need. Nothing is cut until you say go.</p>
+      </div>
+      <div class="step">
+        <span class="n">03</span>
+        <h3>It ships, or you collect</h3>
+        <p>Usually 5–7 days after you approve. Local pickup in the northwest suburbs if you would rather not post it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CLINICS ============ -->
+<section class="band band--copper">
+  <div class="wrap">
+    <p class="kicker" style="opacity:.75">For veterinary teams</p>
+    <p class="statement">You already give families the paw print.</p>
+    <p class="statement-sub">We make what it goes in. Free cards, a clinic edition you can gift under your own name, and no referral fees — ever.</p>
+    <div class="btn-row">
+      <a class="btn" href="clinics.html" style="border-color:#fff7ee">Read the programme</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ORDER ============ -->
+<section class="band band--bone" id="order">
+  <div class="wrap">
+    <p class="kicker">Start one</p>
+    <h2>No payment<br>until you<br>approve it.</h2>
+
+    <div class="form-grid" style="margin-top:clamp(34px,4vw,56px)">
+      <div>
+        <p class="say" style="font-size:clamp(1.1rem,1.9vw,1.6rem);max-width:26ch">Send this and we will reply with a proof and a total. If it is not right, you owe nothing.</p>
+        <p class="lede" style="margin-top:26px">Prefer to just write? <a href="mailto:hello@lastingpaws.example" style="text-decoration:underline">hello@lastingpaws.example</a></p>
+      </div>
+      <div>
+        <form id="order-form" novalidate>
+          <label for="o-name">Your name</label>
+          <input id="o-name" name="yourname" required>
+          <label for="o-email">Your email</label>
+          <input id="o-email" name="email" type="email" required>
+          <label for="o-pet">Their name</label>
+          <input id="o-pet" name="pet" required>
+          <label for="o-item">What you would like</label>
+          <select id="o-item" name="item">
+            <option>Not sure yet — please advise</option>
+            <option>Fur keepsake box ($38)</option>
+            <option>Collar holder board ($32)</option>
+            <option>Paw print frame ($48)</option>
+            <option>Live-edge plaque (from $55)</option>
+            <option>Memorial ornament ($18)</option>
+            <option>Collar tag keychain ($22)</option>
+            <option>Slate wall plaque (from $45)</option>
+            <option>Urn or box plate (from $28)</option>
+          </select>
+          <button class="btn btn--fill" type="submit" style="width:100%">Send and get a proof</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div style="max-width:30ch">
+        <div class="logo" style="font-size:1.6rem">Lasting Paws</div>
+        <p style="margin-top:14px;opacity:.72;font-size:.95rem">Laser engraving by hand in Palatine, Illinois. Shipping across the US, pickup in the northwest suburbs.</p>
+      </div>
+      <div>
+        <p class="kicker" style="margin-bottom:12px;opacity:.6">Get in touch</p>
+        <p style="margin:0"><a href="mailto:hello@lastingpaws.example">hello@lastingpaws.example</a></p>
+        <p style="margin:0"><a href="tel:+10000000000">(000) 000-0000</a></p>
+      </div>
+      <div>
+        <p class="kicker" style="margin-bottom:12px;opacity:.6">Pages</p>
+        <p style="margin:0"><a href="index.html">Current theme</a></p>
+        <p style="margin:0"><a href="keeping-them.html">Keeping something of them</a></p>
+        <p style="margin:0"><a href="clinics.html">For clinics</a></p>
+      </div>
+    </div>
+    <p class="fine">© 2026 Lasting Paws. Theme preview — not indexed, not the live site.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var EMAIL="hello@lastingpaws.example";
+  var f=document.getElementById("order-form");
+  function v(n){var e=f.elements[n];return e?e.value.trim():""}
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    if(!f.checkValidity()){f.reportValidity();return}
+    var body=["Name: "+v("yourname"),"Email: "+v("email"),"Their name: "+v("pet"),
+              "Item: "+v("item"),"","(Attach photos before sending.)"].join("\n");
+    window.location.href="mailto:"+EMAIL+"?subject="+encodeURIComponent("Keepsake request — "+(v("pet")||"pet memorial"))
+      +"&body="+encodeURIComponent(body);
+  });
+})();
+</script>
+</body>
+</html>

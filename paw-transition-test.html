@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#FAEAD1">
+<title>Paw-Swipe Page Transition Lab — Lasting Paws</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Open+Sans:wght@400;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FAEAD1;
+    --surface:#F3DEC0;
+    --card:#FFFFFF;
+    --line:#EAD8BE;
+    --ink:#231F20;
+    --ink-soft:#5C5248;
+    --orange:#E85065;
+    --mint:#7ABB77;
+    --yellow:#E6A93F;
+    --pink:#E85065;
+    --cyan:#3A86FE;
+    --display:"Barlow Condensed",system-ui,sans-serif;
+    --marker:"Permanent Marker",cursive;
+    --sans:"Open Sans",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  img{display:block;max-width:100%}
+
+  /* ---------- full-viewport transition stage ---------- */
+  .stage{
+    position:relative;width:100vw;height:100vh;overflow:hidden;background:var(--bg);
+  }
+
+  /* top demo nav inside stage */
+  .stage-nav{
+    position:fixed;top:0;left:0;right:0;z-index:40;height:72px;
+    display:flex;align-items:center;gap:14px;padding:0 28px;
+    background:rgba(250,234,209,.92);backdrop-filter:blur(10px);
+  }
+  .stage-nav .brand{
+    font-family:var(--display);font-weight:900;font-size:1.65rem;letter-spacing:.03em;
+    text-transform:uppercase;color:var(--ink);text-decoration:none;margin-right:10px;
+  }
+  .stage-nav .brand span{color:var(--orange)}
+  .nav-tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .nav-tab{
+    border:1px solid transparent;background:transparent;color:var(--ink);
+    font-family:var(--display);font-weight:800;font-size:1.05rem;letter-spacing:.05em;text-transform:uppercase;
+    padding:8px 14px;border-radius:10px;cursor:pointer;transition:background .15s,color .15s,border-color .15s;
+  }
+  .nav-tab:hover{color:var(--cyan);background:rgba(58,134,254,.12)}
+  .nav-tab[aria-current="page"]{background:var(--cyan);color:#fff;box-shadow:0 3px 0 rgba(35,31,32,.18)}
+  .nav-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .trigger-btn{
+    border:0;background:var(--orange);color:#fff;
+    font-family:var(--display);font-weight:900;font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase;
+    padding:9px 18px;border-radius:10px;cursor:pointer;box-shadow:0 3px 0 rgba(35,31,32,.2);
+    transition:transform .12s,filter .12s;
+  }
+  .trigger-btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+  .trigger-btn:active{transform:translateY(1px)}
+  .ctrl-toggle{
+    border:1px solid var(--line);background:var(--card);color:var(--ink);
+    font-family:var(--display);font-weight:800;font-size:1rem;letter-spacing:.05em;text-transform:uppercase;
+    padding:9px 14px;border-radius:10px;cursor:pointer;
+  }
+  .ctrl-toggle:hover{border-color:var(--cyan);color:var(--cyan)}
+
+  /* ---------- page layers ---------- */
+  .pages-wrap{position:absolute;inset:0;overflow:hidden;will-change:transform}
+  .page-layer{
+    position:absolute;inset:0;padding:108px 40px 40px;
+    display:flex;align-items:center;justify-content:center;
+    will-change:transform,clip-path,opacity,filter;
+    pointer-events:none;visibility:hidden;
+  }
+  .page-layer.active{pointer-events:auto;visibility:visible;z-index:2}
+  .page-layer.entering{visibility:visible;z-index:3}
+  .page-layer.leaving{visibility:visible;z-index:2}
+
+  .page-inner{
+    width:100%;max-width:1180px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;
+  }
+  @media(max-width:900px){.page-inner{grid-template-columns:1fr;gap:26px}}
+
+  .p-tag{font-family:var(--marker);font-size:1.05rem;color:var(--bg);margin:0 0 10px;display:inline-block;transform:rotate(-1.5deg)}
+  .page-inner h1{
+    font-family:var(--display);font-weight:900;text-transform:uppercase;
+    font-size:clamp(2.8rem,6vw,5rem);line-height:.92;margin:0 0 18px;letter-spacing:.01em;
+  }
+  .page-inner p{font-size:1.06rem;line-height:1.6;margin:0 0 24px;max-width:540px}
+  .p-pill-row{display:flex;gap:10px;flex-wrap:wrap}
+  .p-pill{
+    font-family:var(--display);font-weight:900;font-size:1rem;letter-spacing:.05em;text-transform:uppercase;
+    padding:10px 18px;border-radius:10px;background:#FFFFFF;color:var(--ink);border:0;cursor:pointer;
+    box-shadow:0 4px 0 rgba(35,31,32,.2);
+  }
+  .p-pill.alt{background:transparent;border:2px solid currentColor;color:inherit;box-shadow:none}
+
+  .p-visual{
+    background:var(--bg);border:0;
+    border-radius:24px;padding:18px;
+    box-shadow:0 24px 50px -22px rgba(35,31,32,.32);
+  }
+  .p-visual img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px}
+  .p-visual-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .p-visual-grid img{aspect-ratio:4/3;object-fit:cover;border-radius:12px}
+
+  /* 4 solid promo-image color themes so every swipe wipe pops like the reference art */
+  .pg-0{background:#3A86FE;color:#FFFFFF}
+  .pg-0 p{color:rgba(255,255,255,.9)}
+  .pg-0 .p-tag{color:#FAEAD1}
+  .pg-0 .p-pill{background:#FAEAD1;color:#231F20}
+
+  .pg-1{background:#E6A93F;color:#231F20}
+  .pg-1 p{color:rgba(35,31,32,.84)}
+  .pg-1 .p-tag{color:#FFFFFF}
+  .pg-1 .p-pill{background:#231F20;color:#FFFFFF}
+
+  .pg-2{background:#7ABB77;color:#231F20}
+  .pg-2 p{color:rgba(35,31,32,.84)}
+  .pg-2 .p-tag{color:#FFFFFF}
+  .pg-2 .p-pill{background:#231F20;color:#FFFFFF}
+
+  .pg-3{background:#E85065;color:#FFFFFF}
+  .pg-3 p{color:rgba(255,255,255,.9)}
+  .pg-3 .p-tag{color:#FAEAD1}
+  .pg-3 .p-pill{background:#FAEAD1;color:#231F20}
+
+  /* ---------- paw transition overlay ---------- */
+  .dim-veil{
+    position:fixed;inset:0;z-index:25;pointer-events:none;
+    background:#231F20;opacity:0;will-change:opacity;
+  }
+  .paw-overlay{
+    position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden;
+  }
+  .paw-arm{
+    position:absolute;left:50%;bottom:0;
+    height:88vh;width:auto;max-width:none;
+    transform-origin:50% 118%;
+    transform:translate(-50%,115%);
+    opacity:0;will-change:transform,opacity,filter;
+    user-select:none;-webkit-user-drag:none;
+  }
+  .claw-streaks{
+    position:fixed;inset:0;z-index:28;pointer-events:none;opacity:0;
+  }
+
+  /* ---------- bottom timeline scrubber bar ---------- */
+  .scrubber-bar{
+    position:fixed;left:24px;bottom:20px;z-index:45;
+    width:min(540px,calc(100vw - 410px));
+    background:rgba(250,234,209,.95);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:16px;padding:12px 16px;
+    display:flex;align-items:center;gap:12px;
+    box-shadow:0 16px 36px -14px rgba(35,31,32,.32);
+  }
+  @media(max-width:980px){.scrubber-bar{width:calc(100vw - 48px)}}
+  .scrubber-bar button{
+    border:0;background:var(--orange);color:#fff;width:34px;height:34px;border-radius:999px;
+    font-weight:900;font-size:14px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;
+  }
+  .scrubber-bar button.sec{background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:11px;width:auto;padding:0 10px;border-radius:8px;font-family:var(--display);letter-spacing:.05em}
+  .scrubber-bar button.sec.on{background:var(--cyan);color:#FFFFFF;border-color:var(--cyan)}
+  .scrubber-bar input[type=range]{flex:1;accent-color:var(--cyan);cursor:pointer}
+  .scrub-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--ink);font-weight:700;min-width:44px;text-align:right}
+
+  /* ---------- full UI control drawer ---------- */
+  .controls{
+    position:fixed;top:86px;right:20px;bottom:20px;z-index:50;
+    width:356px;max-width:calc(100vw - 32px);
+    background:rgba(250,234,209,.96);backdrop-filter:blur(16px);
+    border:1px solid var(--line);border-radius:20px;
+    display:flex;flex-direction:column;overflow:hidden;
+    color:var(--ink);
+    box-shadow:0 24px 64px rgba(35,31,32,.32);
+    transition:transform .22s ease,opacity .22s ease;
+  }
+  .controls.collapsed{transform:translateX(calc(100% + 30px));opacity:0;pointer-events:none}
+  .c-head{
+    padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .c-head strong{font-family:var(--display);font-size:1.25rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+  .c-head span{font-size:11px;color:var(--orange);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .c-body{
+    overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:16px;
+  }
+  .c-sec h4{
+    margin:0 0 10px;font-family:var(--display);font-size:.96rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--orange);border-bottom:1px solid var(--line);padding-bottom:5px;
+  }
+  .preset-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .preset-btn{
+    border:1px solid var(--line);background:var(--card);color:var(--ink);
+    padding:8px 10px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;text-align:left;
+    transition:border-color .14s,background .14s;
+  }
+  .preset-btn:hover{border-color:var(--cyan);background:#FFFFFF}
+  .preset-btn small{display:block;font-size:10px;font-weight:500;color:var(--ink-soft);margin-top:2px}
+
+  .ctrl{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+  .ctrl:last-child{margin-bottom:0}
+  .ctrl-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--ink)}
+  .ctrl-top output{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--cyan);font-weight:700}
+  .ctrl input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer;margin:0}
+  .ctrl select{
+    width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;
+  }
+  .ctrl-check{
+    display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700;
+    padding:6px 0;color:var(--ink);cursor:pointer;
+  }
+  .ctrl-check input{width:17px;height:17px;accent-color:var(--cyan);cursor:pointer}
+
+  .c-foot{
+    padding:12px 16px;background:var(--surface);border-top:1px solid var(--line);
+    display:flex;gap:8px;
+  }
+  .c-foot button{
+    flex:1;border:0;border-radius:10px;padding:10px;
+    font-family:var(--display);font-size:1rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;
+    cursor:pointer;
+  }
+  .btn-copy{background:var(--cyan);color:#FFFFFF}
+  .btn-copy:hover{background:var(--yellow);color:#231F20}
+  .btn-reset{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .btn-reset:hover{background:var(--orange);color:#FFFFFF;border-color:var(--orange)}
+</style>
+</head>
+<body>
+
+<!-- SVG Directional Motion Blur Filters (true horizontal X-axis whip blur like the video!) -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+  <defs>
+    <filter id="page-whip-blur" x="-20%" y="-5%" width="140%" height="110%">
+      <feGaussianBlur id="fe-page-blur" in="SourceGraphic" stdDeviation="0 0" />
+    </filter>
+    <filter id="paw-whip-blur" x="-30%" y="-10%" width="160%" height="120%">
+      <feGaussianBlur id="fe-paw-blur" in="SourceGraphic" stdDeviation="0 0" />
+    </filter>
+  </defs>
+</svg>
+
+<div class="stage" id="stage">
+  <header class="stage-nav">
+    <a class="brand" href="index.html">Lasting<span>Paws</span></a>
+    <nav class="nav-tabs" aria-label="Test pages">
+      <button class="nav-tab" data-page="0" aria-current="page">Home</button>
+      <button class="nav-tab" data-page="1">Keepsakes</button>
+      <button class="nav-tab" data-page="2">For Clinics</button>
+      <button class="nav-tab" data-page="3">Lookbook</button>
+    </nav>
+    <div class="nav-actions">
+      <button class="trigger-btn" id="btn-trigger" type="button">Swipe Next (Space)</button>
+      <button class="ctrl-toggle" id="btn-toggle-panel" type="button">Controls</button>
+    </div>
+  </header>
+
+  <div class="pages-wrap" id="pages-wrap">
+    <!-- Page 0: Home -->
+    <section class="page-layer pg-0 active" data-index="0">
+      <div class="page-inner">
+        <div>
+          <span class="p-tag">Page 01 &middot; Hero Landing</span>
+          <h1>Bring us the paw print your vet gave you.</h1>
+          <p>Click any nav tab above, press <strong>Space</strong>, or drag the timeline scrubber below to test the realistic paw-swipe transition with true directional motion blur.</p>
+          <div class="p-pill-row">
+            <button class="p-pill" type="button" data-goto="1">Swipe to Keepsakes &rarr;</button>
+            <button class="p-pill alt" type="button" data-goto="2">Swipe to Clinics</button>
+          </div>
+        </div>
+        <div class="p-visual">
+          <img src="images/hero-plaque.webp" alt="Engraved slate memorial plaque for Biscuit">
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 1: Keepsakes -->
+    <section class="page-layer pg-1" data-index="1">
+      <div class="page-inner">
+        <div>
+          <span class="p-tag">Page 02 &middot; Keepsakes Lineup</span>
+          <h1>One piece for everything you came home with.</h1>
+          <p>Layered 3mm birch and walnut shadowboxes, finger-joint fur keepsake boxes, collar holder boards, and custom clay paw print frames made on a Longer Ray5 10W.</p>
+          <div class="p-pill-row">
+            <button class="p-pill" type="button" data-goto="2">Swipe to Clinics &rarr;</button>
+            <button class="p-pill alt" type="button" data-goto="0">&larr; Back Home</button>
+          </div>
+        </div>
+        <div class="p-visual">
+          <img src="images/keepsake-case.webp" alt="The Keepsake Case in layered birch and walnut">
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 2: For Clinics -->
+    <section class="page-layer pg-2" data-index="2">
+      <div class="page-inner">
+        <div>
+          <span class="p-tag">Page 03 &middot; Veterinary Partners</span>
+          <h1>You give families the paw print. We make what it goes in.</h1>
+          <p>Free referral cards with zero commissions, wholesale clinic editions sized to your clinic's clay disc, and an unconditional comfort-room remembrance plaque.</p>
+          <div class="p-pill-row">
+            <button class="p-pill" type="button" data-goto="3">Swipe to Lookbook &rarr;</button>
+            <button class="p-pill alt" type="button" data-goto="1">&larr; Keepsakes</button>
+          </div>
+        </div>
+        <div class="p-visual">
+          <img src="business/ideas/clinic-remembrance-plaque.webp" alt="Veterinary clinic comfort room remembrance plaque">
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 3: Lookbook -->
+    <section class="page-layer pg-3" data-index="3">
+      <div class="page-inner">
+        <div>
+          <span class="p-tag">Page 04 &middot; 24-Concept Lookbook</span>
+          <h1>Every piece tuned for your Ray5 10W laser.</h1>
+          <p>Fur vial stands, collar-slot photo frames, nose print discs, cat whisker boxes, and glowing tea-light holders — test how fast or playful you want the paw swipe to feel.</p>
+          <div class="p-pill-row">
+            <button class="p-pill" type="button" data-goto="0">Swipe back Home &rarr;</button>
+            <button class="p-pill alt" type="button" data-goto="2">&larr; Clinics</button>
+          </div>
+        </div>
+        <div class="p-visual">
+          <div class="p-visual-grid">
+            <img src="business/ideas/fur-vial-stand.webp" alt="Corked fur vial stand">
+            <img src="business/ideas/photo-collar-frame.webp" alt="Photo and collar slot frame">
+            <img src="business/ideas/tea-light-holder.webp" alt="Memorial tea light holder">
+            <img src="business/ideas/paw-fur-window.webp" alt="Paw cutout fur window">
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Optional subtle dim backdrop -->
+  <div class="dim-veil" id="dim-veil"></div>
+
+  <!-- Optional subtle claw motion streaks -->
+  <svg class="claw-streaks" id="claw-streaks" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+    <g stroke="#FFFFFF" stroke-linecap="round" fill="none" opacity="0.28">
+      <path d="M 100 320 Q 500 280 900 340" stroke-width="5"/>
+      <path d="M 100 385 Q 500 345 900 405" stroke-width="6"/>
+      <path d="M 100 450 Q 500 410 900 470" stroke-width="6"/>
+      <path d="M 100 515 Q 500 475 900 535" stroke-width="4"/>
+    </g>
+  </svg>
+
+  <!-- Paw PNG Overlay -->
+  <div class="paw-overlay" aria-hidden="true">
+    <img class="paw-arm" id="paw-arm" src="images/paw-swipe.png" alt="">
+  </div>
+
+  <!-- Interactive Timeline Scrubber -->
+  <div class="scrubber-bar">
+    <button type="button" id="btn-play" title="Play swipe">&#9654;</button>
+    <button type="button" class="sec" id="btn-loop">Loop</button>
+    <button type="button" class="sec" id="btn-slow">0.25&times;</button>
+    <input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Transition progress scrubber">
+    <span class="scrub-val" id="scrub-val">0%</span>
+  </div>
+
+  <!-- Full UI Control Studio -->
+  <aside class="controls" id="controls" aria-label="Paw swipe transition controls">
+    <div class="c-head">
+      <strong>Paw Swipe Studio</strong>
+      <span>Live Lab</span>
+    </div>
+
+    <div class="c-body">
+      <div class="c-sec">
+        <h4>Presets</h4>
+        <div class="preset-row">
+          <button type="button" class="preset-btn" data-preset="videoExact">Video Exact<small>Reach up + whip blur</small></button>
+          <button type="button" class="preset-btn" data-preset="fastWeb">Fast Web Snap<small>Snappy 580ms UI</small></button>
+          <button type="button" class="preset-btn" data-preset="pawWipe">Paw-Edge Wipe<small>Reveals behind paw</small></button>
+          <button type="button" class="preset-btn" data-preset="dramatic">Dramatic Slap<small>Big arc + camera punch</small></button>
+        </div>
+      </div>
+
+      <div class="c-sec">
+        <h4>Swipe Mode &amp; Direction</h4>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-direction">Swipe Direction</label></div>
+          <select id="cfg-direction">
+            <option value="ltr" selected>Left &rarr; Right (like video)</option>
+            <option value="rtl">Right &rarr; Left</option>
+            <option value="auto">Auto (follows tab order)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-reveal">Page Reveal Style</label></div>
+          <select id="cfg-reveal">
+            <option value="whipSlide" selected>Whip Slide + Motion Blur (video exact)</option>
+            <option value="pawWipe">Paw-Edge Clip Wipe</option>
+            <option value="push">Physical Push Slide</option>
+            <option value="crossfade">Quick Crossfade Behind Paw</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-easing">Swipe Easing Curve</label></div>
+          <select id="cfg-easing">
+            <option value="whip" selected>Whip Snap (fast middle)</option>
+            <option value="expo">Expo Slam (explosive)</option>
+            <option value="back">Playful Overshoot</option>
+            <option value="smooth">Smooth Cinematic</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="c-sec">
+        <h4>Timing &amp; Anticipation</h4>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-duration">Total Duration</label><output id="out-duration">920 ms</output></div>
+          <input type="range" id="cfg-duration" min="350" max="2200" step="10" value="920">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-reachRatio">Reach-Up Phase (before swipe)</label><output id="out-reachRatio">34%</output></div>
+          <input type="range" id="cfg-reachRatio" min="0" max="55" step="1" value="34">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-pauseRatio">Anticipation Pause Beat</label><output id="out-pauseRatio">10%</output></div>
+          <input type="range" id="cfg-pauseRatio" min="0" max="25" step="1" value="10">
+        </div>
+      </div>
+
+      <div class="c-sec">
+        <h4>Paw Size, Position &amp; Arc</h4>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-pawHeight">Paw Height</label><output id="out-pawHeight">92 vh</output></div>
+          <input type="range" id="cfg-pawHeight" min="42" max="135" step="1" value="92">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-reachY">Reach Height (rise up)</label><output id="out-reachY">8%</output></div>
+          <input type="range" id="cfg-reachY" min="-15" max="45" step="1" value="8">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-swingArc">Arm Swing Rotation</label><output id="out-swingArc">32&deg;</output></div>
+          <input type="range" id="cfg-swingArc" min="0" max="60" step="1" value="32">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-windup">Wind-Up Tilt</label><output id="out-windup">12&deg;</output></div>
+          <input type="range" id="cfg-windup" min="0" max="30" step="1" value="12">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-travelX">Horizontal Sweep Distance</label><output id="out-travelX">82 vw</output></div>
+          <input type="range" id="cfg-travelX" min="40" max="120" step="1" value="82">
+        </div>
+        <label class="ctrl-check"><span>Flip Paw Horizontally</span><input type="checkbox" id="cfg-flipX"></label>
+      </div>
+
+      <div class="c-sec">
+        <h4>Motion Blur &amp; Impact FX</h4>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-pageBlur">Page Horizontal Whip Blur</label><output id="out-pageBlur">24 px</output></div>
+          <input type="range" id="cfg-pageBlur" min="0" max="48" step="1" value="24">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-pawBlur">Paw Horizontal Whip Blur</label><output id="out-pawBlur">10 px</output></div>
+          <input type="range" id="cfg-pawBlur" min="0" max="28" step="1" value="10">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-shadow">Paw Depth Shadow</label><output id="out-shadow">65%</output></div>
+          <input type="range" id="cfg-shadow" min="0" max="100" step="1" value="65">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-dim">Backdrop Dimming</label><output id="out-dim">18%</output></div>
+          <input type="range" id="cfg-dim" min="0" max="65" step="1" value="18">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="cfg-shake">Impact Camera Punch</label><output id="out-shake">5 px</output></div>
+          <input type="range" id="cfg-shake" min="0" max="18" step="1" value="5">
+        </div>
+        <label class="ctrl-check"><span>Subtle Claw Motion Streaks</span><input type="checkbox" id="cfg-streaks"></label>
+      </div>
+    </div>
+
+    <div class="c-foot">
+      <button type="button" class="btn-copy" id="btn-copy">Copy Config</button>
+      <button type="button" class="btn-reset" id="btn-reset">Reset</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  var DEFAULTS = {
+    direction: "ltr",
+    reveal: "whipSlide",
+    easing: "whip",
+    duration: 920,
+    reachRatio: 34,
+    pauseRatio: 10,
+    pawHeight: 92,
+    reachY: 8,
+    swingArc: 32,
+    windup: 12,
+    travelX: 82,
+    flipX: false,
+    pageBlur: 24,
+    pawBlur: 10,
+    shadow: 65,
+    dim: 18,
+    shake: 5,
+    streaks: false
+  };
+
+  var PRESETS = {
+    videoExact: Object.assign({}, DEFAULTS),
+    fastWeb: Object.assign({}, DEFAULTS, {
+      duration: 580, reachRatio: 22, pauseRatio: 4, pawHeight: 82, swingArc: 26, windup: 8, pageBlur: 18, pawBlur: 8, shake: 3
+    }),
+    pawWipe: Object.assign({}, DEFAULTS, {
+      reveal: "pawWipe", duration: 840, reachRatio: 26, pauseRatio: 8, pawHeight: 98, reachY: 4, swingArc: 22, travelX: 90, pageBlur: 6, pawBlur: 8, streaks: true
+    }),
+    dramatic: Object.assign({}, DEFAULTS, {
+      easing: "back", duration: 1220, reachRatio: 38, pauseRatio: 14, pawHeight: 110, reachY: 0, swingArc: 44, windup: 20, travelX: 95, pageBlur: 32, pawBlur: 14, dim: 30, shake: 12, streaks: true
+    })
+  };
+
+  var cfg = Object.assign({}, DEFAULTS);
+  var pages = Array.from(document.querySelectorAll(".page-layer"));
+  var navTabs = Array.from(document.querySelectorAll(".nav-tab"));
+  var pagesWrap = document.getElementById("pages-wrap");
+  var pawEl = document.getElementById("paw-arm");
+  var dimEl = document.getElementById("dim-veil");
+  var streaksEl = document.getElementById("claw-streaks");
+  var fePageBlur = document.getElementById("fe-page-blur");
+  var fePawBlur = document.getElementById("fe-paw-blur");
+  var scrubber = document.getElementById("scrubber");
+  var scrubVal = document.getElementById("scrub-val");
+  var controlsEl = document.getElementById("controls");
+
+  var currentIdx = 0;
+  var fromIdx = 0;
+  var toIdx = 1;
+  var activeDir = 1; // 1 = left->right, -1 = right->left
+  var isAnimating = false;
+  var rafId = null;
+  var loopOn = false;
+  var loopTimer = null;
+  var slowMo = false;
+
+  // Easing library
+  function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+  function easeInOutCubic(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function easeSwipe(x, mode) {
+    if (mode === "expo") {
+      return x === 0 ? 0 : x === 1 ? 1 : x < 0.5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2;
+    }
+    if (mode === "back") {
+      var c1 = 1.35, c2 = c1 * 1.525;
+      return x < 0.5
+        ? (Math.pow(2 * x, 2) * ((c2 + 1) * 2 * x - c2)) / 2
+        : (Math.pow(2 * x - 2, 2) * ((c2 + 1) * (x * 2 - 2) + c2) + 2) / 2;
+    }
+    if (mode === "smooth") return easeInOutCubic(x);
+    // "whip" — quick acceleration, blazing fast middle, crisp settle
+    return x < 0.5 ? 8 * Math.pow(x, 4) : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  }
+
+  function resolveDir(from, to) {
+    if (cfg.direction === "ltr") return 1;
+    if (cfg.direction === "rtl") return -1;
+    return to >= from ? 1 : -1;
+  }
+
+  function updateNavHighlight(idx) {
+    navTabs.forEach(function (tab, i) {
+      if (i === idx) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    });
+  }
+
+  function resetLayerStyles() {
+    pages.forEach(function (p, i) {
+      p.classList.remove("entering", "leaving", "active");
+      p.style.transform = "";
+      p.style.clipPath = "";
+      p.style.opacity = "";
+      p.style.filter = "";
+      if (i === currentIdx) p.classList.add("active");
+    });
+    pagesWrap.style.transform = "";
+    pawEl.style.opacity = "0";
+    pawEl.style.transform = "translate(-50%, 115%)";
+    pawEl.style.filter = "";
+    dimEl.style.opacity = "0";
+    streaksEl.style.opacity = "0";
+    fePageBlur.setAttribute("stdDeviation", "0 0");
+    fePawBlur.setAttribute("stdDeviation", "0 0");
+  }
+
+  /**
+   * Renders exact transition frame at normalized progress t in [0, 1]
+   * between fromIdx and toIdx so BOTH live playback AND scrubbing match 1:1.
+   */
+  function renderFrame(t) {
+    var fromPage = pages[fromIdx];
+    var toPage = pages[toIdx];
+    var dir = activeDir; // +1 = sweeps left->right, -1 = sweeps right->left
+
+    // Setup visible layers
+    pages.forEach(function (p, i) {
+      p.classList.remove("active", "entering", "leaving");
+      if (i !== fromIdx && i !== toIdx) {
+        p.style.transform = "";
+        p.style.clipPath = "";
+        p.style.opacity = "";
+        p.style.filter = "";
+      }
+    });
+    fromPage.classList.add("leaving");
+    toPage.classList.add("entering");
+
+    // Phase breakdown:
+    // [0 .. rEnd]: paw reaches up from bottom + subtle wind-up lean
+    // [rEnd .. pEnd]: tiny anticipation pause (like the cat locking onto the screen in s_06!)
+    // [pEnd .. 1.0]: whip-swipe across screen + page transition + paw exit
+    var rEnd = Math.min(0.6, cfg.reachRatio / 100);
+    var pEnd = Math.min(0.75, rEnd + cfg.pauseRatio / 100);
+    var swipeSpan = Math.max(0.2, 1 - pEnd);
+
+    var pawX = 0;       // vw offset from center
+    var pawY = 115;     // % downward offset (0 = full height reached)
+    var pawRot = 0;     // deg
+    var pawScale = 1;
+    var pawOpacity = 1;
+    var velocity = 0;   // 0..1 peak at middle of whip
+
+    var startOffsetX = -dir * (cfg.travelX * 0.22); // slight anticipation start opposite swipe
+    var endOffsetX = dir * (cfg.travelX);           // follow-through off edge
+
+    if (t <= 0.0001) {
+      pawOpacity = 0;
+      pawY = 115;
+    } else if (t < rEnd && rEnd > 0) {
+      var u = easeOutCubic(t / rEnd);
+      pawOpacity = Math.min(1, u * 2.5);
+      pawY = 115 + (cfg.reachY - 115) * u;
+      pawX = startOffsetX * u;
+      pawRot = -dir * cfg.windup * u;
+    } else if (t < pEnd) {
+      var u2 = (t - rEnd) / Math.max(0.001, pEnd - rEnd);
+      pawY = cfg.reachY - Math.sin(u2 * Math.PI) * 1.8;
+      pawX = startOffsetX - dir * (u2 * 2.5);
+      pawRot = -dir * (cfg.windup + u2 * 3);
+    } else {
+      var sRaw = Math.min(1, Math.max(0, (t - pEnd) / swipeSpan));
+      var s = easeSwipe(sRaw, cfg.easing);
+      // Bell-shaped velocity curve peaking right in the middle of the whip
+      velocity = Math.sin(sRaw * Math.PI);
+      velocity = Math.pow(velocity, 1.35);
+
+      pawX = startOffsetX + (endOffsetX - startOffsetX) * s;
+      // Subtle downward arc follow-through as paw exits edge
+      var exitDrop = sRaw > 0.72 ? easeOutCubic((sRaw - 0.72) / 0.28) * 58 : 0;
+      pawY = cfg.reachY - Math.sin(sRaw * Math.PI) * 6 + exitDrop;
+      pawRot = -dir * cfg.windup + dir * (cfg.windup + cfg.swingArc) * s;
+      pawScale = 1 + velocity * 0.06;
+      pawOpacity = sRaw > 0.84 ? Math.max(0, 1 - (sRaw - 0.84) / 0.16) : 1;
+    }
+
+    // Apply Paw styling + true horizontal motion blur
+    var flipSign = cfg.flipX ? -1 : 1;
+    pawEl.style.height = cfg.pawHeight + "vh";
+    pawEl.style.opacity = pawOpacity.toFixed(3);
+    pawEl.style.transform =
+      "translate(calc(-50% + " + pawX.toFixed(2) + "vw), " + pawY.toFixed(2) + "%) " +
+      "rotate(" + pawRot.toFixed(2) + "deg) " +
+      "scaleX(" + (flipSign * pawScale).toFixed(3) + ") scaleY(" + pawScale.toFixed(3) + ")";
+
+    var pawBlurX = (velocity * cfg.pawBlur).toFixed(2);
+    fePawBlur.setAttribute("stdDeviation", pawBlurX + " 0");
+    var shadowAlpha = (cfg.shadow / 100 * 0.75).toFixed(2);
+    var shadowFilter = cfg.shadow > 0 ? "drop-shadow(" + (-dir * 18) + "px 24px 28px rgba(0,0,0," + shadowAlpha + "))" : "";
+    pawEl.style.filter = (velocity * cfg.pawBlur > 0.4 ? "url(#paw-whip-blur) " : "") + shadowFilter;
+
+    // Backdrop dim veil
+    var dimPeak = t < pEnd ? Math.min(1, t / Math.max(0.01, rEnd)) : (1 - Math.max(0, (t - pEnd) / swipeSpan));
+    dimEl.style.opacity = (dimPeak * (cfg.dim / 100)).toFixed(3);
+
+    // Optional claw streaks
+    streaksEl.style.opacity = cfg.streaks ? (velocity * 0.75).toFixed(3) : "0";
+    streaksEl.style.transform = "scaleX(" + dir + ") translateX(" + ((velocity - 0.5) * 14).toFixed(1) + "%)";
+
+    // Page transition progress during swipe phase
+    var sp = t <= pEnd ? 0 : easeSwipe(Math.min(1, (t - pEnd) / swipeSpan), cfg.easing);
+    var pageBlurX = (velocity * cfg.pageBlur).toFixed(2);
+    fePageBlur.setAttribute("stdDeviation", pageBlurX + " 0");
+    var blurAttr = (velocity * cfg.pageBlur > 0.5) ? "url(#page-whip-blur)" : "none";
+
+    // Optional subtle camera impact shake at peak swipe
+    if (cfg.shake > 0 && velocity > 0.1) {
+      var sx = Math.sin(t * 70) * cfg.shake * velocity;
+      var sy = Math.cos(t * 58) * (cfg.shake * 0.45) * velocity;
+      pagesWrap.style.transform = "translate(" + sx.toFixed(1) + "px, " + sy.toFixed(1) + "px)";
+    } else {
+      pagesWrap.style.transform = "";
+    }
+
+    // Apply chosen page reveal mode
+    if (cfg.reveal === "whipSlide") {
+      // Exact video feel: old page whips off in swipe direction with horizontal motion blur,
+      // new page whips in right behind it!
+      fromPage.style.clipPath = "";
+      toPage.style.clipPath = "";
+      fromPage.style.opacity = (1 - sp * 0.4).toFixed(3);
+      toPage.style.opacity = "1";
+      fromPage.style.transform = "translateX(" + (dir * sp * 100).toFixed(2) + "%)";
+      toPage.style.transform = "translateX(" + (-dir * (1 - sp) * 100).toFixed(2) + "%)";
+      fromPage.style.filter = blurAttr;
+      toPage.style.filter = blurAttr;
+    } else if (cfg.reveal === "pawWipe") {
+      // Synchronized clip-path wipe right along the paw's moving edge!
+      var pct = (sp * 100).toFixed(2);
+      fromPage.style.transform = "";
+      toPage.style.transform = "";
+      fromPage.style.opacity = "1";
+      toPage.style.opacity = "1";
+      fromPage.style.filter = blurAttr;
+      toPage.style.filter = blurAttr;
+      if (dir === 1) {
+        toPage.style.clipPath = "inset(0 " + (100 - sp * 100).toFixed(2) + "% 0 0)";
+        fromPage.style.clipPath = "inset(0 0 0 " + pct + "%)";
+      } else {
+        toPage.style.clipPath = "inset(0 0 0 " + (100 - sp * 100).toFixed(2) + "%)";
+        fromPage.style.clipPath = "inset(0 " + pct + "% 0 0)";
+      }
+    } else if (cfg.reveal === "push") {
+      // Physical push: old page shrinks slightly and gets shoved aside
+      fromPage.style.clipPath = "";
+      toPage.style.clipPath = "";
+      fromPage.style.opacity = (1 - sp * 0.25).toFixed(3);
+      toPage.style.opacity = "1";
+      fromPage.style.transform = "translateX(" + (dir * sp * 105).toFixed(2) + "%) scale(" + (1 - sp * 0.06).toFixed(3) + ")";
+      toPage.style.transform = "translateX(" + (-dir * (1 - sp) * 100).toFixed(2) + "%) scale(" + (0.94 + sp * 0.06).toFixed(3) + ")";
+      fromPage.style.filter = blurAttr;
+      toPage.style.filter = blurAttr;
+    } else {
+      // Quick crossfade right behind the paw
+      fromPage.style.clipPath = "";
+      toPage.style.clipPath = "";
+      fromPage.style.transform = "";
+      toPage.style.transform = "";
+      fromPage.style.opacity = (1 - sp).toFixed(3);
+      toPage.style.opacity = sp.toFixed(3);
+      fromPage.style.filter = blurAttr;
+      toPage.style.filter = blurAttr;
+    }
+
+    scrubber.value = Math.round(t * 1000);
+    scrubVal.textContent = Math.round(t * 100) + "%";
+  }
+
+  function triggerSwipe(targetIdx) {
+    if (rafId) cancelAnimationFrame(rafId);
+    if (loopTimer) clearTimeout(loopTimer);
+
+    if (typeof targetIdx !== "number") {
+      targetIdx = (currentIdx + 1) % pages.length;
+    }
+    if (targetIdx === currentIdx) {
+      targetIdx = (currentIdx + 1) % pages.length;
+    }
+
+    fromIdx = currentIdx;
+    toIdx = targetIdx;
+    activeDir = resolveDir(fromIdx, toIdx);
+    updateNavHighlight(toIdx);
+
+    isAnimating = true;
+    var dur = cfg.duration * (slowMo ? 4 : 1);
+    var start = performance.now();
+
+    function step(now) {
+      var t = Math.min(1, (now - start) / dur);
+      renderFrame(t);
+      if (t < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        isAnimating = false;
+        currentIdx = toIdx;
+        resetLayerStyles();
+        scrubber.value = 0;
+        scrubVal.textContent = "0%";
+        if (loopOn) {
+          loopTimer = setTimeout(function () {
+            triggerSwipe((currentIdx + 1) % pages.length);
+          }, 650);
+        }
+      }
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  // Bind UI controls
+  var bindings = [
+    ["cfg-direction", "direction", null],
+    ["cfg-reveal", "reveal", null],
+    ["cfg-easing", "easing", null],
+    ["cfg-duration", "duration", function (v) { return v + " ms"; }],
+    ["cfg-reachRatio", "reachRatio", function (v) { return v + "%"; }],
+    ["cfg-pauseRatio", "pauseRatio", function (v) { return v + "%"; }],
+    ["cfg-pawHeight", "pawHeight", function (v) { return v + " vh"; }],
+    ["cfg-reachY", "reachY", function (v) { return v + "%"; }],
+    ["cfg-swingArc", "swingArc", function (v) { return v + "°"; }],
+    ["cfg-windup", "windup", function (v) { return v + "°"; }],
+    ["cfg-travelX", "travelX", function (v) { return v + " vw"; }],
+    ["cfg-flipX", "flipX", null],
+    ["cfg-pageBlur", "pageBlur", function (v) { return v + " px"; }],
+    ["cfg-pawBlur", "pawBlur", function (v) { return v + " px"; }],
+    ["cfg-shadow", "shadow", function (v) { return v + "%"; }],
+    ["cfg-dim", "dim", function (v) { return v + "%"; }],
+    ["cfg-shake", "shake", function (v) { return v + " px"; }],
+    ["cfg-streaks", "streaks", null]
+  ];
+
+  function syncControlsFromCfg() {
+    bindings.forEach(function (b) {
+      var el = document.getElementById(b[0]);
+      var key = b[1];
+      var fmt = b[2];
+      if (!el) return;
+      if (el.type === "checkbox") el.checked = !!cfg[key];
+      else el.value = cfg[key];
+      if (fmt) {
+        var out = document.getElementById("out-" + key);
+        if (out) out.textContent = fmt(cfg[key]);
+      }
+    });
+  }
+
+  bindings.forEach(function (b) {
+    var el = document.getElementById(b[0]);
+    var key = b[1];
+    var fmt = b[2];
+    if (!el) return;
+    el.addEventListener("input", function () {
+      if (el.type === "checkbox") cfg[key] = el.checked;
+      else if (el.type === "range") cfg[key] = Number(el.value);
+      else cfg[key] = el.value;
+      if (fmt) {
+        var out = document.getElementById("out-" + key);
+        if (out) out.textContent = fmt(cfg[key]);
+      }
+      // Live update if user is scrubbing mid-transition
+      var sc = Number(scrubber.value);
+      if (!isAnimating && sc > 0) {
+        activeDir = resolveDir(fromIdx, toIdx);
+        renderFrame(sc / 1000);
+      }
+    });
+  });
+
+  // Presets
+  document.querySelectorAll(".preset-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var p = PRESETS[btn.getAttribute("data-preset")];
+      if (!p) return;
+      cfg = Object.assign({}, p);
+      syncControlsFromCfg();
+      triggerSwipe();
+    });
+  });
+
+  // Nav tabs & page CTA buttons
+  navTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      triggerSwipe(Number(tab.getAttribute("data-page")));
+    });
+  });
+  document.querySelectorAll("[data-goto]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerSwipe(Number(btn.getAttribute("data-goto")));
+    });
+  });
+
+  // Trigger, Play, Loop, Slow-Mo, Panel toggle
+  document.getElementById("btn-trigger").addEventListener("click", function () { triggerSwipe(); });
+  document.getElementById("btn-play").addEventListener("click", function () { triggerSwipe(); });
+
+  var btnLoop = document.getElementById("btn-loop");
+  btnLoop.addEventListener("click", function () {
+    loopOn = !loopOn;
+    btnLoop.classList.toggle("on", loopOn);
+    if (loopOn && !isAnimating) triggerSwipe();
+    if (!loopOn && loopTimer) clearTimeout(loopTimer);
+  });
+
+  var btnSlow = document.getElementById("btn-slow");
+  btnSlow.addEventListener("click", function () {
+    slowMo = !slowMo;
+    btnSlow.classList.toggle("on", slowMo);
+  });
+
+  document.getElementById("btn-toggle-panel").addEventListener("click", function () {
+    controlsEl.classList.toggle("collapsed");
+  });
+
+  // Timeline Scrubber (drag to inspect any millisecond of the paw swipe!)
+  scrubber.addEventListener("input", function () {
+    if (rafId) cancelAnimationFrame(rafId);
+    if (loopTimer) clearTimeout(loopTimer);
+    isAnimating = false;
+    fromIdx = currentIdx;
+    toIdx = (currentIdx + 1) % pages.length;
+    activeDir = resolveDir(fromIdx, toIdx);
+    var t = Number(scrubber.value) / 1000;
+    if (t <= 0.001) {
+      resetLayerStyles();
+      scrubVal.textContent = "0%";
+    } else {
+      renderFrame(t);
+    }
+  });
+
+  // Copy Config JSON
+  var btnCopy = document.getElementById("btn-copy");
+  btnCopy.addEventListener("click", function () {
+    var json = JSON.stringify(cfg, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(json).then(function () {
+        btnCopy.textContent = "Copied!";
+        setTimeout(function () { btnCopy.textContent = "Copy Config"; }, 1600);
+      });
+    } else {
+      window.prompt("Copy your paw-swipe config:", json);
+    }
+  });
+
+  // Reset
+  document.getElementById("btn-reset").addEventListener("click", function () {
+    cfg = Object.assign({}, DEFAULTS);
+    syncControlsFromCfg();
+    triggerSwipe();
+  });
+
+  // Keyboard shortcuts: Space = swipe next, Left/Right arrows = swipe prev/next
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      triggerSwipe();
+    } else if (e.code === "ArrowRight") {
+      triggerSwipe((currentIdx + 1) % pages.length);
+    } else if (e.code === "ArrowLeft") {
+      triggerSwipe((currentIdx - 1 + pages.length) % pages.length);
+    }
+  });
+
+  syncControlsFromCfg();
+  resetLayerStyles();
+})();
+</script>
+</body>
+</html>

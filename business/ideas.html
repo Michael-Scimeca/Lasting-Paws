@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#FAEAD1">
+<title>Ray5 10W Product Ideas — Lasting Paws (internal)</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;0,900;1,800&family=Open+Sans:wght@400;500;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FAEAD1;--header-bg:#FAEAD1;--surface:#F3DEC0;--paper:#FFFFFF;--input-bg:#FBF5EB;--ink:#231F20;--ink-soft:#5C5248;
+    --on-bg:#231F20;--on-bg-soft:#5C5248;--line:#EAD8BE;--line-bg:#E7D2B3;
+    --pink:#E85065;--yellow:#E6A93F;--mint:#7ABB77;--purple:#E85065;--cyan:#3A86FE;--orange:#E85065;
+    --featured-bg:#3A86FE;--quote-bg:#E6A93F;--btn-bg:#3A86FE;--btn-ink:#FFFFFF;
+    --radius:20px;
+    --display:"Barlow Condensed",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --marker:"Permanent Marker",cursive;
+    --sans:"Open Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;background:var(--bg);color:var(--on-bg);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  img{max-width:100%;display:block}
+  a{color:var(--cyan);font-weight:700}
+  h1,h2,.wordmark{font-family:var(--display);font-weight:900;letter-spacing:.01em;text-transform:uppercase;color:var(--on-bg)}
+  h1{font-size:clamp(2.5rem,5.4vw,4.2rem);line-height:.94;margin:0 0 .38em}
+  h2{font-size:2rem;margin:0 0 .4em}
+  h3{font-family:var(--display);font-weight:900;font-size:1.45rem;line-height:1.05;margin:0 0 .35em;color:var(--ink);text-transform:uppercase;letter-spacing:.01em}
+  p{margin:0 0 .9em}
+  .wrap{max-width:1540px;margin:0 auto;padding:0 28px}
+
+  header{position:sticky;top:0;z-index:50;background:var(--header-bg)}
+  .bar{display:flex;align-items:center;gap:20px;height:78px}
+  .wordmark{font-size:1.8rem;text-decoration:none;color:var(--on-bg);white-space:nowrap}
+  .wordmark span{color:var(--orange)}
+  .bar-meta{font-family:var(--display);font-size:1rem;letter-spacing:.06em;text-transform:uppercase;color:var(--on-bg-soft);font-weight:700}
+  nav{margin-left:auto;display:flex;gap:10px;align-items:center}
+  nav a{font-family:var(--display);font-size:1.1rem;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;color:var(--on-bg);font-weight:800;padding:8px 14px;border-radius:10px;transition:background .15s,color .15s}
+  nav a:hover{background:rgba(58,134,254,.12);color:var(--cyan)}
+
+  .intro{padding:64px 0 38px;background:var(--bg);text-align:center}
+  .eyebrow{display:inline-block;font-family:var(--marker);font-size:1.05rem;letter-spacing:.04em;color:var(--orange);margin:0 0 .7em;transform:rotate(-1.2deg)}
+  .intro h1{max-width:960px;margin:0 auto .38em}
+  .lede{font-size:1.08rem;color:var(--on-bg-soft);max-width:720px;margin:0 auto}
+
+  .filters{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:30px}
+  .pill-btn{
+    background:var(--paper);border:1px solid var(--line);color:var(--ink);
+    padding:10px 20px;border-radius:10px;font-family:var(--display);font-size:1.08rem;font-weight:800;
+    text-transform:uppercase;letter-spacing:.05em;cursor:pointer;
+    transition:background .15s,color .15s,border-color .15s,transform .14s;
+  }
+  .pill-btn:hover{border-color:var(--cyan);color:var(--cyan);transform:translateY(-2px)}
+  .pill-btn[aria-pressed="true"]{background:var(--btn-bg);border-color:var(--btn-bg);color:var(--btn-ink);box-shadow:0 4px 0 rgba(35,31,32,.18)}
+
+  section{padding:34px 0 80px;background:var(--bg)}
+  .grid{display:grid;gap:24px;grid-template-columns:repeat(3,1fr)}
+  @media(max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;display:flex;flex-direction:column;
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+  }
+  .card:hover{transform:translateY(-5px);border-color:var(--cyan);box-shadow:0 18px 36px -18px rgba(35,31,32,.18)}
+  .card[hidden]{display:none}
+  .card-img{
+    width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;
+    border-radius:12px;margin:0 0 16px;background:var(--bg);border:1px solid var(--line);
+  }
+  .card-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:.3em}
+  .price{
+    font-family:var(--display);font-size:1.18rem;font-weight:900;color:#FFFFFF;
+    background:var(--cyan);padding:3px 12px;border-radius:8px;white-space:nowrap;letter-spacing:.03em;
+  }
+  .card:nth-child(4n+2) .price{background:var(--yellow);color:#231F20}
+  .card:nth-child(4n+3) .price{background:var(--mint);color:#231F20}
+  .card:nth-child(4n) .price{background:var(--orange);color:#FFFFFF}
+  .card p{font-size:.9rem;color:var(--ink-soft);margin-bottom:.75em}
+  .spec-box{
+    margin-top:auto;padding-top:12px;border-top:1px solid var(--line);
+    font-size:.8rem;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px;
+  }
+  .spec-box strong{color:var(--ink);font-weight:700}
+  .badge{
+    display:inline-block;font-family:var(--display);font-size:.84rem;letter-spacing:.08em;text-transform:uppercase;
+    font-weight:800;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:3px 10px;border-radius:7px;
+    align-self:flex-start;margin-bottom:10px;
+  }
+
+  footer{border-top:1px solid var(--line-bg);padding:34px 0 48px;font-size:.86rem;color:var(--on-bg-soft);background:var(--bg)}
+  footer a{color:var(--cyan)}
+</style>
+<script src="../theme-editor.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="wordmark" href="../index.html">Lasting&nbsp;<span>Paws</span></a>
+    <span class="bar-meta">Internal lookbook &middot; LONGER Ray5 10W</span>
+    <nav>
+      <a href="../index.html">Live site</a>
+      <a href="plan.html">Business plan</a>
+    </nav>
+  </div>
+</header>
+
+<div class="intro">
+  <div class="wrap">
+    <p class="eyebrow">Expanded product lookbook &middot; 24 concepts</p>
+    <h1>24 Etsy &amp; specialty-shop keepsakes you can make on a Longer Ray5 10W</h1>
+    <p class="lede">Every piece below is cut or engraved on a 10W blue diode laser using 3mm Baltic birch or walnut plywood, veg-tan leather, natural slate, corked glass vials, or clear/tinted acrylic — zero CNC routing and zero fiber laser needed.</p>
+    <div class="filters" role="group" aria-label="Filter ideas by category">
+      <button class="pill-btn" type="button" data-filter="all" aria-pressed="true">All 24 concepts</button>
+      <button class="pill-btn" type="button" data-filter="fur" aria-pressed="false">Boxes, fur &amp; whiskers</button>
+      <button class="pill-btn" type="button" data-filter="paw" aria-pressed="false">Paw, nose &amp; photo</button>
+      <button class="pill-btn" type="button" data-filter="home" aria-pressed="false">Home, garden &amp; clinic</button>
+      <button class="pill-btn" type="button" data-filter="gift" aria-pressed="false">Small keepsakes &amp; wearables</button>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="grid" id="idea-grid">
+
+      <article class="card" data-cat="fur">
+        <img class="card-img" src="ideas/fur-vial-stand.webp" alt="Layered walnut and birch laser-cut desktop stand holding a corked glass fur vial engraved Gus 2012 to 2026" width="880" height="660" loading="eager">
+        <span class="badge">Etsy bestseller</span>
+        <div class="card-top"><h3>Corked Fur Vial Stand</h3><span class="price">$28–$38</span></div>
+        <p>Two-layer laser-cut birch and walnut slotted tabletop stand cradling a tiny corked glass bottle of fur beside their name and dates.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch + walnut ply, ~$0.75 corked glass vial</span>
+          <span><strong>Ray5 10W:</strong> ~8 min cut + engrave, snap-fit slotted base</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="paw">
+        <img class="card-img" src="ideas/photo-collar-frame.webp" alt="Layered walnut and maple wall frame with black and white dog photo, Luna 2014 to 2026 engraved, and leather collar threaded through bottom slots" width="880" height="660" loading="eager">
+        <span class="badge">Etsy bestseller</span>
+        <div class="card-top"><h3>Photo &amp; Collar Slot Frame</h3><span class="price">$48–$65</span></div>
+        <p>Wall frame with a 4&times;6&Prime; photo opening on top and two horizontal laser-cut slots underneath so the pet's collar wraps cleanly around the wood.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm &amp; 5mm birch/walnut ply (no hook hardware needed)</span>
+          <span><strong>Ray5 10W:</strong> ~15 min cut + engrave, clean layered glue-up</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="paw">
+        <img class="card-img" src="ideas/nose-print-disc.webp" alt="3.5 inch maple wood disc on a slotted walnut stand laser-engraved with a detailed dog nose print and Theo" width="880" height="660" loading="eager">
+        <span class="badge">Rising trend</span>
+        <div class="card-top"><h3>Nose Print Keepsake Disc</h3><span class="price">$24–$34</span></div>
+        <p>A 3.5&Prime; pale maple medallion resting in a miniature slotted walnut stand, engraved from a close-up phone photo of their nose print.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 6mm maple/birch disc + 3mm walnut scrap stand</span>
+          <span><strong>Ray5 10W:</strong> ~10 min high-DPI dithered/grayscale engrave</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="fur">
+        <img class="card-img" src="ideas/paw-fur-window.webp" alt="Layered birch and walnut standing plaque with a clear acrylic paw print cutout revealing cream dog fur inside, engraved Daisy 2011 to 2026" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Etsy bestseller</span>
+        <div class="card-top"><h3>Paw-Cutout Fur Window Plaque</h3><span class="price">$34–$45</span></div>
+        <p>Stacked birch and walnut standing block with a clear-acrylic paw cutout in the front so the pet's real fur shows through the paw silhouette.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3–4 layers 3mm birch/walnut ply + 1.5mm clear acrylic</span>
+          <span><strong>Ray5 10W:</strong> ~12 min cut + engrave (score/snap acrylic by hand)</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="gift">
+        <img class="card-img" src="ideas/leather-keychain.webp" alt="Saddle-tan vegetable-tanned leather keychain with brass rivet and ring, laser-engraved with paw print, Scout, 2015 to 2026" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Fastest margin</span>
+        <div class="card-top"><h3>Veg-Tan Leather Keychain</h3><span class="price">$18–$26</span></div>
+        <p>Warm saddle-tan vegetable-tanned leather strap fob with an antique brass rivet and ring. Engraves deeply and cleanly without marking spray.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> Pre-cut veg-tan leather blanks + brass rivet &amp; ring</span>
+          <span><strong>Ray5 10W:</strong> ~90 seconds engrave — great everyday carry</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="fur">
+        <img class="card-img" src="ideas/cat-whisker-box.webp" alt="Slim finger-joint walnut and birch laser-cut box with sliding clear acrylic lid holding white cat whiskers on dark felt, engraved with cat silhouette and Cleo" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Cat-owner niche</span>
+        <div class="card-top"><h3>Cat Whisker Keepsake Box</h3><span class="price">$32–$42</span></div>
+        <p>A slim 6&times;1.75&Prime; finger-joint box with dark felt lining and a sliding clear acrylic lid made specifically for shed cat whiskers.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm walnut/birch ply, dark felt strip, clear acrylic lid</span>
+          <span><strong>Ray5 10W:</strong> ~10 min Boxes.py finger-joint cut + engrave</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="paw">
+        <img class="card-img" src="ideas/desktop-photo-paw-easel.webp" alt="Horizontal layered birch and walnut tabletop easel on slotted walnut feet holding a dog photo on the left and a recessed clay paw print on the right with Bear 2013 to 2026" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Clinic referral fit</span>
+        <div class="card-top"><h3>Desktop Photo &amp; Paw Easel</h3><span class="price">$42–$55</span></div>
+        <p>Nightstand-sized horizontal stand pairing a 4&times;4&Prime; photo with a custom stacked-plywood well for the vet clinic's clay paw print.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch + walnut ply, two slotted tabletop feet</span>
+          <span><strong>Ray5 10W:</strong> ~16 min cut + engrave, sized to client's clay disc</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="paw">
+        <img class="card-img" src="ideas/slate-portrait-plaque.webp" alt="Raw-edge charcoal slate plaque standing on two slotted walnut wood feet, laser-engraved in pale silver-white with a senior golden retriever portrait and Rosie 2010 to 2025" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">High perceived value</span>
+        <div class="card-top"><h3>Slate Photo Portrait Plaque</h3><span class="price">$38–$55</span></div>
+        <p>Natural chipped-edge charcoal slate standing on two minimal laser-cut walnut feet, photo-engraved directly to a frosted silver-white portrait.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 7&times;9&Prime; raw slate blank + 3mm walnut scrap feet</span>
+          <span><strong>Ray5 10W:</strong> ~25 min inverted grayscale photo engrave on slate</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="paw">
+        <img class="card-img" src="ideas/silhouette-wall-sign.webp" alt="Square birch wall plaque framed in walnut with a 3D raised laser-cut dark walnut Labrador silhouette glued above Otis 2012 to 2026" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Easy 3D look</span>
+        <div class="card-top"><h3>3D Layered Silhouette Sign</h3><span class="price">$36–$48</span></div>
+        <p>A 7&times;7&Prime; birch plaque framed in walnut with a raised 3mm laser-cut walnut breed silhouette glued on top for clean dimensional shadow.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch backer + 3mm walnut border &amp; breed cutout</span>
+          <span><strong>Ray5 10W:</strong> ~10 min cut + engrave, zero photo prep required</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="gift">
+        <img class="card-img" src="ideas/portrait-magnet-tile.webp" alt="2.5 inch square layered birch and dark walnut wooden tile laser-engraved with a scruffy terrier portrait and Pippa" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Great add-on</span>
+        <div class="card-top"><h3>Portrait Keepsake Magnet Tile</h3><span class="price">$16–$22</span></div>
+        <p>Pocket-sized 2.5&Prime; two-layer birch and walnut tile with a recessed magnet on the back — easy family add-on when someone already orders a main piece.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch/walnut offcuts + 10mm neodymium magnet</span>
+          <span><strong>Ray5 10W:</strong> ~5 min engrave + cut, uses scrap plywood</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="gift">
+        <img class="card-img" src="ideas/tea-light-holder.webp" alt="3.5 inch finger-joint birch and walnut wooden tea-light candle holder with a glowing paw cutout and Murphy 2011 to 2026 engraved" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Sympathy gift</span>
+        <div class="card-top"><h3>Memorial Tea-Light Holder</h3><span class="price">$26–$36</span></div>
+        <p>A 3.5&Prime; finger-joint birch and walnut cube holding a glass votive or LED tea light, casting gentle warm light through a laser-cut paw.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch + walnut rim, glass votive / LED tea light</span>
+          <span><strong>Ray5 10W:</strong> ~10 min finger-joint cut + front engrave</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="gift">
+        <img class="card-img" src="ideas/bookmark-token-set.webp" alt="Flat-lay of a walnut wood bookmark with tan suede cord engraved Tilly 2013 to 2026 beside a round birch pocket coin engraved Always with you" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Low-cost mail-flat</span>
+        <div class="card-top"><h3>Bookmark &amp; Pocket Token Set</h3><span class="price">$14–$20</span></div>
+        <p>A slim walnut veneer bookmark with suede cord paired with a 1.5&Prime; maple pocket coin — mails flat in a padded envelope as a quiet sympathy gift.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 2mm walnut/maple blanks + faux suede cord</span>
+          <span><strong>Ray5 10W:</strong> ~4 min batch engrave, ideal for clinic sympathy mailings</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="home">
+        <img class="card-img" src="ideas/wind-chime-sail.webp" alt="Bronze-tube memorial wind chime with a walnut wooden wind sail laser-engraved with paw print, Charlie, 2012 to 2026, Listen to the wind." width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Personalization Mall top seller</span>
+        <div class="card-top"><h3>Memorial Wind Chime Sail</h3><span class="price">$38–$54</span></div>
+        <p>A tuned bronze aluminum wind chime finished with a custom laser-engraved walnut wind sail reading their name, dates, and a quiet line.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> Wholesale blank chime (~$12) + 5mm walnut sail</span>
+          <span><strong>Ray5 10W:</strong> ~6 min engrave on flat wooden sail, seal with spar urethane</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="home">
+        <img class="card-img" src="ideas/slate-garden-stake.webp" alt="Raw-edge charcoal slate plaque mounted on a black steel garden stake in a terracotta pot with rosemary, engraved Max 2011 to 2026 Favorite sunny spot." width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Outdoor memorial</span>
+        <div class="card-top"><h3>Slate Garden Stake Marker</h3><span class="price">$34–$48</span></div>
+        <p>Weatherproof natural chipped-edge charcoal slate bolted to a slim black metal garden stake for a yard, patio planter, or sunny resting spot.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 6&times;4&Prime; raw slate blank + ~$2 powder-coated metal stake</span>
+          <span><strong>Ray5 10W:</strong> ~10 min direct slate engrave (frosty white, won't fade)</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="fur">
+        <img class="card-img" src="ideas/hardwood-photo-album.webp" alt="Walnut plywood pet memory photo album bound with a saddle-tan leather spine and brass Chicago screws, engraved with golden retriever line art, Finn, 2013 to 2026" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Uncommon Goods vibe</span>
+        <div class="card-top"><h3>Hardwood Memory Photo Album</h3><span class="price">$42–$58</span></div>
+        <p>Laser-cut walnut plywood covers bound with a leather spine and brass Chicago screws, holding thick cream pages for favorite prints and sympathy cards.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm walnut ply covers, leather spine strip, brass screw posts</span>
+          <span><strong>Ray5 10W:</strong> ~12 min cover cut + fine-line portrait engrave</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="home">
+        <img class="card-img" src="ideas/slate-coaster-set.webp" alt="Set of four stacked raw-edge charcoal slate coasters with cork backs, top coaster laser-engraved with fine-line dog portrait, Ruby, 2014 to 2026" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">High-margin bundle</span>
+        <div class="card-top"><h3>4-Piece Slate Coaster Set</h3><span class="price">$28–$38</span></div>
+        <p>Four cork-backed rough-edge charcoal slate coasters engraved in frosted chalk-white with custom line art of their face or actual ink paw print.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 4&times;4&Prime; raw slate coaster blanks (~$1/ea in bulk)</span>
+          <span><strong>Ray5 10W:</strong> ~16 min jigged batch of 4 on your 400&times;400mm bed</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="fur">
+        <img class="card-img" src="ideas/photo-memory-cube.webp" alt="4.5 inch finger-joint birch and walnut wooden memory cube with framed black and white dog photo on left side and Teddy 2012 to 2026 engraved on front" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Personalization Mall classic</span>
+        <div class="card-top"><h3>Photo Memory Cube Box</h3><span class="price">$44–$60</span></div>
+        <p>A 4.5&Prime; finger-joint birch cube with a lift-off walnut lid for storing a collar, tags, or fur inside — displaying favorite photos and engraving outside.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch + walnut ply (Boxes.py cube + square photo frames)</span>
+          <span><strong>Ray5 10W:</strong> ~14 min cut + engrave, crisp interlocking box joints</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="home">
+        <img class="card-img" src="ideas/window-suncatcher.webp" alt="Round 3mm walnut laser-cut window suncatcher with a peaceful sitting cat silhouette backlit by warm amber frosted acrylic and a hanging birch tag engraved Mochi" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Etsy bestseller</span>
+        <div class="card-top"><h3>Wood &amp; Amber Suncatcher</h3><span class="price">$26–$36</span></div>
+        <p>A tasteful walnut ring with a laser-cut cat or dog silhouette backed by warm honey-amber acrylic that glows in morning light, plus an engraved name tag.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm walnut ply + translucent amber acrylic disc + birch tag</span>
+          <span><strong>Ray5 10W:</strong> ~8 min wood cut + engrave (amber acrylic cuts on 10W diode!)</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="gift">
+        <img class="card-img" src="ideas/leather-memorial-cuff.webp" alt="Slim saddle-tan vegetable-tanned leather cuff bracelet with antique brass stud button laser-engraved with paw print, Louie, 2014 to 2026" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Wearable keepsake</span>
+        <div class="card-top"><h3>Leather Memorial Cuff</h3><span class="price">$22–$32</span></div>
+        <p>A quiet, understated 1/2&Prime; saddle-tan veg-tan leather wrist cuff fastened with an antique brass stud — subtle everyday wear that patinas over time.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> Pre-cut veg-tan leather wristband blanks + brass button stud</span>
+          <span><strong>Ray5 10W:</strong> ~2 min deep dark burn, zero coating/spray needed</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="fur">
+        <img class="card-img" src="ideas/large-memory-chest.webp" alt="Spacious box-joint natural maple wooden pet memory chest with laser-engraved golden labrador portrait, Cooper, 2011 to 2026, Best friend for fifteen years." width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">High-ticket heirloom</span>
+        <div class="card-top"><h3>Large Collar &amp; Toy Memory Chest</h3><span class="price">$68–$95</span></div>
+        <p>A roomy 9&times;6&times;4&Prime; box-joint wooden memory chest big enough for a leash, collar, bandana, and clay paw print — with a full portrait engraved on the lid.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> Pre-made raw pine/maple hinged box blank (~$14 wholesale)</span>
+          <span><strong>Ray5 10W:</strong> ~25 min full-lid portrait engrave (fits 400&times;400mm bed)</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="home">
+        <img class="card-img" src="ideas/plant-pot-marker.webp" alt="3mm pale birch laser-cut wooden plant marker stake engraved Hazel 2013 to 2026 tucked into a cream ceramic potted houseplant on a wooden windowsill" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Fast sympathy gift</span>
+        <div class="card-top"><h3>Plant Pot Memorial Marker</h3><span class="price">$16–$24</span></div>
+        <p>A slim birch wooden plant marker for a memorial houseplant, peace lily, or windowsill herb pot — simple, lightweight, and easy to pair with a plant gift.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch/walnut ply offcuts + quick matte poly seal on stem</span>
+          <span><strong>Ray5 10W:</strong> ~3 min cut + engrave, ships in a rigid mailer</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="paw">
+        <img class="card-img" src="ideas/actual-ink-paw-tag.webp" alt="5mm pale maple tapered wooden hanging tag with tan leather loop laser-engraved with an authentic textured ink-stamp paw print and Archie" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Ink-print clinics</span>
+        <div class="card-top"><h3>Actual-Ink Paw Print Wood Tag</h3><span class="price">$20–$28</span></div>
+        <p>Built for families whose vet clinic gives an ink paw card instead of clay — we scan the real print with every pad line and burn it into a maple hanging tag.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 5mm maple ply/hardwood blank + leather cord loop</span>
+          <span><strong>Ray5 10W:</strong> ~6 min LightBurn image trace/dither + cut</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="home">
+        <img class="card-img" src="ideas/collar-tag-valet-tray.webp" alt="Stacked 3mm walnut plywood rim valet catchall tray with pale birch floor engraved Duke 2010 to 2025 holding a single tarnished brass dog tag" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Functional keepsake</span>
+        <div class="card-top"><h3>Collar Tag &amp; Key Valet Tray</h3><span class="price">$34–$46</span></div>
+        <p>An entryway catchall built from stacked walnut plywood rings over an engraved birch floor — a quiet everyday spot for their old tags, keys, or ring.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 4 layers 3mm walnut ply rim + 3mm birch base + wood glue</span>
+          <span><strong>Ray5 10W:</strong> ~15 min cut + engrave (zero router/CNC needed)</span>
+        </div>
+      </article>
+
+      <article class="card" data-cat="home">
+        <img class="card-img" src="ideas/clinic-remembrance-plaque.webp" alt="12x14 inch layered birch and walnut framed In Loving Memory veterinary clinic remembrance wall plaque holding six engraved maple name tiles with two blank spaces" width="880" height="660" loading="lazy" decoding="async">
+        <span class="badge">Clinic B2B &middot; Founding piece</span>
+        <div class="card-top"><h3>Clinic Remembrance Wall Plaque</h3><span class="price">$95–$160</span></div>
+        <p>The unconditional comfort-room piece from your clinic program — layered birch and walnut board with removable magnetic or slotted maple name tiles.</p>
+        <div class="spec-box">
+          <span><strong>Materials:</strong> 3mm birch backer + walnut frame + laser-cut maple name tiles</span>
+          <span><strong>Ray5 10W:</strong> ~20 min board + batch-cut tiles on 400&times;400mm bed</span>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Internal product lookbook — not linked from the public site. Pick any favorites and we can add them directly to <a href="../index.html">index.html</a>.
+  </div>
+</footer>
+
+<script>
+(function(){
+  var btns = document.querySelectorAll(".pill-btn");
+  var cards = document.querySelectorAll("#idea-grid .card");
+  btns.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var f = btn.getAttribute("data-filter");
+      btns.forEach(function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      cards.forEach(function(c){
+        c.hidden = (f !== "all" && c.getAttribute("data-cat") !== f);
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
+

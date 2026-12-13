@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keeping something of them — Lasting Paws</title>
+<meta name="description" content="A free guide to what you can keep of your pet — paw prints, fur, photographs — and when you need to do it. Nothing to buy.">
+<link rel="canonical" href="https://lastingpaws.example/keeping-them.html">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#FAEAD1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;0,900;1,800&family=Open+Sans:wght@400;500;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Lasting Paws">
+<meta property="og:title" content="Keeping something of them">
+<meta property="og:description" content="What you can keep of your pet, and when you need to do it. Free, with nothing to buy.">
+<meta property="og:url" content="https://lastingpaws.example/keeping-them.html">
+<meta property="og:image" content="https://lastingpaws.example/og-image.png">
+<style>
+  :root{
+    --bg:#FAEAD1;--header-bg:#FAEAD1;--surface:#F3DEC0;--paper:#FFFFFF;--input-bg:#FBF5EB;--ink:#231F20;--ink-soft:#5C5248;
+    --on-bg:#231F20;--on-bg-soft:#5C5248;--line:#EAD8BE;--line-bg:#E7D2B3;
+    --pink:#E85065;--yellow:#E6A93F;--mint:#7ABB77;--purple:#E85065;--cyan:#3A86FE;--orange:#E85065;
+    --featured-bg:#3A86FE;--quote-bg:#E6A93F;--btn-bg:#3A86FE;--btn-ink:#FFFFFF;
+    --radius:20px;
+    --display:"Barlow Condensed",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --marker:"Permanent Marker",cursive;
+    --sans:"Open Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;background:var(--bg)}
+  body{margin:0;background:var(--bg);color:var(--on-bg);font-family:var(--sans);font-size:16.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:var(--cyan);font-weight:700}
+  h1,h2{font-family:var(--display);font-weight:900;letter-spacing:.01em;text-transform:uppercase;color:var(--on-bg)}
+  h1{font-size:clamp(2.6rem,7vw,3.9rem);line-height:.94;margin:0 0 .38em}
+  h2{font-size:clamp(1.9rem,5vw,2.7rem);line-height:.98;margin:0 0 .4em}
+  h3{font-family:var(--display);font-weight:800;font-size:1.4rem;margin:0 0 .35em;color:var(--on-bg);text-transform:uppercase}
+  p{margin:0 0 1em}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  section{padding:48px 0;background:var(--bg)}
+  .muted{color:var(--on-bg-soft)}
+  .eyebrow{display:inline-block;font-family:var(--marker);font-size:1rem;letter-spacing:.04em;color:var(--orange);margin:0 0 .75em;transform:rotate(-1.2deg)}
+
+  header{background:var(--header-bg);color:var(--on-bg);padding:38px 0 32px}
+  header h1{color:var(--on-bg);margin-bottom:.3em}
+  header p{color:var(--on-bg-soft);margin:0;font-size:1.04rem}
+  .mark{width:40px;height:40px;margin-bottom:16px;display:block}
+
+  .free{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--mint);color:var(--ink);padding:18px 20px;border-radius:var(--radius);font-size:.98rem;margin:0 0 28px}
+  .free strong{color:var(--ink);font-weight:800}
+
+  .paths{display:grid;gap:14px;margin:0 0 8px}
+  .path{
+    display:block;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);
+    padding:24px;text-decoration:none;color:var(--ink);transition:transform .16s ease,border-color .15s,box-shadow .16s ease;
+  }
+  .path:hover,.path:focus-visible{transform:translateY(-3px);border-color:var(--cyan);box-shadow:0 16px 32px -18px rgba(35,31,32,.18)}
+  .path .ttl{font-family:var(--display);font-weight:900;text-transform:uppercase;font-size:1.55rem;display:block;margin-bottom:.25em;color:var(--ink)}
+  .path .sub{font-size:.95rem;color:var(--ink-soft);display:block}
+  .path .go{display:inline-block;background:var(--btn-bg);color:var(--btn-ink);padding:5px 14px;border-radius:8px;font-family:var(--display);font-weight:800;font-size:1rem;letter-spacing:.05em;text-transform:uppercase;margin-top:12px}
+  .path:nth-child(2) .go{background:var(--orange);color:#FFFFFF}
+  .path:nth-child(3) .go{background:var(--mint);color:#231F20}
+
+  .block{background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:var(--radius);padding:24px;margin:0 0 16px}
+  .block h3{margin-bottom:.35em;color:var(--ink)}
+  .block p{color:var(--ink-soft)}
+  .block p:last-child{margin:0}
+
+  ol.shots{list-style:none;counter-reset:sh;padding:0;margin:0;display:grid;gap:14px}
+  ol.shots>li{counter-increment:sh;position:relative;padding:22px 22px 22px 72px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
+  ol.shots>li::before{
+    content:counter(sh);position:absolute;left:18px;top:22px;width:40px;height:40px;border-radius:10px;
+    background:var(--cyan);color:#FFFFFF;display:flex;align-items:center;justify-content:center;
+    font-family:var(--display);font-size:1.45rem;font-weight:900;
+  }
+  ol.shots>li:nth-child(4n+2)::before{background:var(--yellow);color:#231F20}
+  ol.shots>li:nth-child(4n+3)::before{background:var(--mint);color:#231F20}
+  ol.shots>li:nth-child(4n)::before{background:var(--orange);color:#FFFFFF}
+  ol.shots h3{margin-bottom:.25em;color:var(--ink)}
+  ol.shots p{font-size:.95rem;color:var(--ink-soft);margin:0}
+
+  ul.asks{list-style:none;padding:0;margin:0}
+  ul.asks li{padding-left:28px;position:relative;margin-bottom:13px;font-size:1rem}
+  ul.asks li::before{content:"";position:absolute;left:4px;top:.55em;width:10px;height:10px;
+    border-left:2.5px solid var(--cyan);border-bottom:2.5px solid var(--cyan);transform:rotate(-45deg)}
+  ul.asks strong{display:block;color:var(--on-bg)}
+  ul.asks span{color:var(--on-bg-soft);font-size:.94rem}
+
+  .time{background:var(--quote-bg);border:0;color:#231F20;padding:18px 22px;border-radius:var(--radius);margin:0 0 22px;font-size:.98rem;font-weight:500}
+
+  .btn{display:inline-block;padding:14px 28px;border-radius:12px;font-family:var(--display);font-size:1.15rem;letter-spacing:.05em;
+    font-weight:900;text-transform:uppercase;text-decoration:none;border:2px solid transparent;cursor:pointer}
+  .btn-primary{background:var(--btn-bg);color:var(--btn-ink);box-shadow:0 4px 0 rgba(35,31,32,.18)}
+  .btn-ghost{background:var(--paper);color:var(--ink);border-color:var(--line)}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+
+  .back{display:inline-block;margin-bottom:22px;font-family:var(--display);font-size:1.05rem;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;color:var(--cyan);font-weight:800}
+  .divider{border:0;border-top:1px solid var(--line-bg);margin:0}
+
+  .after{background:var(--bg);color:var(--on-bg);padding:44px 0;border-top:1px solid var(--line-bg)}
+  .after h2{color:var(--on-bg)}
+  .after p{color:var(--on-bg-soft)}
+  .after a.btn-primary{background:var(--btn-bg);color:var(--btn-ink)}
+
+  footer{padding:34px 0 46px;color:var(--on-bg-soft);font-size:.86rem;text-align:center;border-top:1px solid var(--line-bg)}
+  footer a{color:var(--cyan)}
+
+  form{background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:22px;padding:28px}
+  form a{color:var(--cyan);font-weight:700}
+  .field{margin-bottom:16px}
+  label{display:block;font-family:var(--display);font-size:1.02rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px;color:var(--ink)}
+  .opt{font-family:var(--sans);font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink-soft);font-size:.84rem}
+  input,select,textarea{width:100%;padding:13px;font:inherit;font-size:1rem;color:var(--ink);
+    background:var(--input-bg);border:1px solid var(--line);border-radius:10px}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(58,134,254,.18)}
+  textarea{min-height:78px;resize:vertical}
+  .promise{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--cyan);color:var(--ink);padding:18px 20px;border-radius:var(--radius);font-size:.98rem;margin:0 0 22px}
+  .promise strong{color:var(--cyan);font-weight:800}
+  .fine{font-size:.86rem;color:var(--ink-soft);margin:14px 0 0}
+  :focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+  @media print{
+    header{background:#fff;color:#000} header h1{color:#000} header p{color:#333}
+    .paths,.after,.btn-row,.back{display:none}
+    body{font-size:12pt} section{padding:14px 0}
+    @page{margin:.5in}
+  }
+</style>
+<script src="theme-editor.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="var(--orange)">
+      <ellipse cx="24" cy="31" rx="9.5" ry="8"/><ellipse cx="12.5" cy="20" rx="4.1" ry="5.2"/>
+      <ellipse cx="20.5" cy="14.5" rx="4.1" ry="5.4"/><ellipse cx="29" cy="14.5" rx="4.1" ry="5.4"/>
+      <ellipse cx="36.5" cy="20.5" rx="4.1" ry="5.2"/></g></svg>
+    <h1>Keeping something of them</h1>
+    <p>What you can keep, how to do it, and when it has to happen.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="free">
+      <strong>There is nothing to buy on this page.</strong> We make memorial keepsakes, and one day you might want one — but not today. Today there are a few small things worth doing while you still can, and most of them are free and take two minutes.
+    </div>
+
+    <p>Almost everything on this page has a deadline. Once they've been collected, a paw print and a nose print aren't possible any more. Photographs and fur are the same. Nobody tells you this at the time, and a lot of people find out when it's too late.</p>
+
+    <p class="muted">Which of these is you?</p>
+
+    <div class="paths">
+      <a class="path" href="#before">
+        <span class="ttl">The appointment is coming up</span>
+        <span class="sub">You know it's soon — days away, or next week.</span>
+        <span class="go">This is the better window. Here's what to do →</span>
+      </a>
+      <a class="path" href="#now">
+        <span class="ttl">It's today, or it's just happened</span>
+        <span class="sub">You're at the clinic, or you've just got home.</span>
+        <span class="go">Here's what still can be done →</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<section id="before">
+  <div class="wrap">
+    <a class="back" href="#top">↑ back to the top</a>
+    <p class="eyebrow">If you have a few days</p>
+    <h2>While they're still here</h2>
+    <p>This is worth more than anything that can be done afterwards. A photograph of a dog who is alive — breathing, looking at you — is a different thing from one taken later, and it's the difference between a portrait that looks like them and one that doesn't.</p>
+
+    <div class="time">
+      You don't have to do all of this. Pick the two or three that matter to you and let the rest go. Nobody has ever regretted taking too few photographs on a day like this.
+    </div>
+
+    <h3 style="margin-top:26px">Photographs worth having</h3>
+    <ol class="shots" style="margin-top:16px">
+      <li>
+        <h3>Their face, in daylight</h3>
+        <p>Near a window or outside, not under a ceiling light. Get down to their eye level rather than shooting from above. Fill the frame with their head. Eyes visible and in focus — that's the one thing that can't be fixed later.</p>
+      </li>
+      <li>
+        <h3>The paw pads</h3>
+        <p>Hold the paw and spread the toes slightly. Photograph straight down from above, in the best light in the room, against something plain and contrasting — a white towel under a dark paw. No shadow across the pads.</p>
+      </li>
+      <li>
+        <h3>The nose, close</h3>
+        <p>Straight on, as close as your phone will focus. The texture is as individual as a fingerprint, and it engraves beautifully.</p>
+      </li>
+      <li>
+        <h3>Them, where they actually live</h3>
+        <p>The spot on the sofa. The patch of sun. The place by the door. In a year this will matter more than you'd think.</p>
+      </li>
+      <li>
+        <h3>The two of you</h3>
+        <p>Ask someone to take it, or hold the phone out. Almost everyone has thousands of photos of their dog and almost none with them in it.</p>
+      </li>
+    </ol>
+
+    <div class="block" style="margin-top:26px">
+      <h3>A short video, with the sound on</h3>
+      <p style="margin:0">Twenty seconds of them moving around the kitchen. Say their name so they look up. The sound is the thing people miss most and the thing nobody thinks to record — the collar tags, the nails on the floor, the particular sigh when they lie down.</p>
+    </div>
+
+    <h3 style="margin-top:30px">Things to do before the appointment</h3>
+    <ul class="asks" style="margin-top:14px">
+      <li><strong>Cut a lock of fur now</strong><span>It's much easier while they're relaxed than afterwards. Take it from somewhere it won't show — the feathering on the tail, behind an ear, the ruff of the chest. A lock about as thick as a pencil is plenty.</span></li>
+      <li><strong>Photograph the collar before it comes off</strong><span>Tags, buckle, the worn part. If you ever want it matched or copied, this is what makes that possible.</span></li>
+      <li><strong>Ask the clinic what they offer</strong><span>Most practices take a clay paw print and will give you one if you ask. Some do ink prints or a nose print too. Say yes at the time — it can't be done later.</span></li>
+      <li><strong>Ask whether you can bring something from home</strong><span>Their blanket, their bed, a toy. Most clinics will say yes, and it changes the room.</span></li>
+    </ul>
+
+    <div class="btn-row" style="margin-top:24px">
+      <button class="btn btn-ghost" onclick="window.print()">Print this list</button>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<section id="now">
+  <div class="wrap">
+    <a class="back" href="#top">↑ back to the top</a>
+    <p class="eyebrow">If it's today</p>
+    <h2>What can still be done</h2>
+
+    <div class="time">
+      <strong>The window is hours, not days.</strong> Once they've been collected for cremation or burial, prints and fur aren't possible. If you're still at the clinic, or they're still with you, these three photographs take about two minutes and cost nothing.
+    </div>
+
+    <ol class="shots" style="margin-top:22px">
+      <li>
+        <h3>A paw pad, from directly above</h3>
+        <p>Hold the paw flat and photograph straight down in the brightest light you can find. Put something plain underneath — a towel, a sheet of paper. Get close enough that the pad fills most of the frame. This is all we need to engrave a print; you don't need ink or clay for that.</p>
+      </li>
+      <li>
+        <h3>The nose, close up</h3>
+        <p>As close as the camera will focus, straight on rather than at an angle.</p>
+      </li>
+      <li>
+        <h3>Their face</h3>
+        <p>If you don't already have a good one. Daylight if there's a window. If you have a photo from before, use that instead — it will be better.</p>
+      </li>
+    </ol>
+
+    <h3 style="margin-top:30px">Ask before you leave</h3>
+    <ul class="asks" style="margin-top:14px">
+      <li><strong>For a lock of fur</strong><span>They will do this for you, and most people don't think to ask. Ask for more than you think you need — it can be shared between family later, and you can't go back for more.</span></li>
+      <li><strong>For a paw print</strong><span>If they haven't offered one. Most clinics keep clay kits for exactly this and will take one if asked.</span></li>
+      <li><strong>Whether you can have a moment alone</strong><span>If you want one. The answer is almost always yes.</span></li>
+    </ul>
+
+    <div class="block" style="margin-top:26px">
+      <h3>If it's already too late for the prints</h3>
+      <p style="margin:0">It happens, and it is not a failure on your part — nobody is thinking clearly on that day. A photograph of them alive is enough for everything we make, and an old phone photo from two years ago is often better than anything taken at the end. If all you have is a photo, you still have what matters.</p>
+    </div>
+  </div>
+</section>
+
+<div class="after">
+  <div class="wrap">
+    <h2>Afterwards, whenever that is</h2>
+    <p>When you're ready — and that might be next week or next year — we make keepsakes from what you kept. A case that holds the paw print, the fur and the collar together. A board the collar hangs from. Their portrait engraved into wood.</p>
+    <p>There's no hurry at all, and no need if it isn't for you. The photographs you took today will still be there.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="index.html">See what we make</a>
+      <a class="btn btn-ghost" href="#reserve" style="color:#e7e2d7;border-color:rgba(231,226,215,.4)">Start it now, pay nothing</a>
+    </div>
+  </div>
+</div>
+
+
+<section id="reserve">
+  <div class="wrap">
+    <p class="eyebrow">If you&rsquo;d rather not come back to it</p>
+    <h2>Start it now, pay nothing</h2>
+    <p>Some people would rather settle a thing while they&rsquo;re sitting here than carry it around for a month. If that&rsquo;s you, this holds your place. It commits you to nothing at all.</p>
+
+    <div class="promise">
+      <strong>You pay nothing today.</strong> Send this, then take your photographs whenever you&rsquo;re ready &mdash; tonight, or in March. We&rsquo;ll lay out a proof showing exactly how it would look, and you only pay if you want it made. Stop at any point and you owe nothing, with no conversation needed.
+    </div>
+
+    <form id="reserve-form" novalidate>
+      <div class="field">
+        <label for="r-name">Your name</label>
+        <input id="r-name" name="yourname" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label for="r-email">Your email</label>
+        <input id="r-email" name="email" type="email" autocomplete="email" inputmode="email" required>
+      </div>
+      <div class="field">
+        <label for="r-pet">Their name</label>
+        <input id="r-pet" name="pet" required>
+      </div>
+      <div class="field">
+        <label for="r-item">What you&rsquo;d like <span class="opt">&mdash; you can change this later</span></label>
+        <select id="r-item" name="item">
+          <option>I don&rsquo;t know yet &mdash; just hold my place</option>
+          <option>The case that holds the print, the fur and the collar</option>
+          <option>A frame for the paw print</option>
+          <option>A box for the fur</option>
+          <option>A board the collar hangs from</option>
+          <option>Their portrait engraved in wood</option>
+          <option>Something small to carry &mdash; a tag for my keys</option>
+          <option>An ornament</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="r-note">Anything you want us to know <span class="opt">&mdash; optional</span></label>
+        <textarea id="r-note" name="note" placeholder="What they were like, a date, a line you&rsquo;d want engraved&hellip;"></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%">Hold my place</button>
+      <p class="fine">This opens your email app with the details filled in. You can send photographs later &mdash; there&rsquo;s no need to have them now.</p>
+    </form>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">Lasting Paws · Hand-engraved keepsakes, Palatine, Illinois<br>
+    We're not a veterinary service. Ask your clinic about cremation and burial options.</p>
+    <p style="margin:14px 0 0"><a href="index.html">Keepsakes</a> &middot; <a href="clinics.html">For clinics</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms of sale</a> &middot; <a href="refunds.html">Refunds &amp; remakes</a> &middot; <a href="shipping.html">Shipping</a> &middot; <a href="accessibility.html">Accessibility</a></p>
+  </div>
+</footer>
+
+<a id="top"></a>
+
+<script>
+(function(){
+  var EMAIL = "hello@lastingpaws.example";
+  var f = document.getElementById("reserve-form");
+  if(!f) return;
+  function v(n){ var el=f.elements[n]; return el ? el.value.trim() : ""; }
+  f.addEventListener("submit", function(e){
+    e.preventDefault();
+    if(!f.checkValidity()){ f.reportValidity(); return; }
+    var body = [
+      "Holding a place \u2014 no payment taken.",
+      "",
+      "Name: "        + v("yourname"),
+      "Email: "       + v("email"),
+      "Their name: "  + v("pet"),
+      "Interested in: " + v("item"),
+      "",
+      "Note: "        + (v("note") || "\u2014"),
+      "",
+      "(Photographs can follow later. Nothing is made until a proof is approved.)"
+    ].join("\n");
+    window.location.href = "mailto:" + EMAIL
+      + "?subject=" + encodeURIComponent("Holding a place \u2014 " + (v("pet") || "pet memorial"))
+      + "&body=" + encodeURIComponent(body);
+  });
+})();
+</script>
+</body>
+</html>
