@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { MATERIALS } from "@/data/materials";
+import { assertAdminApi } from "@/lib/admin/auth";
+import { audit } from "@/lib/admin/audit";
 
 export const runtime = "nodejs";
 
@@ -42,10 +44,14 @@ async function read(): Promise<StockState> {
 }
 
 export async function GET() {
+  const denied = await assertAdminApi();
+  if (denied) return denied;
   return NextResponse.json(await read());
 }
 
 export async function POST(request: Request) {
+  const denied = await assertAdminApi();
+  if (denied) return denied;
   let body: { onHand?: Record<string, number>; usagePerDay?: Record<string, number> };
   try {
     body = await request.json();
@@ -76,5 +82,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not save stock levels." }, { status: 500 });
   }
 
+  await audit({ action: "inventory.save", detail: "stock counts updated" });
   return NextResponse.json(next);
 }

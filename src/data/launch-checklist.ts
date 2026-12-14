@@ -1,0 +1,297 @@
+/**
+ * What is left before this site can take a real customer's money and files.
+ *
+ * Built from the gap audit plus what is actually in the codebase. Each item
+ * says what it is, why it matters here, and the concrete next move. Status is
+ * the state of the CODE — "done" means built and tested, not that you have
+ * signed up for anything.
+ */
+
+export type ChecklistStatus = "done" | "partial" | "todo";
+
+export interface ChecklistItem {
+  id: string;
+  group: string;
+  title: string;
+  status: ChecklistStatus;
+  /** Why this one matters for a pet memorial business specifically. */
+  why: string;
+  /** The concrete next move. */
+  next: string;
+  /** Blocks taking real orders. */
+  blocker?: boolean;
+  /** Roughly what it costs, when money is involved. */
+  cost?: string;
+  /** Somewhere to go to actually do it. */
+  link?: string;
+  linkLabel?: string;
+}
+
+export const CHECKLIST: ChecklistItem[] = [
+  // ------------------------------------------------------------------ auth
+  {
+    id: "admin-login",
+    group: "Signing in",
+    title: "Admin password gate",
+    status: "done",
+    why: "Before this, anyone with the URL had every customer name, address and photo.",
+    next: "Change the starter passphrase in .admin/INITIAL-PASSWORD.txt to one of your own.",
+  },
+  {
+    id: "admin-mfa",
+    group: "Signing in",
+    title: "Second factor on the admin",
+    status: "todo",
+    why: "A password alone is phishable. With one operator there is nobody to notice a hijacked session.",
+    next: "Needs a real auth provider. Worth doing when you move off localhost, not before.",
+  },
+  {
+    id: "customer-accounts",
+    group: "Signing in",
+    title: "Real customer accounts",
+    status: "todo",
+    why: "Sign-in currently accepts ANY six digits and the Google/Apple buttons do nothing. /account shows the same sample order (Biscuit, LP-2614) to everybody.",
+    next: "Stand up Supabase or similar, flip ACCOUNT_BACKEND_READY, and make /account read the customer's own orders with row-level security.",
+    blocker: true,
+  },
+  {
+    id: "account-orders",
+    group: "Signing in",
+    title: "Orders show up in the customer's account",
+    status: "todo",
+    why: "Someone who orders today cannot see it afterwards. They will email you instead, and that costs bench time.",
+    next: "Point /account at the real order store once accounts exist.",
+    blocker: true,
+  },
+
+  // ----------------------------------------------------------------- email
+  {
+    id: "email-sending",
+    group: "Sending email",
+    title: "Turn on sending",
+    status: "partial",
+    why: "The order route can send through Resend, but only when the keys are set. Right now an order saves to disk and nobody is told.",
+    next: "Create a Resend account, verify your domain, put RESEND_API_KEY and ORDER_NOTIFY_EMAIL in .env.local.",
+    blocker: true,
+    cost: "Free up to 3,000/month, then ~$20/mo",
+  },
+  {
+    id: "email-auth",
+    group: "Sending email",
+    title: "SPF, DKIM and DMARC on your domain",
+    status: "todo",
+    why: "Without these your proof and shipping mail lands in spam. A grieving customer who misses a proof email thinks you vanished.",
+    next: "Add the DNS records your sending provider gives you, then check with a DMARC validator.",
+    blocker: true,
+  },
+  {
+    id: "email-templates",
+    group: "Sending email",
+    title: "The other fourteen emails",
+    status: "partial",
+    why: "Four of eighteen exist. The delay option notice is legally required by the FTC Mail Order Rule — without it, a slipped date means a full refund.",
+    next: "Write the delay notice first, then deposit receipt, proof ready, proof approved, ready for pickup, shipped.",
+    blocker: true,
+  },
+  {
+    id: "email-suppression",
+    group: "Sending email",
+    title: "Unsubscribe list for commercial mail",
+    status: "todo",
+    why: "Review requests and abandoned-cart mail need an opt-out and your postal address. Up to $53,088 per email.",
+    next: "Add a suppression list and wire it to anything classified commercial in the Emails tab.",
+  },
+
+  // ---------------------------------------------------------------- domain
+  {
+    id: "domain",
+    group: "Domain and hosting",
+    title: "Buy getlastingpaws.com",
+    status: "partial",
+    why: "Chosen and wired up, but not registered. lastingpaws.example still appears 61 times across 22 files, so every link, email and schema entry points nowhere until this is bought. The exact-match lastingpaws.com is premium-priced; this one is standard.",
+    next: "Register it, then run: node scripts/set-domain.mjs getlastingpaws.com — that rewrites all 61 occurrences and prints the .env.local lines to add.",
+    blocker: true,
+    cost: "~$12–20/year",
+    link: "https://www.godaddy.com/domainsearch/find?domainToCheck=getlastingpaws.com&key=gd_mcp_server&itc=gd_mcp_server",
+    linkLabel: "Register at GoDaddy",
+  },
+  {
+    id: "hosting",
+    group: "Domain and hosting",
+    title: "Put it somewhere other than your laptop",
+    status: "todo",
+    why: "The site only exists on localhost:4000. Nobody else can reach it.",
+    next: "Vercel is the path of least resistance for Next.js. Netlify or Fly.io also work.",
+    blocker: true,
+    cost: "Free tier likely enough at your volume",
+  },
+  {
+    id: "https",
+    group: "Domain and hosting",
+    title: "HTTPS and the security headers going live",
+    status: "partial",
+    why: "The headers are written but need a server restart, and HSTS only does anything over HTTPS.",
+    next: "Restart the dev server to confirm them locally; any modern host gives you HTTPS automatically.",
+  },
+  {
+    id: "csp",
+    group: "Domain and hosting",
+    title: "Switch CSP from report-only to blocking",
+    status: "partial",
+    why: "A blocking policy that is wrong breaks checkout silently, so it ships in report-only.",
+    next: "Watch violation reports for a week after launch, then rename the header to Content-Security-Policy.",
+  },
+  {
+    id: "next-upgrade",
+    group: "Domain and hosting",
+    title: "Plan the Next.js 16 upgrade",
+    status: "todo",
+    why: "npm audit flags a high-severity postcss issue reachable through Next. It is build-time, so low risk for you, but it does not fix itself.",
+    next: "Upgrade deliberately on a branch and test checkout, not with audit fix --force on a working site.",
+  },
+
+  // --------------------------------------------------------------- storage
+  {
+    id: "object-storage",
+    group: "Storage and backups",
+    title: "Move customer files off the local disk",
+    status: "todo",
+    why: "Paw prints and photos sit in .orders/ on whatever machine runs the app. On most hosts that disk is wiped on every deploy.",
+    next: "S3, R2 or Supabase Storage, private bucket, served through short-lived signed URLs.",
+    blocker: true,
+    cost: "Pennies a month at your volume",
+  },
+  {
+    id: "backups",
+    group: "Storage and backups",
+    title: "Automated off-site backups",
+    status: "todo",
+    why: "A customer's paw print may be the only copy in existence. There is no undo, and an attacker who gets in can delete backups stored in the same account.",
+    next: "Nightly copy of orders, settings and uploads to a DIFFERENT provider. One copy immutable.",
+    blocker: true,
+  },
+  {
+    id: "restore-test",
+    group: "Storage and backups",
+    title: "Actually restore a backup once",
+    status: "todo",
+    why: "A backup nobody has restored is a guess, not a backup.",
+    next: "Every few months, restore into a scratch folder and open a file.",
+  },
+  {
+    id: "file-purge",
+    group: "Storage and backups",
+    title: "Run the file purge",
+    status: "partial",
+    why: "Retention is calculated and the overdue list is on screen, but nothing deletes automatically. Fewer old files means a smaller breach.",
+    next: "Review the purge list in Site Tools, then add a scheduled job once hosting exists.",
+  },
+
+  // -------------------------------------------------------------- payments
+  {
+    id: "payments",
+    group: "Taking money",
+    title: "Decide how you actually get paid",
+    status: "todo",
+    why: "Card fields were deliberately removed — the site collects no card details and your terms promise exactly that. So right now there is no way for money to arrive.",
+    next: "Simplest: Stripe payment links or invoices emailed per order, so card data never touches your site. Keep the promise in Terms §8.",
+    blocker: true,
+    cost: "Stripe ~2.9% + 30¢",
+  },
+  {
+    id: "payment-ledger",
+    group: "Taking money",
+    title: "Deposit and balance reconciliation",
+    status: "partial",
+    why: "Payment states exist, but there is no ledger tying a deposit and balance to an external reference. Payments arriving outside the site only come together in your head.",
+    next: "Add a per-order payment ledger with method and reference, and block Completed while a balance is due.",
+  },
+  {
+    id: "disputes",
+    group: "Taking money",
+    title: "Chargeback evidence pack",
+    status: "todo",
+    why: "Cardholders get ~120 days, and the clock can run from delivery. You get 7–21 to respond. Custom deposits stretch that across months.",
+    next: "A one-click bundle: terms version accepted, proof approval, comms log, delivery confirmation.",
+  },
+
+  // ----------------------------------------------------------- placeholders
+  {
+    id: "contact-details",
+    group: "Real details to fill in",
+    title: "Email, legal name, mailing address",
+    status: "todo",
+    why: "hello@lastingpaws.example appears 61 times. Your policies, terms and emails all name a business that does not exist yet.",
+    next: "Decide the legal business name, get a real address you are willing to publish, replace throughout.",
+    blocker: true,
+  },
+  {
+    id: "phone",
+    group: "Real details to fill in",
+    title: "Phone number, or confirm you want none",
+    status: "partial",
+    why: "The placeholder number is gone from the footer, but three files still carry one.",
+    next: "Either get a business line or remove the last three.",
+  },
+  {
+    id: "shipping-details",
+    group: "Real details to fill in",
+    title: "Carriers, shipping cost, retention period",
+    status: "todo",
+    why: "The policies promise specifics that are still blank. Vague terms are what disputes are built on.",
+    next: "Pick carriers, set real shipping prices, state the data-retention period you are committing to.",
+  },
+  {
+    id: "terms-stale",
+    group: "Real details to fill in",
+    title: "Terms §11 is out of date",
+    status: "todo",
+    why: 'It still says "There are no customer logins on this site at the moment" — untrue since the account menu landed.',
+    next: "Rewrite that clause and bump TERMS_VERSION in src/lib/terms.ts.",
+  },
+
+  // ------------------------------------------------------------- operations
+  {
+    id: "capacity",
+    group: "Running it",
+    title: "Capacity control",
+    status: "todo",
+    why: "Nothing stops checkout taking more orders than 4–8 pieces a day can absorb. Over-promise in December and you are straight into delay-notice territory.",
+    next: "A capacity calendar with per-product slot weights, feeding the earliest available date into checkout.",
+  },
+  {
+    id: "proofs",
+    group: "Running it",
+    title: "Proof versions and approval record",
+    status: "todo",
+    why: '"That is not what I approved" is the main dispute risk for personalised work. You need to know exactly which file was approved, by whom, when.',
+    next: "Numbered proof versions, a no-login approval link, and a frozen record of what was approved.",
+  },
+  {
+    id: "clinic-tracking",
+    group: "Running it",
+    title: "Clinic referral tracking",
+    status: "todo",
+    why: "Clinics are your main channel and you cannot yet tell which ones send business. Card holders run empty and nobody tells you.",
+    next: "Make clinic a linked record not free text, add referral codes, and track cards dropped off per clinic.",
+  },
+  {
+    id: "monitoring",
+    group: "Running it",
+    title: "Uptime and error alerts",
+    status: "todo",
+    why: "As one person you will not notice checkout broke until a customer tells you, possibly days later and close to a memorial date.",
+    next: "A free uptime check on the storefront plus Sentry for errors.",
+    cost: "Free tiers fine",
+  },
+];
+
+export const CHECKLIST_GROUPS = [
+  "Signing in",
+  "Sending email",
+  "Domain and hosting",
+  "Storage and backups",
+  "Taking money",
+  "Real details to fill in",
+  "Running it",
+];

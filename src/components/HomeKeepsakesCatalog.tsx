@@ -9,7 +9,7 @@ import { StoryCalloutCard } from "./StoryCalloutCard";
 import { PawLink } from "./PawTransitionProvider";
 import { useLanguage } from "./LanguageProvider";
 import { useCart } from "./CartProvider";
-import { getProductBySlug } from "@/data/catalog";
+import { getProductBySlug, getWhatYouNeedForProduct } from "@/data/catalog";
 import type { TranslationKey } from "@/lib/i18n";
 
 type CatalogFilter = "all" | IdeaCategory;
@@ -140,6 +140,16 @@ function ProductCard({
       </h3>
       <p>{item.description}</p>
       {item.meta && <p className="meta">{item.meta}</p>}
+      <div className="card-needs" aria-label={`What you need for ${item.name}`}>
+        <span className="card-needs-label">What you need</span>
+        <div className="card-needs-pills">
+          {getWhatYouNeedForProduct(item.id).map((need) => (
+            <span key={need} className="card-need-pill">
+              {need}
+            </span>
+          ))}
+        </div>
+      </div>
       <p className="card-materials">
         <strong>{t("cat.materials")}</strong> {item.materials}
       </p>
@@ -161,7 +171,7 @@ function ProductCard({
                 >
                   <span className="card-addon-name">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={imgSrc} alt="" className="card-addon-mini-thumb" loading="lazy" />
+                    <img decoding="async" src={imgSrc} alt="" className="card-addon-mini-thumb" loading="lazy" />
                     <i>{active ? "✓" : "+"}</i> {addon.label}
                   </span>
                   <span className="card-addon-price">+${addon.price}</span>

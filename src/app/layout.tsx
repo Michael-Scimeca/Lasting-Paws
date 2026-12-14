@@ -1,14 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Open_Sans, Permanent_Marker } from "next/font/google";
+import dynamic from "next/dynamic";
+import {
+  Alex_Brush,
+  Allura,
+  Barlow_Condensed,
+  Bodoni_Moda,
+  Caveat,
+  Cinzel,
+  Cormorant_Garamond,
+  Dancing_Script,
+  EB_Garamond,
+  Great_Vibes,
+  Josefin_Sans,
+  Libre_Baskerville,
+  Lora,
+  Merriweather,
+  Montserrat,
+  Open_Sans,
+  Oswald,
+  Pacifico,
+  Parisienne,
+  Permanent_Marker,
+  Playfair_Display,
+  Poppins,
+  Quicksand,
+  Raleway,
+  Sacramento,
+} from "next/font/google";
 import "./globals.css";
 import { PawTransitionProvider } from "@/components/PawTransitionProvider";
 import { ElasticSideNav } from "@/components/ElasticSideNav";
-import { ColorStudio } from "@/components/ColorStudio";
 import { SessionProvider } from "@/components/SessionProvider";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { CartProvider } from "@/components/CartProvider";
 import { CartDrawer } from "@/components/CartDrawer";
 import { getSession } from "@/lib/account/store";
+
+const ColorStudio =
+  process.env.NODE_ENV === "development"
+    ? dynamic(() => import("@/components/ColorStudio").then((m) => m.ColorStudio))
+    : () => null;
+import { SITE_URL } from "@/lib/site";
 
 const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
@@ -31,12 +63,166 @@ const permanentMarker = Permanent_Marker({
   display: "swap",
 });
 
+const ebGaramond = EB_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-eb-garamond",
+  display: "swap",
+});
+
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-playfair-display",
+  display: "swap",
+});
+
+const libreBaskerville = Libre_Baskerville({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-libre-baskerville",
+  display: "swap",
+});
+
+const cinzel = Cinzel({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-cinzel",
+  display: "swap",
+});
+
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-montserrat",
+  display: "swap",
+});
+
+const josefinSans = Josefin_Sans({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-josefin-sans",
+  display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-cormorant-garamond",
+  display: "swap",
+});
+
+const lora = Lora({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-lora",
+  display: "swap",
+});
+
+const merriweather = Merriweather({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-merriweather",
+  display: "swap",
+});
+
+const bodoniModa = Bodoni_Moda({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-bodoni-moda",
+  display: "swap",
+});
+
+const raleway = Raleway({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-raleway",
+  display: "swap",
+});
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+
+const oswald = Oswald({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-oswald",
+  display: "swap",
+});
+
+const quicksand = Quicksand({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-quicksand",
+  display: "swap",
+});
+
+const greatVibes = Great_Vibes({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-great-vibes",
+  display: "swap",
+});
+
+const dancingScript = Dancing_Script({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-dancing-script",
+  display: "swap",
+});
+
+const alexBrush = Alex_Brush({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-alex-brush",
+  display: "swap",
+});
+
+const allura = Allura({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-allura",
+  display: "swap",
+});
+
+const pacifico = Pacifico({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-pacifico",
+  display: "swap",
+});
+
+const sacramento = Sacramento({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-sacramento",
+  display: "swap",
+});
+
+const parisienne = Parisienne({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-parisienne",
+  display: "swap",
+});
+
+const caveat = Caveat({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-caveat",
+  display: "swap",
+});
+
 export const viewport: Viewport = {
   themeColor: "#1F2321",
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://lastingpaws.example"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Lasting Paws — Hand-engraved pet memorial keepsakes",
     template: "%s — Lasting Paws",
@@ -82,10 +268,11 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${barlowCondensed.variable} ${openSans.variable} ${permanentMarker.variable}`}
+      className={`${barlowCondensed.variable} ${openSans.variable} ${permanentMarker.variable} ${ebGaramond.variable} ${playfairDisplay.variable} ${libreBaskerville.variable} ${cinzel.variable} ${montserrat.variable} ${josefinSans.variable} ${cormorantGaramond.variable} ${lora.variable} ${merriweather.variable} ${bodoniModa.variable} ${raleway.variable} ${poppins.variable} ${oswald.variable} ${quicksand.variable} ${greatVibes.variable} ${dancingScript.variable} ${alexBrush.variable} ${allura.variable} ${pacifico.variable} ${sacramento.variable} ${parisienne.variable} ${caveat.variable}`}
     >
       <body translate="yes">
         <div className="site-wood-bg" aria-hidden="true" />
+        <div className="site-engraved-lines" aria-hidden="true" />
         <LanguageProvider>
           <SessionProvider session={session}>
             <CartProvider>

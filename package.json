@@ -6,18 +6,29 @@
     "dev": "next dev -p 4000",
     "build": "next build",
     "start": "next start -p 4000",
-    "lint": "next lint"
+    "lint": "next lint",
+    "gen:symbols": "node scripts/gen-symbol-geometry.mjs",
+    "check:symbols": "node scripts/gen-symbol-geometry.mjs --check",
+    "prebuild": "node scripts/gen-symbol-geometry.mjs --check"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "browser-image-compression": "^2.0.2",
+    "heic-to": "^1.6.7",
+    "libopenlaser": "^0.2.1",
     "next": "^15.3.0",
+    "opentype.js": "^2.0.2",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "react-easy-crop": "^6.2.5",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/opentype.js": "^1.3.10",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.187.0",
     "typescript": "^5.8.0"
   }
 }
-

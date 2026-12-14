@@ -9,11 +9,14 @@ import {
   readAdminOrder,
 } from "@/lib/admin/store";
 import { calculateDeposit } from "@/lib/deposit";
+import { assertAdminApi } from "@/lib/admin/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const denied = await assertAdminApi();
+  if (denied) return denied;
   const orders = await listAdminOrders();
   const activeOrders = orders.filter((o) => o.status !== "cancelled");
   const allFiles = orders.flatMap((o) => o.files);
@@ -46,6 +49,8 @@ export async function GET() {
 
 /** Creates a realistic sample order (with an actual attached photo file) for testing Admin & File Vault. */
 export async function POST() {
+  const denied = await assertAdminApi();
+  if (denied) return denied;
   const settings = await getAdminSettings();
   const ref = `LP-${crypto.randomInt(1000, 9999)}`;
   const receivedAt = new Date().toISOString();

@@ -9,6 +9,7 @@ import {
   PawTransitionConfig,
   PushEasing,
   SeamStyle,
+  SlowLoadStyle,
   buildPawFilter,
   computePawFluidLoadingFrame,
   computePawPushFrame,
@@ -41,13 +42,13 @@ function MiniSitePage({ pageIdx, role }: { pageIdx: number; role: string }) {
           <div className={styles.miniDuo}>
             <div className={styles.miniCard}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/keepsake-case.webp" alt="The Keepsake Case" />
+              <img decoding="async" src="/images/keepsake-case.webp" alt="The Keepsake Case" />
               <strong className={styles.miniCardTitle}>The Keepsake Case</strong>
               <span className={styles.miniCardSub}>From $85 &middot; Walnut or maple</span>
             </div>
             <div className={styles.miniCard}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/hero-plaque.webp" alt="Natural Slate Plaque" />
+              <img decoding="async" src="/images/hero-plaque.webp" alt="Natural Slate Plaque" />
               <strong className={styles.miniCardTitle}>Natural Slate Plaque</strong>
               <span className={styles.miniCardSub}>From $45 &middot; Raw chipped edge</span>
             </div>
@@ -252,6 +253,12 @@ export function PawTransitionLab() {
       setCfg(stored);
       cfgRef.current = stored;
     }
+    if (typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "slow" || tabParam === "paw" || tabParam === "old" || tabParam === "new" || tabParam === "timing") {
+        setCtrlTab(tabParam);
+      }
+    }
   }, []);
 
   const stopPlayback = useCallback(() => {
@@ -376,9 +383,27 @@ export function PawTransitionLab() {
           return;
         }
 
-        // Timed / Manual single-bat mode: continuous, always-moving cat-paw push for the ENTIRE load duration
-        if ((activeMode === "timed" || activeMode === "manual") && maxBats === 1) {
+        // Timed / Manual rhythmic push mode: continuous, always-moving cat-paw push
+        const slowStyle = curCfg.slowLoadStyle ?? "swipeLoop";
+        if ((activeMode === "timed" || activeMode === "manual") && slowStyle === "fluidPush") {
           const fb = computePawFluidLoadingFrame((now - demoStart) * spd, curCfg, { reverse: simReverse });
+          lastLiveFrame = fb;
+          setFluidOverrideFrame(fb);
+          rafRef.current = requestAnimationFrame(batTick);
+          return;
+        }
+
+        if ((activeMode === "timed" || activeMode === "manual") && slowStyle === "hold") {
+          const lungeEnd = Math.max(0.16, Math.min(0.6, (curCfg.slowLoadLungeRatio ?? 38) / 100));
+          const holdCeil = lungeEnd * 0.985;
+          const elapsedSec = (now - demoStart) / 1000;
+          const baseBatSec = Math.max(0.24, batDur / 1000);
+          const u = Math.min(holdCeil, holdCeil * (1 - Math.exp((-1.6 / baseBatSec) * elapsedSec)));
+          const strain = Math.sin(elapsedSec * 5.2) * 0.032;
+          const fb = computePawWaitingBatFrame(Math.max(0, Math.min(1, u - Math.max(0, strain))), curCfg, {
+            reverse: simReverse,
+            attemptIndex: 0,
+          });
           lastLiveFrame = fb;
           setFluidOverrideFrame(fb);
           rafRef.current = requestAnimationFrame(batTick);
@@ -393,6 +418,13 @@ export function PawTransitionLab() {
 
           if (readyByBats) {
             startFinalSwipe(0);
+            return;
+          }
+
+          if (maxBats > 0 && bats >= maxBats) {
+            setBatU(1);
+            lastLiveFrame = computePawWaitingBatFrame(1, curCfg, { reverse: simReverse, attemptIndex: bats });
+            rafRef.current = requestAnimationFrame(batTick);
             return;
           }
 
@@ -782,7 +814,7 @@ export function PawTransitionLab() {
 
                   {/* DRAGGABLE SWIPING CAT PAW */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src="/images/paw-swipe.png"
                     alt="Draggable cat paw"
                     draggable={false}
@@ -2021,26 +2053,57 @@ export function PawTransitionLab() {
 
                     <div className={styles.sliderRow}>
                       <div className={styles.sliderHead}>
+                        <label>Motion style</label>
+                        <output>
+                          {(cfg.slowLoadStyle ?? "swipeLoop") === "swipeLoop"
+                            ? "Repeated Swipes"
+                            : cfg.slowLoadStyle === "fluidPush"
+                              ? "Rhythmic Push"
+                              : "Edge Hold"}
+                        </output>
+                      </div>
+                      <div className={styles.chipRow}>
+                        {(
+                          [
+                            { val: "swipeLoop", label: "Repeated Swipes" },
+                            { val: "fluidPush", label: "Rhythmic Push" },
+                            { val: "hold", label: "Edge Hold" },
+                          ] as { val: SlowLoadStyle; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            className={`${styles.chipBtn}${(cfg.slowLoadStyle ?? "swipeLoop") === opt.val ? ` ${styles.chipBtnActive}` : ""}`}
+                            onClick={() => patchCfg("slowLoadStyle", opt.val)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className={styles.sliderRow}>
+                      <div className={styles.sliderHead}>
                         <label>Bats per slow load</label>
                         <output>
-                          {(cfg.slowLoadMaxBats ?? 1) === 0
+                          {(cfg.slowLoadMaxBats ?? 0) === 0
                             ? "Loop until ready"
-                            : (cfg.slowLoadMaxBats ?? 1) === 1
+                            : (cfg.slowLoadMaxBats ?? 0) === 1
                               ? "Once (1 bat)"
                               : `${cfg.slowLoadMaxBats} bats`}
                         </output>
                       </div>
                       <div className={styles.chipRow}>
                         {[
+                          { val: 0, label: "Loop ∞" },
                           { val: 1, label: "Once (1)" },
                           { val: 2, label: "2×" },
                           { val: 3, label: "3×" },
-                          { val: 0, label: "Loop ∞" },
                         ].map((opt) => (
                           <button
                             key={opt.val}
                             type="button"
-                            className={`${styles.chipBtn}${(cfg.slowLoadMaxBats ?? 1) === opt.val ? ` ${styles.chipBtnActive}` : ""
+                            className={`${styles.chipBtn}${(cfg.slowLoadMaxBats ?? 0) === opt.val ? ` ${styles.chipBtnActive}` : ""
                               }`}
                             onClick={() => patchCfg("slowLoadMaxBats", opt.val)}
                           >

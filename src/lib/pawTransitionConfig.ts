@@ -2,6 +2,7 @@ export type TransitionMode = "gooey" | "paw";
 export type GooeyDirection = "bottomUp" | "topDown" | "leftRight" | "rightLeft" | "radial";
 export type PushEasing = "whip" | "expo" | "back" | "smooth" | "linear";
 export type SeamStyle = "none" | "gold" | "shadow" | "glow";
+export type SlowLoadStyle = "swipeLoop" | "fluidPush" | "hold";
 
 export interface PawTransitionConfig {
   mode: TransitionMode;
@@ -92,7 +93,8 @@ export interface PawTransitionConfig {
 
   // Slow-load playful paw-batting while waiting for a route to load
   slowLoadEnabled: boolean;
-  slowLoadMaxBats: number; // 1 = once (default), 2..6 = cap, 0 = loop until ready
+  slowLoadStyle: SlowLoadStyle; // "swipeLoop" = repeated full swipes (default), "fluidPush" = rhythmic push, "hold" = edge peek hold
+  slowLoadMaxBats: number; // 0 = loop until ready (default), 1..6 = cap
   slowLoadDelayMs: number;
   slowLoadBatMs: number;
   slowLoadPauseMs: number;
@@ -116,7 +118,7 @@ export interface PawTransitionConfig {
   slowLoadForceDelayMs: number; // 0..5000 ms artificial live-site test delay (0 = off)
 }
 
-export const PAW_CONFIG_STORAGE_KEY = "lp_paw_transition_cfg_v15";
+export const PAW_CONFIG_STORAGE_KEY = "lp_paw_transition_cfg_v16";
 export const PAW_CONFIG_EVENT = "lp-paw-config-updated";
 
 export const DEFAULT_PAW_CONFIG: PawTransitionConfig = {
@@ -202,25 +204,26 @@ export const DEFAULT_PAW_CONFIG: PawTransitionConfig = {
   streakOpacity: 28,
 
   slowLoadEnabled: true,
-  slowLoadMaxBats: 1,
-  slowLoadDelayMs: 110,
-  slowLoadBatMs: 560,
-  slowLoadPauseMs: 0,
-  slowLoadLungeRatio: 36,
-  slowLoadRecoilRatio: 22,
+  slowLoadStyle: "swipeLoop",
+  slowLoadMaxBats: 0,
+  slowLoadDelayMs: 220,
+  slowLoadBatMs: 540,
+  slowLoadPauseMs: 80,
+  slowLoadLungeRatio: 38,
+  slowLoadRecoilRatio: 0,
   slowLoadStartX: -32,
-  slowLoadPeekVw: 16,
+  slowLoadPeekVw: 20,
   slowLoadYOffset: 0,
-  slowLoadArcY: 7,
-  slowLoadAngleBoost: 15,
+  slowLoadArcY: 8,
+  slowLoadAngleBoost: 16,
   slowLoadWindupAngle: -6,
-  slowLoadScaleBoost: 4,
-  slowLoadPawBlur: 2,
+  slowLoadScaleBoost: 5,
+  slowLoadPawBlur: 2.5,
   slowLoadContactAt: 14,
-  slowLoadNudgeVw: 4.5,
+  slowLoadNudgeVw: 6,
   slowLoadNudgeY: 0,
-  slowLoadTiltDeg: 1.3,
-  slowLoadBounce: 14,
+  slowLoadTiltDeg: 1.8,
+  slowLoadBounce: 16,
   slowLoadPageBlur: 0,
   slowLoadEscalation: 8,
   slowLoadForceDelayMs: 0,
@@ -236,26 +239,28 @@ export interface SlowLoadPreset {
 export const SLOW_LOAD_PRESETS: SlowLoadPreset[] = [
   {
     id: "playful",
-    label: "Playful Tap",
-    desc: "Quick light nudges off the left edge",
+    label: "Playful Swipe",
+    desc: "Crisp repeated swipes that pull all the way back off-screen",
     patch: {
-      slowLoadBatMs: 520,
-      slowLoadPauseMs: 0,
-      slowLoadLungeRatio: 36,
-      slowLoadRecoilRatio: 22,
+      slowLoadStyle: "swipeLoop",
+      slowLoadMaxBats: 0,
+      slowLoadBatMs: 540,
+      slowLoadPauseMs: 80,
+      slowLoadLungeRatio: 38,
+      slowLoadRecoilRatio: 0,
       slowLoadStartX: -32,
-      slowLoadPeekVw: 16,
+      slowLoadPeekVw: 20,
       slowLoadYOffset: 0,
-      slowLoadArcY: 7,
-      slowLoadAngleBoost: 15,
+      slowLoadArcY: 8,
+      slowLoadAngleBoost: 16,
       slowLoadWindupAngle: -6,
-      slowLoadScaleBoost: 4,
-      slowLoadPawBlur: 2,
+      slowLoadScaleBoost: 5,
+      slowLoadPawBlur: 2.5,
       slowLoadContactAt: 14,
-      slowLoadNudgeVw: 4.5,
+      slowLoadNudgeVw: 6,
       slowLoadNudgeY: 0,
-      slowLoadTiltDeg: 1.3,
-      slowLoadBounce: 14,
+      slowLoadTiltDeg: 1.8,
+      slowLoadBounce: 16,
       slowLoadPageBlur: 0,
       slowLoadEscalation: 8,
     },
@@ -263,14 +268,16 @@ export const SLOW_LOAD_PRESETS: SlowLoadPreset[] = [
   {
     id: "impatient",
     label: "Impatient Cat",
-    desc: "Rapid escalating bats that hover closer & push harder",
+    desc: "Rapid escalating swipes that hit faster & push harder",
     patch: {
+      slowLoadStyle: "swipeLoop",
+      slowLoadMaxBats: 0,
       slowLoadBatMs: 390,
-      slowLoadPauseMs: 0,
-      slowLoadLungeRatio: 30,
-      slowLoadRecoilRatio: 44,
+      slowLoadPauseMs: 40,
+      slowLoadLungeRatio: 32,
+      slowLoadRecoilRatio: 10,
       slowLoadStartX: -28,
-      slowLoadPeekVw: 22,
+      slowLoadPeekVw: 24,
       slowLoadYOffset: -4,
       slowLoadArcY: 10,
       slowLoadAngleBoost: 22,
@@ -278,12 +285,12 @@ export const SLOW_LOAD_PRESETS: SlowLoadPreset[] = [
       slowLoadScaleBoost: 7,
       slowLoadPawBlur: 3,
       slowLoadContactAt: 12,
-      slowLoadNudgeVw: 7,
+      slowLoadNudgeVw: 7.5,
       slowLoadNudgeY: 1,
       slowLoadTiltDeg: 2.4,
       slowLoadBounce: 22,
       slowLoadPageBlur: 1,
-      slowLoadEscalation: 16,
+      slowLoadEscalation: 14,
     },
   },
   {
@@ -291,10 +298,12 @@ export const SLOW_LOAD_PRESETS: SlowLoadPreset[] = [
     label: "Heavy Shove",
     desc: "Deep deliberate shoves that rock the stubborn page",
     patch: {
+      slowLoadStyle: "swipeLoop",
+      slowLoadMaxBats: 0,
       slowLoadBatMs: 760,
-      slowLoadPauseMs: 90,
+      slowLoadPauseMs: 120,
       slowLoadLungeRatio: 44,
-      slowLoadRecoilRatio: 16,
+      slowLoadRecoilRatio: 0,
       slowLoadStartX: -34,
       slowLoadPeekVw: 30,
       slowLoadYOffset: 2,
@@ -314,28 +323,30 @@ export const SLOW_LOAD_PRESETS: SlowLoadPreset[] = [
   },
   {
     id: "peek",
-    label: "Gentle Poke",
-    desc: "Subtle edge peeks with a tiny spring bounce",
+    label: "Rhythmic Push",
+    desc: "Continuous weighted push-and-give motion against the edge",
     patch: {
+      slowLoadStyle: "fluidPush",
+      slowLoadMaxBats: 0,
       slowLoadBatMs: 620,
-      slowLoadPauseMs: 120,
+      slowLoadPauseMs: 0,
       slowLoadLungeRatio: 38,
       slowLoadRecoilRatio: 12,
       slowLoadStartX: -34,
-      slowLoadPeekVw: 8,
-      slowLoadYOffset: 4,
-      slowLoadArcY: 4,
-      slowLoadAngleBoost: 10,
-      slowLoadWindupAngle: -3,
-      slowLoadScaleBoost: 2,
-      slowLoadPawBlur: 1,
+      slowLoadPeekVw: 18,
+      slowLoadYOffset: 2,
+      slowLoadArcY: 6,
+      slowLoadAngleBoost: 14,
+      slowLoadWindupAngle: -4,
+      slowLoadScaleBoost: 4,
+      slowLoadPawBlur: 1.5,
       slowLoadContactAt: 16,
-      slowLoadNudgeVw: 2.5,
+      slowLoadNudgeVw: 5.5,
       slowLoadNudgeY: 0,
-      slowLoadTiltDeg: 0.7,
-      slowLoadBounce: 10,
+      slowLoadTiltDeg: 1.5,
+      slowLoadBounce: 12,
       slowLoadPageBlur: 0,
-      slowLoadEscalation: 4,
+      slowLoadEscalation: 6,
     },
   },
 ];

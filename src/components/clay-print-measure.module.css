@@ -1,0 +1,116 @@
+.tool {
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 16px;
+  padding: 20px clamp(16px, 2.4vw, 26px) 24px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.compact {
+  padding: 16px 18px 20px;
+}
+
+.steps {
+  display: flex;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+}
+
+.steps button {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 6px 13px;
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.stepOn button {
+  opacity: 1;
+  border-color: currentColor;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.lead {
+  margin: 0;
+  max-width: 56ch;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  opacity: 0.8;
+}
+
+.card {
+  border: 2px dashed color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+}
+
+.card span {
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.45;
+}
+
+.discStage {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  width: 100%;
+}
+
+.disc {
+  border: 2px dashed color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: 50%;
+  max-width: 100%;
+}
+
+.sliderLabel {
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.slider {
+  width: 100%;
+  max-width: 420px;
+}
+
+.readout {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.readout strong {
+  font-family: var(--display);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.readout span {
+  opacity: 0.65;
+  font-size: 0.9rem;
+}
+
+.footnote {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  opacity: 0.6;
+  max-width: 58ch;
+}

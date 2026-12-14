@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { guessMimeType, isSafeSegment, ORDERS_DIR } from "@/lib/admin/store";
+import { assertAdminApi } from "@/lib/admin/auth";
+import { audit } from "@/lib/admin/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +22,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ folder: string; filename: string }> },
 ) {
+  const denied = await assertAdminApi();
+  if (denied) return denied;
   const { folder, filename } = await context.params;
   const fullPath = resolveSafeOrderFile(folder, filename);
   if (!fullPath) {
@@ -31,6 +35,12 @@ export async function GET(
     const url = new URL(request.url);
     const download = url.searchParams.get("download") === "1";
     const mime = guessMimeType(filename);
+
+    // Only log an actual download. Inline views are how the admin renders
+    // thumbnails, and logging those would bury the real access record.
+    if (download) {
+      await audit({ action: "file.download", target: `${folder}/${filename}` });
+    }
 
     return new NextResponse(buffer, {
       status: 200,
@@ -49,6 +59,8 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ folder: string; filename: string }> },
 ) {
+  const denied = await assertAdminApi();
+  if (denied) return denied;
   const { folder, filename } = await context.params;
   const fullPath = resolveSafeOrderFile(folder, filename);
   if (!fullPath) {
@@ -57,6 +69,7 @@ export async function DELETE(
 
   try {
     await fs.unlink(fullPath);
+    await audit({ action: "file.delete", target: `${folder}/${filename}` });
     return NextResponse.json({ deleted: true, filename });
   } catch {
     return NextResponse.json({ error: "File not found." }, { status: 404 });

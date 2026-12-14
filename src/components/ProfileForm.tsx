@@ -93,7 +93,7 @@ export function ProfileForm({
                   >
                     {opt.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={opt.image} alt={opt.label} className="acct-avatar-choice-img" />
+                      <img decoding="async" src={opt.image} alt={opt.label} className="acct-avatar-choice-img" />
                     ) : (
                       <span className="acct-avatar-choice-initials">{initials}</span>
                     )}

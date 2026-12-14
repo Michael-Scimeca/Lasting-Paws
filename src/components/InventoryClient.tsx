@@ -183,7 +183,7 @@ export function InventoryClient() {
                     <div className="lp-bom-mat-cell">
                       {r.m.image && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={r.m.image} alt={r.m.name} className="lp-bom-thumb" />
+                        <img decoding="async" loading="lazy" src={r.m.image} alt={r.m.name} className="lp-bom-thumb" />
                       )}
                       <span>{r.m.name}</span>
                     </div>
@@ -279,7 +279,7 @@ export function InventoryClient() {
                   <div className="lp-bom-mat-cell">
                     {r.m.image && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={r.m.image} alt={r.m.name} className="lp-bom-thumb" />
+                      <img decoding="async" loading="lazy" src={r.m.image} alt={r.m.name} className="lp-bom-thumb" />
                     )}
                     <div>
                       {r.m.name}

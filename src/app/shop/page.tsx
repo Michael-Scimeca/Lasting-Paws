@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -14,7 +15,9 @@ export default function ShopPage() {
     <>
       <SiteHeader />
       <main id="main">
-        <ShopCatalogClient />
+        <Suspense fallback={null}>
+          <ShopCatalogClient />
+        </Suspense>
       </main>
       <SiteFooter />
     </>

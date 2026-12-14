@@ -146,7 +146,7 @@ export function CustomerAvatar({
         aria-hidden="true"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={active.image} alt="" className="acct-avatar-img" />
+        <img decoding="async" src={active.image} alt="" className="acct-avatar-img" />
       </span>
     );
   }

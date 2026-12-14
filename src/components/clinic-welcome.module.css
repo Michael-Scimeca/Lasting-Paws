@@ -1,0 +1,76 @@
+.wrap {
+  padding: clamp(48px, 9vw, 110px) 0 clamp(56px, 8vw, 96px);
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  font-size: 0.78rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.heading {
+  margin: 0 0 18px;
+  max-width: 18ch;
+  font-size: clamp(2.4rem, 6vw, 4.6rem);
+  line-height: 1.02;
+}
+
+.soft {
+  opacity: 0.55;
+  display: block;
+}
+
+.lede {
+  margin: 0 0 36px;
+  max-width: 62ch;
+  font-size: 1.04rem;
+  line-height: 1.6;
+  opacity: 0.82;
+}
+
+.facts {
+  list-style: none;
+  margin: 0 0 36px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px;
+  max-width: 940px;
+}
+
+.facts li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.facts strong {
+  font-family: var(--display);
+  font-size: 1.22rem;
+  letter-spacing: 0.02em;
+}
+
+.facts span {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  opacity: 0.7;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.note {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  opacity: 0.6;
+}

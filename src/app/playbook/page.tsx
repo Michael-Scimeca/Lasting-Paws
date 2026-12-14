@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PLAYBOOK_TITLE, PLAYBOOK_DESCRIPTION, PLAYBOOK_HTML } from "@/data/playbook";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
   title: PLAYBOOK_TITLE,
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function PlaybookPage() {
+export default async function PlaybookPage() {
+  await requireAdmin("/playbook");
   return (
     <>
       <SiteHeader />

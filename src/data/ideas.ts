@@ -358,4 +358,116 @@ export const IDEAS: IdeaConcept[] = [
       "12×14″ framed 1/4″ Baltic birch backboard, solid American black walnut mitered border, 1/8″ hard maple removable name tiles with flush neodymium magnets, rear keyhole hangers.",
     laserNotes: "~20 min board + batch-cut tiles on 400×400mm bed",
   },
+  {
+    id: "breed-silhouette-fur-window",
+    title: "Breed-Silhouette Fur Keepsake",
+    cat: "fur",
+    badge: "Custom breed cutout",
+    price: "$38–$54",
+    image: "/images/products/breed-silhouette-fur-window.jpg",
+    alt: "Three custom laser-cut stacked Baltic birch and walnut pet silhouettes (cat, golden retriever, French bulldog) with clear acrylic fur windows filled with real fur",
+    description:
+      "Your pet's own breed silhouette laser-cut from stacked birch and walnut with a clear acrylic window in the body so a real lock of their fur stays visible.",
+    materials:
+      "Four stacked layers of 1/8″ Baltic birch and American black walnut hardwood plywood, 1.5mm crystal-clear cast acrylic front window, removable rear fill panel, hand-rubbed matte oil.",
+    laserNotes: "~12 min custom silhouette stack cut + base engrave",
+  },
+  {
+    id: "hinged-glass-memorial-cabinet",
+    title: "Hinged Glass Memorial Cabinet",
+    cat: "fur",
+    badge: "Heirloom cabinet",
+    price: "$95–$130",
+    image: "/images/products/hinged-glass-memorial-cabinet.jpg",
+    alt: "Deep handcrafted solid American black walnut hinged glass-door memorial cabinet holding a hanging leather collar, corked fur vial, dog portrait, and clay paw print",
+    description:
+      "A deep solid walnut shadow-box cabinet with a hinged glass door and antique-brass clasp — holding their collar, corked fur vial, clay paw print, and photo behind glass.",
+    materials:
+      "Solid 3/4″ kiln-dried American black walnut box frame, 1/8″ clear picture glass front door, solid antique-brass hinges, side latch, collar hook, borosilicate corked fur vial.",
+    laserNotes: "Laser-engraved bottom walnut rail + custom clay disc cradle",
+  },
+  {
+    id: "two-tier-memory-shelf",
+    title: "Two-Tier Keepsake Memory Shelf",
+    cat: "fur",
+    badge: "Holds toys & collar",
+    price: "$110–$145",
+    image: "/images/products/two-tier-memory-shelf.jpg",
+    alt: "Deep solid walnut two-tier open display shadow shelf holding a leather collar on a wooden peg, glass fur jar, dog photo, bandana, engraved nameplate, tennis ball, plush toy, and clay paw print",
+    description:
+      "A deep open two-tier solid walnut display shelf with turned wood pegs for a collar and bandana, a glass fur jar, engraved nameplate, and room below for a favorite toy or tennis ball.",
+    materials:
+      "Solid kiln-dried American black walnut case and center shelf (12×12×4″), turned solid walnut collar and bandana pegs, laser-engraved walnut nameplate, corked glass fur jar, clear acrylic clay easel.",
+    laserNotes: "Laser-engraved walnut header plaque + optional birch quote disc",
+  },
+  {
+    id: "slotted-collar-vial-frame",
+    title: "3D Name, Collar & Fur Vial Frame",
+    cat: "fur",
+    badge: "3D raised lettering",
+    price: "$78–$105",
+    image: "/images/products/slotted-collar-vial-frame.jpg",
+    alt: "Walnut-bordered Baltic birch memorial frame with raised 3D walnut name Shadow, portrait photo, hanging corked fur vial under a heart cutout, and woven dog collar strapped through bottom slots",
+    description:
+      "Combines raised 3D laser-cut walnut lettering, a crisp photo mount, a suspended corked fur vial under a heart cutout, and precision bottom slots that hold their collar flat across the frame.",
+    materials:
+      "Solid American black walnut outer frame, 1/4″ Baltic birch faceplate with precision collar slots, 1/8″ laser-cut raised walnut 3D name letters, hanging corked borosilicate fur vial.",
+    laserNotes: "~14 min slotted birch face + 3D walnut letter cutout & engrave",
+  },
+  {
+    id: "twin-paw-dual-photo-frame",
+    title: "Dual-Photo & Twin-Paw Frame",
+    cat: "paw",
+    badge: "Two photos + prints",
+    price: "$64–$86",
+    image: "/images/products/twin-paw-dual-photo-frame.jpg",
+    alt: "Solid hard maple mitered shadow frame with beveled cream mat displaying two clay paw impressions on the left, two stacked golden retriever photos on the right, and Cooper engraved on the bottom rail",
+    description:
+      "A warm solid maple gallery frame pairing two square portraits with a recessed bay for one or two clinic clay paw impressions, with their name engraved directly into the wood frame.",
+    materials:
+      "Solid kiln-dried hard maple mitered shadow frame, acid-free cream beveled conservation mat, recessed clay paw bay, clear glass front, laser-engraved lower frame rail.",
+    laserNotes: "Direct laser engraving on solid maple rail + custom mat window cut",
+  },
+  {
+    id: "scrabble-tile-shadow-box",
+    title: "Wood-Tile Name & Collar Shadow Box",
+    cat: "fur",
+    badge: "Custom letter tiles",
+    price: "$74–$98",
+    image: "/images/products/scrabble-tile-shadow-box.jpg",
+    alt: "Dark walnut shadow box with matte charcoal interior holding a hanging collar on the left, dog photo above laser-cut birch wood letter tiles spelling MAX, standing corked fur vial, and engraved quote below",
+    description:
+      "A deep dark walnut shadow box featuring individual laser-cut birch wood letter tiles spelling their name beneath a favorite photo, paired with a hanging collar hook, fur vial, and quote.",
+    materials:
+      "Deep solid American black walnut shadow box, matte charcoal interior backing, 1/8″ laser-cut Baltic birch letter tiles, antique-brass collar hook, corked glass fur bottle.",
+    laserNotes: "~10 min custom birch tile batch + engraved quote panel",
+  },
+  {
+    id: "laser-cut-keepsake-shadow-box",
+    title: "Layered Story Shadow Box",
+    cat: "fur",
+    badge: "All-in-one tribute",
+    price: "$84–$112",
+    image: "/images/products/laser-cut-keepsake-shadow-box.jpg",
+    alt: "Walnut shadow box with matte charcoal interior containing a hanging leather collar, corked fur vial, laser-cut birch bone date tag, engraved quote medallion, golden retriever photo with heart name tag, and laser-cut silhouette stand",
+    description:
+      "A complete multi-piece shadow box combining their collar, corked fur vial, portrait photo, laser-cut birch bone date plaque, engraved quote medallion, heart name badge, and standing pet silhouette.",
+    materials:
+      "Solid American black walnut deep shadow box, matte charcoal backing, 1/8″ Baltic birch & black-stained laser-cut plaques and silhouette stand, antique-brass hook, corked fur vial.",
+    laserNotes: "~18 min nested birch plaque + silhouette kit cut & engrave",
+  },
+  {
+    id: "scallop-photo-clay-collar-frame",
+    title: "Tri-Display Clay, Photo & Collar Frame",
+    cat: "fur",
+    badge: "Clay + photo + collar",
+    price: "$82–$110",
+    image: "/images/products/scallop-photo-clay-collar-frame.jpg",
+    alt: "Landscape walnut and charcoal shadow frame with pale birch backing displaying a white clay paw print left, square dog photo inside a scalloped walnut mat right, engraved name Cody in center, and dog collar mounted horizontally across the bottom",
+    description:
+      "A wide landscape shadow frame uniting a clinic clay paw print, a laser-cut scalloped walnut photo border, clean engraved name & dates across the center, and their collar mounted flat along the bottom.",
+    materials:
+      "Solid American black walnut outer frame, 1/4″ Baltic birch engraved backplate with custom clay recess and horizontal collar mounting slots, laser-cut walnut scalloped photo mat.",
+    laserNotes: "~15 min recessed clay cutout + scalloped walnut mat + engraving",
+  },
 ];

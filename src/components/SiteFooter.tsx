@@ -1,5 +1,6 @@
 "use client";
 
+import { SPECIES } from "@/data/species";
 import { PawLink } from "./PawTransitionProvider";
 import { POLICIES, POLICY_ORDER } from "@/data/policies";
 import { BrandLogo, useSelectedLogoVariant } from "./BrandLogo";
@@ -53,7 +54,19 @@ export function SiteFooter({
             <p style={{ margin: 0 }}>
               <PawLink href="/faq">FAQ</PawLink>
             </p>
+            <p style={{ margin: 0 }}>
+              <PawLink href="/keeping-them">Keeping Something of Them</PawLink>
+            </p>
           </div>
+          <div>
+            <p className="foot-heading">By animal</p>
+            {SPECIES.map((sp) => (
+              <p key={sp.key} style={{ margin: 0 }}>
+                <PawLink href={`/keepsakes/${sp.key}`}>{sp.label}</PawLink>
+              </p>
+            ))}
+          </div>
+
           <div>
             <p className="foot-heading">Policies</p>
             {POLICY_ORDER.map((slug) => (

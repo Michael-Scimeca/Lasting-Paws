@@ -1,6 +1,9 @@
 "use client";
 
 import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
+import { GrowthPlaybook } from "./GrowthPlaybook";
+import { CutFileButton } from "./CutFileButton";
+import { AdminPackagingTab } from "./AdminPackagingTab";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import {
   MATERIALS,
@@ -13,8 +16,11 @@ import { PawLink } from "./PawTransitionProvider";
 import { useSession } from "./SessionProvider";
 import { useCart } from "./CartProvider";
 import { EmailPreviewStudio } from "./EmailPreviewStudio";
-import { getAllSampleEmails } from "@/lib/emails/templates";
+import { getAllSampleEmails, type EmailTemplateId } from "@/lib/emails/templates";
+import { classifyEmail, EMAIL_PLAN } from "@/lib/emails/classification";
 import { calculateDeposit, PAYMENT_METHOD_LABELS } from "@/lib/deposit";
+import { rateOn, summarizeByMonth, summarizeByState, taxForOrder } from "@/lib/tax";
+import { morrStateFor, refundDueBy, RISK_LABEL } from "@/lib/morr";
 import type {
   AdminOrderFile,
   AdminOrderRecord,
@@ -26,7 +32,17 @@ import type {
 const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 
-type AdminTab = "orders" | "files" | "emails" | "settings" | "catalog" | "tools";
+type AdminTab =
+  | "orders"
+  | "files"
+  | "emails"
+  | "settings"
+  | "catalog"
+  | "packaging"
+  | "tools"
+  | "activity"
+  | "tax"
+  | "growth";
 
 const WORKFLOW_STATUSES: { value: OrderWorkflowStatus; label: string; tone: string }[] = [
   { value: "deposit_paid", label: "Deposit Paid", tone: "gold" },
@@ -42,8 +58,12 @@ const WORKFLOW_STATUSES: { value: OrderWorkflowStatus; label: string; tone: stri
 const DEPOSIT_STATUSES: { value: DepositPaymentStatus; label: string }[] = [
   { value: "deposit_pending", label: "Deposit Pending" },
   { value: "deposit_paid", label: "Deposit Paid" },
+  { value: "balance_due", label: "Balance Due" },
   { value: "paid_in_full", label: "Paid in Full" },
+  { value: "partially_refunded", label: "Partially Refunded" },
+  { value: "fee_retained", label: "Cancellation Fee Retained" },
   { value: "refunded", label: "Refunded" },
+  { value: "disputed", label: "Disputed / Chargeback" },
 ];
 
 function formatBytes(bytes: number): string {
@@ -110,6 +130,33 @@ export function AdminDashboardClient({
     usagePerDay: Record<string, number>;
   } | null>(null);
   const [openBom, setOpenBom] = useState<string | null>(null);
+  const [auditEntries, setAuditEntries] = useState<
+    { at: string; action: string; target?: string; detail?: string; from?: string; to?: string; ip?: string }[]
+  >([]);
+  const [auditQuery, setAuditQuery] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelDraft, setCancelDraft] = useState({
+    by: "customer" as "customer" | "workshop",
+    stage: "before proof",
+    reason: "",
+    refundAmount: 0,
+    feeRetained: 0,
+    taxRefunded: 0,
+    method: "",
+  });
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [sys, setSys] = useState<{
+    versions: { next: string; react: string };
+    dependenciesUpdatedAt: string | null;
+    storage: { orderFiles: number; orderBytes: number; newestFileAt: string | null };
+    retention: {
+      fileRetentionDays: number;
+      financialRetentionYears: number;
+      purgeDue: { reference: string; folder: string; files: number; overdueBy: number }[];
+    };
+    termsVersion: string;
+    secretsConfigured: { adminPassword: boolean; sessionSecret: boolean; email: boolean };
+  } | null>(null);
 
   const bomIndex = useMemo(() => {
     const map = new Map<string, (typeof PRODUCT_BOMS)[number]>();
@@ -178,6 +225,43 @@ export function AdminDashboardClient({
   const [isDraggingProof, setIsDraggingProof] = useState(false);
   const [toast, setToast] = useState<string>("");
 
+  // System health, retention and storage figures.
+  useEffect(() => {
+    if (tab !== "tools") return;
+    let cancelled = false;
+    fetch("/api/admin/system")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setSys(d);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
+  // Audit entries, newest first. Reloaded whenever the tab or filter changes.
+  useEffect(() => {
+    if (tab !== "activity") return;
+    let cancelled = false;
+    setAuditLoading(true);
+    const t = setTimeout(() => {
+      fetch(`/api/admin/audit?q=${encodeURIComponent(auditQuery)}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled) setAuditEntries(d.entries ?? []);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setAuditLoading(false);
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [tab, auditQuery]);
+
   // Live material stock, shared with /admin/inventory.
   useEffect(() => {
     let cancelled = false;
@@ -215,6 +299,8 @@ export function AdminDashboardClient({
   );
   const [draftTracking, setDraftTracking] = useState(selectedOrder?.trackingNumber ?? "");
   const [draftNotes, setDraftNotes] = useState(selectedOrder?.adminNotes ?? "");
+  const [manualWorkflowMode, setManualWorkflowMode] = useState(false);
+  const [selectedEmailId, setSelectedEmailId] = useState<EmailTemplateId>("order-confirmation");
 
   const selectOrder = (ord: AdminOrderRecord) => {
     setSelectedFolder(ord.folder);
@@ -268,10 +354,11 @@ export function AdminDashboardClient({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          status: patch.status ?? draftStatus,
-          depositStatus: patch.depositStatus ?? draftDepositStatus,
-          trackingNumber: patch.trackingNumber ?? draftTracking,
-          adminNotes: patch.adminNotes ?? draftNotes,
+          ...(patch.status !== undefined ? { status: patch.status } : {}),
+          ...(patch.depositStatus !== undefined ? { depositStatus: patch.depositStatus } : {}),
+          ...(patch.trackingNumber !== undefined ? { trackingNumber: patch.trackingNumber } : {}),
+          ...(patch.adminNotes !== undefined ? { adminNotes: patch.adminNotes } : {}),
+          manualOverride: manualWorkflowMode,
         }),
       });
       if (!res.ok) {
@@ -281,38 +368,105 @@ export function AdminDashboardClient({
       const data = await res.json();
       const updated: AdminOrderRecord = data.order;
       setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
+      setDraftStatus(updated.status);
+      setDraftDepositStatus(updated.depositStatus);
+      setDraftTracking(updated.trackingNumber);
+      setDraftNotes(updated.adminNotes);
       flashToast(toastLabel ?? `Saved ${updated.reference}`);
     } finally {
       setSavingOrder(false);
     }
   };
 
+  /** Writes the cancellation record and the refund figures onto the order. */
+  const saveCancellation = async (folder: string) => {
+    setSavingOrder(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${folder}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "cancelled",
+          depositStatus:
+            cancelDraft.feeRetained > 0
+              ? "fee_retained"
+              : cancelDraft.refundAmount > 0
+                ? "refunded"
+                : "partially_refunded",
+          cancellation: { at: new Date().toISOString(), ...cancelDraft },
+        }),
+      });
+      if (res.ok) {
+        const { order: updated } = await res.json();
+        setOrders((prev) => prev.map((o) => (o.folder === folder ? updated : o)));
+        setCancelOpen(false);
+        flashToast("Cancellation recorded");
+      } else {
+        flashToast("Could not record the cancellation");
+      }
+    } catch {
+      flashToast("Could not record the cancellation");
+    }
+    setSavingOrder(false);
+  };
+
+  /** Records that a delay option notice went out, and moves the ship-by date. */
+  const recordDelayNotice = async (folder: string, extraDays: number) => {
+    const order = orders.find((o) => o.folder === folder);
+    if (!order) return;
+    const current = morrStateFor(order);
+    const base = current.shipBy ? new Date(current.shipBy) : new Date();
+    const newShipBy = new Date(base.getTime() + extraDays * 86400000).toISOString();
+    const notices = [
+      ...(order.delayNotices ?? []),
+      {
+        sentAt: new Date().toISOString(),
+        newShipBy,
+        // 30 days or less: silence counts as consent under 16 CFR 435.
+        response: extraDays <= 30 ? ("no_response" as const) : undefined,
+      },
+    ];
+    setSavingOrder(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${folder}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delayNotices: notices }),
+      });
+      if (res.ok) {
+        const { order: updated } = await res.json();
+        setOrders((prev) => prev.map((o) => (o.folder === folder ? updated : o)));
+        flashToast(`Delay notice recorded — new ship-by ${new Date(newShipBy).toLocaleDateString("en-US")}`);
+      }
+    } catch {
+      flashToast("Could not record the notice");
+    }
+    setSavingOrder(false);
+  };
+
   const handleSaveOrder = async () => {
-    await persistOrderPatch({}, selectedOrder ? `Saved notes & tracking for ${selectedOrder.reference}` : undefined);
+    const trackingChanged =
+      selectedOrder && draftTracking.trim() !== (selectedOrder.trackingNumber ?? "").trim();
+    await persistOrderPatch(
+      { trackingNumber: draftTracking, adminNotes: draftNotes },
+      trackingChanged && draftTracking.trim()
+        ? `${selectedOrder.reference} tracking saved — auto-marked Shipped & Paid in Full`
+        : selectedOrder
+          ? `Saved notes & tracking for ${selectedOrder.reference}`
+          : undefined,
+    );
   };
 
   const handleQuickStatus = async (nextStatus: OrderWorkflowStatus) => {
-    setDraftStatus(nextStatus);
-    const nextDeposit =
-      nextStatus === "deposit_paid" && draftDepositStatus === "deposit_pending"
-        ? "deposit_paid"
-        : draftDepositStatus;
-    if (nextDeposit !== draftDepositStatus) setDraftDepositStatus(nextDeposit);
     await persistOrderPatch(
-      { status: nextStatus, depositStatus: nextDeposit },
+      { status: nextStatus },
       `${selectedOrder?.reference ?? "Order"} moved to ${statusLabel(nextStatus)}`,
     );
   };
 
   const handleQuickDepositStatus = async (nextDeposit: DepositPaymentStatus) => {
-    setDraftDepositStatus(nextDeposit);
-    const nextStatus =
-      (nextDeposit === "deposit_paid" || nextDeposit === "paid_in_full") && draftStatus === "new"
-        ? "deposit_paid"
-        : draftStatus;
-    if (nextStatus !== draftStatus) setDraftStatus(nextStatus);
     await persistOrderPatch(
-      { status: nextStatus, depositStatus: nextDeposit },
+      { depositStatus: nextDeposit },
       `${selectedOrder?.reference ?? "Order"} payment marked ${depositStatusLabel(nextDeposit)}`,
     );
   };
@@ -335,7 +489,15 @@ export function AdminDashboardClient({
       const data = await res.json();
       const updated: AdminOrderRecord = data.order;
       setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
-      flashToast(`Uploaded ${incoming.length} file${incoming.length === 1 ? "" : "s"} to ${updated.reference}`);
+      if (selectedOrder?.folder === updated.folder) {
+        setDraftStatus(updated.status);
+        setDraftDepositStatus(updated.depositStatus);
+      }
+      flashToast(
+        data.autoAdvancedToProof
+          ? `Uploaded ${incoming.length} file${incoming.length === 1 ? "" : "s"} — auto-moved to Proof Sent`
+          : `Uploaded ${incoming.length} file${incoming.length === 1 ? "" : "s"} to ${updated.reference}`,
+      );
     } finally {
       setUploadingFiles(false);
     }
@@ -638,7 +800,11 @@ export function AdminDashboardClient({
               { id: "emails", label: "Transactional Emails (4)" },
               { id: "settings", label: "Deposit & Store Controls" },
               { id: "catalog", label: `Catalog & Pricing (${CATALOG_PRODUCTS.length})` },
+              { id: "packaging", label: "Packaging & Unboxing" },
+              { id: "tax", label: "Sales Tax" },
+              { id: "activity", label: "Activity Log" },
               { id: "tools", label: "Site Tools & Quick Launch" },
+              { id: "growth", label: "Growth & Marketing" },
             ] as { id: AdminTab; label: string }[]
           ).map((t) => (
             <button
@@ -659,6 +825,47 @@ export function AdminDashboardClient({
            ================================================================ */}
         {tab === "orders" && (
           <div className="lp-admin-orders-layout">
+            {(() => {
+              const atRisk = orders
+                .map((o) => ({ o, m: morrStateFor(o) }))
+                .filter((x) => x.m.risk === "overdue" || x.m.risk === "due_soon")
+                .sort((a, b) => (a.m.daysRemaining ?? 0) - (b.m.daysRemaining ?? 0));
+              if (atRisk.length === 0) return null;
+              return (
+                <div className="lp-morr-banner">
+                  <h3>Ship-by obligations ({atRisk.length})</h3>
+                  <p>
+                    Under the FTC Mail Order Rule you must ship by the date you promised, or
+                    within 30 days of having both payment and the customer&rsquo;s files. If you
+                    cannot, the delay notice has to reach them <strong>before</strong> that date
+                    &mdash; afterwards your only option is a full refund within 7 working days,
+                    in cash, not store credit.
+                  </p>
+                  <ul>
+                    {atRisk.map(({ o, m }) => (
+                      <li key={o.folder}>
+                        <button
+                          type="button"
+                          className="lp-morr-ref"
+                          onClick={() => setSelectedFolder(o.folder)}
+                        >
+                          {o.reference}
+                        </button>{" "}
+                        <span className={`lp-morr-pill is-${m.risk}`}>{RISK_LABEL[m.risk]}</span>{" "}
+                        {o.customerName} &mdash; {m.message}
+                        {m.risk === "overdue" && (
+                          <em>
+                            {" "}
+                            Refund deadline if they do not consent:{" "}
+                            {new Date(refundDueBy(new Date().toISOString())).toLocaleDateString("en-US")}.
+                          </em>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })()}
             {/* LEFT: Order List */}
             <div className="lp-admin-panel">
               <div className="lp-admin-filter-row">
@@ -805,7 +1012,10 @@ export function AdminDashboardClient({
                         <div className="lp-admin-pipeline-head">
                           <div>
                             <span className="lp-admin-pipeline-label">
-                              Order Workflow Stage <small>(1 click auto-saves)</small>
+                              Order Workflow Stage{" "}
+                              <small>
+                                ({manualWorkflowMode ? "manual override unlocked" : "auto-advances on proof upload, approval & tracking"})
+                              </small>
                             </span>
                           </div>
                           <div className="lp-admin-pipeline-actions">
@@ -819,6 +1029,14 @@ export function AdminDashboardClient({
                                 Move to {nextStage.label}
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className={`lp-admin-cancel-pill${manualWorkflowMode ? " is-active" : ""}`}
+                              onClick={() => setManualWorkflowMode((m) => !m)}
+                              title="Unlock manual stage and payment status overrides"
+                            >
+                              {manualWorkflowMode ? "Lock Auto Mode" : "Manual Override"}
+                            </button>
                             <button
                               type="button"
                               className={`lp-admin-cancel-pill${normalizedDraft === "cancelled" ? " is-active" : ""}`}
@@ -844,11 +1062,14 @@ export function AdminDashboardClient({
                                 type="button"
                                 role="radio"
                                 aria-checked={isCurrent}
-                                disabled={savingOrder}
+                                disabled={savingOrder || !manualWorkflowMode}
                                 className={`lp-admin-step-btn${isCurrent ? " is-current" : ""}${
                                   isDone ? " is-done" : ""
                                 }`}
-                                onClick={() => handleQuickStatus(step.value)}
+                                style={!manualWorkflowMode ? { cursor: "default", opacity: isCurrent || isDone ? 1 : 0.72 } : undefined}
+                                onClick={() => {
+                                  if (manualWorkflowMode) handleQuickStatus(step.value);
+                                }}
                               >
                                 <span className="lp-admin-step-num">
                                   {isDone ? "✓" : `0${idx + 1}`}
@@ -862,39 +1083,98 @@ export function AdminDashboardClient({
                     );
                   })()}
 
-                  {/* 1-Click Deposit / Payment Status Pills (Auto-Saves) */}
+                  {/* Auto-Synced Deposit & Payment Status (manual pills shown only in Manual Override) */}
                   <div className="lp-admin-pay-strip">
-                    <span className="lp-admin-pipeline-label">
-                      Deposit &amp; Payment Status <small>(1 click auto-saves)</small>
-                    </span>
-                    <div className="lp-admin-pay-pills" role="radiogroup" aria-label="Deposit payment status">
-                      {DEPOSIT_STATUSES.map((s) => (
-                        <button
-                          key={s.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={draftDepositStatus === s.value}
-                          disabled={savingOrder}
-                          className={`lp-admin-pay-pill${
-                            draftDepositStatus === s.value ? " is-active" : ""
-                          }${s.value === "refunded" ? " is-danger" : ""}`}
-                          onClick={() => handleQuickDepositStatus(s.value)}
-                        >
-                          {s.label}
-                        </button>
-                      ))}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                      }}
+                    >
+                      <span className="lp-admin-pipeline-label" style={{ marginBottom: 0 }}>
+                        Deposit &amp; Payment Status{" "}
+                        <small>
+                          ({manualWorkflowMode ? "manual override unlocked" : "auto-synced with order milestones"})
+                        </small>
+                      </span>
+                      {!manualWorkflowMode && (
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                          <span
+                            className={`lp-admin-pay-pill is-active${
+                              draftDepositStatus === "refunded" ? " is-danger" : ""
+                            }`}
+                            style={{ cursor: "default" }}
+                          >
+                            {depositStatusLabel(draftDepositStatus)}
+                          </span>
+                          {draftDepositStatus !== "paid_in_full" &&
+                            draftDepositStatus !== "refunded" &&
+                            draftDepositStatus !== "fee_retained" && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-ghost"
+                                disabled={savingOrder}
+                                onClick={() => handleQuickDepositStatus("paid_in_full")}
+                              >
+                                Mark Balance Paid
+                              </button>
+                            )}
+                        </div>
+                      )}
                     </div>
+                    {manualWorkflowMode && (
+                      <div
+                        className="lp-admin-pay-pills"
+                        role="radiogroup"
+                        aria-label="Deposit payment status"
+                        style={{ marginTop: 10 }}
+                      >
+                        {DEPOSIT_STATUSES.map((s) => (
+                          <button
+                            key={s.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={draftDepositStatus === s.value}
+                            disabled={savingOrder}
+                            className={`lp-admin-pay-pill${
+                              draftDepositStatus === s.value ? " is-active" : ""
+                            }${s.value === "refunded" ? " is-danger" : ""}`}
+                            onClick={() => handleQuickDepositStatus(s.value)}
+                          >
+                            {s.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Tracking & Workshop Notes */}
                   <div className="lp-admin-notes-grid">
                     <label className="lp-field">
-                      <span>USPS / Carrier Tracking Number</span>
+                      <span>USPS / Carrier Tracking Number (auto-marks Shipped)</span>
                       <input
                         type="text"
                         value={draftTracking}
                         onChange={(e) => setDraftTracking(e.target.value)}
-                        placeholder="e.g. 9405 5112 0621 3849 1204 88"
+                        onBlur={() => {
+                          if (
+                            selectedOrder &&
+                            draftTracking.trim() &&
+                            draftTracking.trim() !== (selectedOrder.trackingNumber ?? "").trim()
+                          ) {
+                            handleSaveOrder();
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveOrder();
+                          }
+                        }}
+                        placeholder="Paste tracking # & press Enter to auto-ship..."
                       />
                     </label>
                     <label className="lp-field">
@@ -908,6 +1188,199 @@ export function AdminDashboardClient({
                     </label>
                   </div>
 
+                  {selectedOrder.cancellation ? (
+                    <div className="lp-cancel-record">
+                      <h3>Cancellation record</h3>
+                      <p className="lp-admin-sub">
+                        {new Date(selectedOrder.cancellation.at).toLocaleString("en-US")} &middot;
+                        cancelled by {selectedOrder.cancellation.by} at the{" "}
+                        {selectedOrder.cancellation.stage} stage
+                      </p>
+                      <dl className="lp-cancel-grid">
+                        <div>
+                          <dt>Refunded</dt>
+                          <dd>{money(selectedOrder.cancellation.refundAmount)}</dd>
+                        </div>
+                        <div>
+                          <dt>Fee retained</dt>
+                          <dd>{money(selectedOrder.cancellation.feeRetained)}</dd>
+                        </div>
+                        <div>
+                          <dt>Tax refunded</dt>
+                          <dd>{money(selectedOrder.cancellation.taxRefunded)}</dd>
+                        </div>
+                        <div>
+                          <dt>Method</dt>
+                          <dd>{selectedOrder.cancellation.method || "—"}</dd>
+                        </div>
+                      </dl>
+                      {selectedOrder.cancellation.reason && (
+                        <p className="lp-admin-sub">{selectedOrder.cancellation.reason}</p>
+                      )}
+                      <p className="lp-admin-sub lp-morr-fine">
+                        Terms accepted at order time:{" "}
+                        <code>{selectedOrder.termsVersion ?? "not recorded"}</code>
+                      </p>
+                    </div>
+                  ) : cancelOpen ? (
+                    <div className="lp-cancel-record">
+                      <h3>Record a cancellation</h3>
+                      <div className="lp-cancel-form">
+                        <label>
+                          <span>Cancelled by</span>
+                          <select
+                            value={cancelDraft.by}
+                            onChange={(e) =>
+                              setCancelDraft({
+                                ...cancelDraft,
+                                by: e.target.value as "customer" | "workshop",
+                              })
+                            }
+                          >
+                            <option value="customer">Customer</option>
+                            <option value="workshop">Workshop</option>
+                          </select>
+                        </label>
+                        <label>
+                          <span>Stage</span>
+                          <select
+                            value={cancelDraft.stage}
+                            onChange={(e) => setCancelDraft({ ...cancelDraft, stage: e.target.value })}
+                          >
+                            <option>before proof</option>
+                            <option>after proof sent</option>
+                            <option>after proof approved</option>
+                            <option>after engraving started</option>
+                          </select>
+                        </label>
+                        <label>
+                          <span>Refund $</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={cancelDraft.refundAmount}
+                            onChange={(e) =>
+                              setCancelDraft({ ...cancelDraft, refundAmount: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span>Fee kept $</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={cancelDraft.feeRetained}
+                            onChange={(e) =>
+                              setCancelDraft({ ...cancelDraft, feeRetained: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span>Tax refunded $</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={cancelDraft.taxRefunded}
+                            onChange={(e) =>
+                              setCancelDraft({ ...cancelDraft, taxRefunded: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span>Refund method</span>
+                          <input
+                            type="text"
+                            placeholder="Venmo, check, cash…"
+                            value={cancelDraft.method}
+                            onChange={(e) => setCancelDraft({ ...cancelDraft, method: e.target.value })}
+                          />
+                        </label>
+                        <label className="lp-cancel-wide">
+                          <span>Reason</span>
+                          <input
+                            type="text"
+                            placeholder="What the customer said, in their words"
+                            value={cancelDraft.reason}
+                            onChange={(e) => setCancelDraft({ ...cancelDraft, reason: e.target.value })}
+                          />
+                        </label>
+                      </div>
+                      <p className="lp-admin-sub lp-morr-fine">
+                        A retained cancellation fee is not taxable gross receipts, and the sales
+                        tax on it should go back to the customer in full (86 Ill. Adm. Code
+                        130.401(b)). Refunds you deduct on the return for the period you actually
+                        refund in.
+                      </p>
+                      <div className="lp-admin-action-bar" style={{ marginTop: 10 }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => saveCancellation(selectedOrder.folder)}
+                          disabled={savingOrder}
+                        >
+                          {savingOrder ? "Saving…" : "Save cancellation record"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={() => setCancelOpen(false)}
+                        >
+                          Never mind
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {(() => {
+                    const m = morrStateFor(selectedOrder);
+                    return (
+                      <div className="lp-morr-order">
+                        <div className="lp-morr-order-head">
+                          <span className={`lp-morr-pill is-${m.risk}`}>{RISK_LABEL[m.risk]}</span>
+                          <strong>
+                            {m.shipBy
+                              ? `Ship by ${new Date(m.shipBy).toLocaleDateString("en-US")}`
+                              : "No ship-by date yet"}
+                          </strong>
+                          {m.noticesSent > 0 && (
+                            <span className="lp-admin-sub">
+                              {m.noticesSent} delay notice{m.noticesSent === 1 ? "" : "s"} on file
+                            </span>
+                          )}
+                        </div>
+                        <p className="lp-admin-sub">{m.message}</p>
+                        {m.clockStarted && m.risk !== "shipped" && (
+                          <div className="lp-admin-action-bar" style={{ marginTop: 8 }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-ghost"
+                              onClick={() => recordDelayNotice(selectedOrder.folder, 14)}
+                              disabled={savingOrder}
+                            >
+                              Record delay notice (+14 days)
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-ghost"
+                              onClick={() => recordDelayNotice(selectedOrder.folder, 30)}
+                              disabled={savingOrder}
+                            >
+                              +30 days
+                            </button>
+                          </div>
+                        )}
+                        <p className="lp-admin-sub lp-morr-fine">
+                          A delay of 30 days or less: silence counts as consent. Longer than 30
+                          days, or indefinite: the order cancels unless they agree. Send the
+                          notice from the Transactional Emails tab, then record it here.
+                        </p>
+                      </div>
+                    );
+                  })()}
+
                   <div className="lp-admin-action-bar">
                     <button
                       type="button"
@@ -917,6 +1390,15 @@ export function AdminDashboardClient({
                     >
                       {savingOrder ? "Saving..." : "Save Tracking & Notes"}
                     </button>
+                    {!selectedOrder.cancellation && !cancelOpen && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => setCancelOpen(true)}
+                      >
+                        Cancel &amp; refund…
+                      </button>
+                    )}
                     <a
                       className="btn btn-sm btn-ghost"
                       href={`mailto:${selectedOrder.email}?subject=${encodeURIComponent(
@@ -976,7 +1458,7 @@ export function AdminDashboardClient({
                         <div key={item.lineId || idx} className="lp-admin-item-card">
                           {item.image && (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={item.image} alt={item.productName} className="lp-admin-item-img" />
+                            <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-admin-item-img" />
                           )}
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div className="lp-admin-item-head">
@@ -1013,6 +1495,17 @@ export function AdminDashboardClient({
                                     <span>Clay Measurement:</span>{" "}
                                     <strong>{item.personalization.pawMeasurement}</strong>
                                   </div>
+                                )}
+                                {item.personalization.petName && (
+                                  <CutFileButton
+                                    reference={selectedOrder.reference}
+                                    petName={item.personalization.petName}
+                                    dates={item.personalization.dates}
+                                    line={item.personalization.engravingNote}
+                                    pawMeasurement={item.personalization.pawMeasurement}
+                                    productSlug={item.productSlug}
+                                    variantLabel={item.variantLabel}
+                                  />
                                 )}
                               </div>
                             )}
@@ -1101,7 +1594,7 @@ export function AdminDashboardClient({
                             >
                               {file.isImage ? (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={file.url} alt={file.name} />
+                                <img decoding="async" loading="lazy" src={file.url} alt={file.name} />
                               ) : (
                                 <span className="lp-admin-file-pdf">
                                   {file.isPdf ? "PDF" : "FILE"}
@@ -1191,7 +1684,7 @@ export function AdminDashboardClient({
                     >
                       {file.isImage ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={file.url} alt={file.name} />
+                        <img decoding="async" loading="lazy" src={file.url} alt={file.name} />
                       ) : (
                         <span className="lp-admin-file-pdf">{file.isPdf ? "PDF" : "FILE"}</span>
                       )}
@@ -1241,7 +1734,87 @@ export function AdminDashboardClient({
            ================================================================ */}
         {tab === "emails" && (
           <div className="lp-admin-panel">
-            <EmailPreviewStudio emails={sampleEmails} embedded />
+            <h2>Transactional vs commercial</h2>
+            <p className="lp-admin-sub" style={{ marginBottom: 14, maxWidth: "72ch" }}>
+              CAN-SPAM goes by an email&rsquo;s primary purpose. Order and shipping mail is
+              transactional and needs only truthful routing information &mdash; but drop one
+              promotional paragraph into it and the whole message becomes commercial, which needs
+              an opt-out link and your postal address. Penalties run to $53,088 per email. The
+              practical rule: keep upsells out of order mail.
+            </p>
+
+            <table className="inv-table" style={{ marginBottom: 28 }}>
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th>When it goes</th>
+                  <th>Class</th>
+                  <th>Built?</th>
+                </tr>
+              </thead>
+              <tbody>
+                {EMAIL_PLAN.map((e) => {
+                  const c = classifyEmail(e.id);
+                  return (
+                    <tr key={e.id}>
+                      <td>
+                        {e.name}
+                        {e.required === "ftc" && (
+                          <span className="lp-est" title="Required by the FTC Mail Order Rule">
+                            required
+                          </span>
+                        )}
+                      </td>
+                      <td className="lp-admin-sub">{e.when}</td>
+                      <td>
+                        <span className={`lp-morr-pill is-${c.kind === "commercial" ? "due_soon" : "on_track"}`}>
+                          {c.kind}
+                        </span>
+                        {c.needsUnsubscribe && (
+                          <span className="lp-admin-sub"> opt-out + address</span>
+                        )}
+                      </td>
+                      <td className={e.built ? "inv-ok" : "inv-warn"}>
+                        {e.built ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEmailId(e.id as EmailTemplateId);
+                              document
+                                .getElementById("lp-admin-email-previews")
+                                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                            }}
+                            style={{
+                              appearance: "none",
+                              background: "none",
+                              border: 0,
+                              padding: 0,
+                              color: "inherit",
+                              font: "inherit",
+                              cursor: "pointer",
+                              textDecoration: "underline",
+                              textUnderlineOffset: 3,
+                            }}
+                          >
+                            Yes &middot; Preview
+                          </button>
+                        ) : (
+                          "Not yet"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            <h2 id="lp-admin-email-previews">Previews</h2>
+            <EmailPreviewStudio
+              emails={sampleEmails}
+              embedded
+              selectedId={selectedEmailId}
+              onSelectId={setSelectedEmailId}
+            />
           </div>
         )}
 
@@ -1561,7 +2134,7 @@ export function AdminDashboardClient({
                       className={`lp-admin-catalog-row${ov.enabled === false ? " is-disabled" : ""}`}
                     >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={prod.image} alt={prod.name} className="lp-admin-item-img" />
+                    <img decoding="async" loading="lazy" src={prod.image} alt={prod.name} className="lp-admin-item-img" />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="lp-admin-item-head">
                         <strong>{prod.name}</strong>
@@ -1685,7 +2258,7 @@ export function AdminDashboardClient({
                                         }
                                       >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={l.m.image} alt={l.m.name} className="lp-bom-thumb" />
+                                        <img decoding="async" loading="lazy" src={l.m.image} alt={l.m.name} className="lp-bom-thumb" />
                                       </button>
                                     )}
                                     <span>{l.m.name}</span>
@@ -1758,12 +2331,303 @@ export function AdminDashboardClient({
         )}
 
         {/* ================================================================
+            TAB: SALES TAX
+           ================================================================ */}
+        {tab === "tax" && (
+          <div className="lp-admin-panel">
+            <h2>Sales Tax</h2>
+            <p className="lp-admin-sub" style={{ marginBottom: 18, maxWidth: "72ch" }}>
+              You sell from Schaumburg and ship from Schaumburg, so Illinois uses{" "}
+              <strong style={{ color: "var(--on-bg)" }}>origin sourcing</strong>: you charge your
+              own location&rsquo;s rate, not the buyer&rsquo;s. These are the figures that go on
+              Form ST-1.
+            </p>
+
+            {(() => {
+              const r = rateOn(new Date().toISOString());
+              const months = summarizeByMonth(orders);
+              const states = summarizeByState(orders);
+              return (
+                <>
+                  <div className="inv-bar" style={{ marginTop: 0 }}>
+                    <div className="inv-stat">
+                      <span>Rate today</span>
+                      <strong>{r.combined.toFixed(2)}%</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>State</span>
+                      <strong>{r.state.toFixed(2)}%</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>Cook County</span>
+                      <strong>{r.county.toFixed(2)}%</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>Schaumburg</span>
+                      <strong>{r.municipal.toFixed(2)}%</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>NITA transit</span>
+                      <strong>{r.transit.toFixed(2)}%</strong>
+                    </div>
+                  </div>
+                  <p className="lp-admin-sub" style={{ marginTop: 10 }}>
+                    In effect since {r.from} &middot; {r.note} Verify your exact address in the
+                    MyTax Illinois Tax Rate Finder &mdash; the Village website still lists the old
+                    10%.
+                  </p>
+
+                  <h3 style={{ marginTop: 30 }}>By filing period</h3>
+                  <p className="lp-admin-sub" style={{ marginBottom: 12, maxWidth: "70ch" }}>
+                    Tax follows the money, so the right-hand columns show what was actually
+                    received and the tax on it. Orders still awaiting a deposit contribute
+                    nothing yet.
+                  </p>
+                  {months.length === 0 ? (
+                    <p className="lp-admin-sub">No orders to report yet.</p>
+                  ) : (
+                    <table className="inv-table">
+                      <thead>
+                        <tr>
+                          <th>Period</th>
+                          <th>Orders</th>
+                          <th>Gross</th>
+                          <th>Nontaxable shipping</th>
+                          <th>Out of state</th>
+                          <th>Taxable</th>
+                          <th>Tax if all collected</th>
+                          <th>Received</th>
+                          <th>Tax on receipts</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {months.map((m) => (
+                          <tr key={m.label}>
+                            <td>{m.label}</td>
+                            <td>{m.orders}</td>
+                            <td>{money(m.grossReceipts)}</td>
+                            <td>{money(m.nontaxableShipping)}</td>
+                            <td>{money(m.outOfStateSales)}</td>
+                            <td>{money(m.taxableReceipts)}</td>
+                            <td>{money(m.taxDue)}</td>
+                            <td>{money(m.receivedThisPeriod)}</td>
+                            <td>
+                              <strong>{money(m.taxOnReceipts)}</strong>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+
+                  <h3 style={{ marginTop: 30 }}>By destination</h3>
+                  <p className="lp-admin-sub" style={{ marginBottom: 12, maxWidth: "70ch" }}>
+                    Deliveries outside Illinois are not subject to Illinois ROT. You will not owe
+                    tax in another state until you pass its economic-nexus threshold, typically
+                    $100,000 of sales into that state &mdash; but keep the totals to evidence the
+                    exemption and to notice if you grow into one.
+                  </p>
+                  {states.length === 0 ? (
+                    <p className="lp-admin-sub">No orders yet.</p>
+                  ) : (
+                    <table className="inv-table">
+                      <thead>
+                        <tr>
+                          <th>Destination</th>
+                          <th>Orders</th>
+                          <th>Sales</th>
+                          <th>Illinois ROT?</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {states.map((st) => (
+                          <tr key={st.state}>
+                            <td>{st.state}</td>
+                            <td>{st.orders}</td>
+                            <td>{money(st.sales)}</td>
+                            <td className={st.state.startsWith("IL") ? "" : "inv-ok"}>
+                              {st.state.startsWith("IL") ? "Yes" : "No — out of state"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+
+                  <h3 style={{ marginTop: 30 }}>Per order</h3>
+                  {orders.length === 0 ? (
+                    <p className="lp-admin-sub">No orders yet.</p>
+                  ) : (
+                    <table className="inv-table">
+                      <thead>
+                        <tr>
+                          <th>Order</th>
+                          <th>Fulfilment</th>
+                          <th>Goods</th>
+                          <th>Shipping</th>
+                          <th>Rate</th>
+                          <th>Tax on deposit</th>
+                          <th>Tax on balance</th>
+                          <th>Total tax</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orders.map((o) => {
+                          const t = taxForOrder(o);
+                          return (
+                            <tr key={o.folder}>
+                              <td>{o.reference}</td>
+                              <td>{o.fulfillment === "pickup" ? "Pickup" : `Ship ${t.destinationState}`}</td>
+                              <td>{money(t.taxableBase)}</td>
+                              <td>
+                                {money(t.shippingCost)}
+                                {t.shippingCost > 0 && !t.shippingTaxable && (
+                                  <span className="lp-est" title={t.shippingReason}>
+                                    exempt
+                                  </span>
+                                )}
+                              </td>
+                              <td>{t.taxable ? `${t.rate.toFixed(2)}%` : "—"}</td>
+                              <td>{money(t.taxDueOnDeposit)}</td>
+                              <td>{money(t.taxDueOnBalance)}</td>
+                              <td>
+                                <strong>{money(t.totalTax)}</strong>
+                                {!t.taxable && (
+                                  <span className="lp-admin-sub"> {t.exemptReason}</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+
+                  <div className="lp-tax-note">
+                    <strong>Two things to settle with a CPA.</strong>
+                    <p>
+                      <strong>Deposits.</strong> 86 Ill. Adm. Code 130.430 includes a payment in
+                      the measure of tax when it is received, provided the buyer has made a
+                      binding commitment and the goods are &ldquo;identified to the
+                      contract&rdquo;. Whether a piece you have not made yet is identified is the
+                      open question. This dashboard assumes tax is due on the deposit, because
+                      over-collecting means refunding a customer and under-collecting means
+                      penalties plus eating the tax. A Private Letter Ruling from IDOR would be
+                      binding on them.
+                    </p>
+                    <p>
+                      <strong>Shipping.</strong> Treated as nontaxable here on the basis that it
+                      is separately stated, Schaumburg pickup is a real alternative, and you
+                      charge no more than actual cost (86 Ill. Adm. Code 130.415). If you ever
+                      mark shipping up, that breaks and it becomes taxable.
+                    </p>
+                    <p>
+                      Keep records for <strong>3.5 years after filing</strong> &mdash; the penalty
+                      is $1,000 for a first failure and $3,000 for each one after.
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ================================================================
+            TAB: ACTIVITY LOG
+           ================================================================ */}
+        {tab === "activity" && (
+          <div className="lp-admin-panel">
+            <h2>Activity Log</h2>
+            <p className="lp-admin-sub" style={{ marginBottom: 14, maxWidth: "70ch" }}>
+              Written by the server and append-only &mdash; nothing here can be edited from this
+              screen. This is what proves when a proof was approved, when an order shipped and
+              who signed in, if a customer disputes a charge months from now.
+            </p>
+            <div className="lp-admin-filter-row" style={{ marginBottom: 16 }}>
+              <input
+                type="search"
+                className="lp-admin-input"
+                placeholder="Filter by order #, file name or action..."
+                value={auditQuery}
+                onChange={(e) => setAuditQuery(e.target.value)}
+              />
+              <span className="lp-admin-sub">
+                {auditLoading ? "Loading…" : `${auditEntries.length} entries`}
+              </span>
+            </div>
+
+            {auditEntries.length === 0 && !auditLoading ? (
+              <p className="lp-admin-sub">
+                Nothing logged yet. Change an order status or sign out and back in, and entries
+                will appear here.
+              </p>
+            ) : (
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Change</th>
+                    <th>From</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditEntries.map((e, i) => (
+                    <tr key={`${e.at}-${i}`}>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {new Date(e.at).toLocaleString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td>
+                        <code className="lp-audit-action">{e.action}</code>
+                      </td>
+                      <td>{e.target ?? "—"}</td>
+                      <td>
+                        {e.from || e.to
+                          ? `${e.from ?? "?"} → ${e.to ?? "?"}`
+                          : (e.detail ?? "—")}
+                      </td>
+                      <td className="lp-admin-sub">{e.ip || "local"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
+        {/* ================================================================
             TAB 5: SITE TOOLS & QUICK LAUNCH
            ================================================================ */}
+        {tab === "growth" && <GrowthPlaybook />}
+
         {tab === "tools" && (
           <div className="lp-admin-settings-grid">
             <div className="lp-admin-panel">
               <h2>Account &amp; Session Controls</h2>
+              <div className="lp-admin-action-bar" style={{ marginTop: 0, marginBottom: 16 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={async () => {
+                    await fetch("/api/admin/logout", { method: "POST" });
+                    window.location.href = "/admin/login";
+                  }}
+                >
+                  Sign out of admin
+                </button>
+                <PawLink href="/admin/inventory" className="btn btn-sm btn-ghost">
+                  Inventory &amp; reorder alerts
+                </PawLink>
+                <PawLink href="/admin/laser" className="btn btn-sm btn-ghost">
+                  Laser Bench (Ray5)
+                </PawLink>
+              </div>
               <p className="lp-admin-sub" style={{ marginBottom: 14 }}>
                 Current session:{" "}
                 <strong style={{ color: "var(--on-bg)" }}>
@@ -1822,7 +2686,96 @@ export function AdminDashboardClient({
             </div>
 
             <div className="lp-admin-panel">
-              <h2>Brand, Email &amp; Workshop Studios</h2>
+              <h2>Data, Retention &amp; Backups</h2>
+              <p className="lp-admin-sub" style={{ marginBottom: 14, maxWidth: "70ch" }}>
+                Financial records are kept and personal files are purged, deliberately on
+                separate clocks &mdash; so honouring a deletion request never destroys tax
+                evidence.
+              </p>
+
+              <div className="lp-admin-action-bar" style={{ marginTop: 0, marginBottom: 18 }}>
+                <a className="btn btn-sm btn-primary" href="/api/admin/export?kind=orders">
+                  Export orders CSV
+                </a>
+                <a className="btn btn-sm btn-ghost" href="/api/admin/export?kind=customers">
+                  Export customers CSV
+                </a>
+                <a className="btn btn-sm btn-ghost" href="/api/admin/export?kind=tax">
+                  Export sales-tax report
+                </a>
+              </div>
+
+              {sys && (
+                <>
+                  <div className="inv-bar" style={{ marginTop: 0 }}>
+                    <div className="inv-stat">
+                      <span>Next.js</span>
+                      <strong>{sys.versions.next}</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>React</span>
+                      <strong>{sys.versions.react}</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>Customer files</span>
+                      <strong>{sys.storage.orderFiles}</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>Storage used</span>
+                      <strong>{(sys.storage.orderBytes / 1048576).toFixed(1)} MB</strong>
+                    </div>
+                    <div className="inv-stat">
+                      <span>Files due to purge</span>
+                      <strong className={sys.retention.purgeDue.length ? "inv-warn" : "inv-ok"}>
+                        {sys.retention.purgeDue.length}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <p className="lp-admin-sub" style={{ marginTop: 10 }}>
+                    Dependencies last updated{" "}
+                    {sys.dependenciesUpdatedAt
+                      ? new Date(sys.dependenciesUpdatedAt).toLocaleDateString("en-US")
+                      : "unknown"}
+                    . Terms version <code>{sys.termsVersion}</code>. Keeping Next.js and React
+                    current is the single highest-value security habit here &mdash; both had
+                    actively exploited holes in 2025.
+                  </p>
+
+                  {sys.retention.purgeDue.length > 0 && (
+                    <div className="lp-tax-note" style={{ marginTop: 18 }}>
+                      <strong>Files past the {sys.retention.fileRetentionDays}-day window</strong>
+                      <p>
+                        These orders completed more than {sys.retention.fileRetentionDays} days
+                        ago and still hold customer uploads. Deleting them shrinks what a breach
+                        would expose &mdash; but check first that no remake is pending, because a
+                        lost piece has to be remade from the original files.
+                      </p>
+                      <ul style={{ margin: "10px 0 0", paddingLeft: 18 }}>
+                        {sys.retention.purgeDue.map((d) => (
+                          <li key={d.folder} className="lp-admin-sub">
+                            {d.reference} &mdash; {d.files} file{d.files === 1 ? "" : "s"}, overdue
+                            by {d.overdueBy} days
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <h3 style={{ marginTop: 24, marginBottom: 8 }}>What is not automated yet</h3>
+                  <p className="lp-admin-sub" style={{ maxWidth: "70ch" }}>
+                    Backups need somewhere to go, so they cannot be set up from in here. Put a
+                    nightly copy of <code>.orders/</code>, <code>.admin/</code> and{" "}
+                    <code>.inventory/</code> somewhere that is <strong>not</strong> this server
+                    and not the same cloud account &mdash; an attacker who gets in can delete
+                    backups stored alongside production. Then restore one into a scratch folder
+                    every few months, because a backup nobody has restored is a guess. A paw
+                    print may be the only copy that exists anywhere.
+                  </p>
+                </>
+              )}
+
+              <h2 style={{ marginTop: 32 }}>Brand, Email &amp; Workshop Studios</h2>
               <div className="lp-admin-links-grid">
                 {[
                   { href: "/depth-lab", title: "Depth & Shadow Lab", desc: "8 lighting, bevel, debossed paw & depth presets" },
@@ -1843,6 +2796,7 @@ export function AdminDashboardClient({
             </div>
           </div>
         )}
+        {tab === "packaging" && <AdminPackagingTab />}
       </div>
 
       {/* Full-Size File / Image Lightbox Modal */}
@@ -1883,7 +2837,7 @@ export function AdminDashboardClient({
             <div className="lp-admin-lightbox-body">
               {lightboxFile.isImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={lightboxFile.url} alt={lightboxFile.name} />
+                <img decoding="async" loading="lazy" src={lightboxFile.url} alt={lightboxFile.name} />
               ) : lightboxFile.isPdf ? (
                 <iframe src={lightboxFile.url} title={lightboxFile.name} />
               ) : (

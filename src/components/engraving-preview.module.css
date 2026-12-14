@@ -1,0 +1,1325 @@
+.frame {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--yellow);
+}
+
+/* ---------- Studio Top Bar ---------- */
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.topLeft,
+.topRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  background: var(--yellow);
+  flex: none;
+}
+
+.surfaceTitle {
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-bg);
+}
+
+.activeSummary {
+  font-family: var(--display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.resetBtn {
+  appearance: none;
+  padding: 3px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--on-bg-soft);
+  font-family: var(--display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.resetBtn:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+/* ---------- Photorealistic Blank Stage ---------- */
+.stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background-color: #1c1f1e;
+  background-image: url("/images/wrap-papers/wrap-05-charcoal-woodgrain.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 50px 56px 46px 42px;
+  box-sizing: border-box;
+  min-height: 360px;
+}
+
+.stageRound {
+  padding: 0;
+  aspect-ratio: 1 / 1;
+  max-height: 430px;
+  min-height: 0;
+}
+
+.stageRect {
+  aspect-ratio: 4 / 3;
+}
+
+.pieceScaler {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pieceScalerRound {
+  position: absolute;
+  inset: 0;
+}
+
+/* True-to-shape physical plaque/board container hugging exact W:H ratio */
+.shapedAnchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  transition: width 240ms ease, height 240ms ease, aspect-ratio 240ms ease;
+}
+
+.scaleScene {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  transition: width 240ms ease, height 240ms ease;
+}
+
+.scalePieceSlot {
+  position: absolute;
+  overflow: visible;
+  container-type: inline-size;
+  transition: left 240ms ease, top 240ms ease, width 240ms ease, height 240ms ease;
+}
+
+/* Real Nano Banana overhead studio cutout (tags, ornaments, maple/walnut discs, suncatchers) */
+.cutoutPlaque {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  container-type: inline-size;
+}
+
+.cutoutBlankImg {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.56))
+    drop-shadow(0 3px 6px rgba(0, 0, 0, 0.42));
+}
+
+.cutoutBlankBottom {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+}
+
+.cutoutBlankTop {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: auto;
+}
+
+.cutoutBlankFill {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* ---------- 3-Layer Interactive Collar Holder Board (Back Wood + Inset Frame Wood + Brass Hook/Collar PNG) ---------- */
+.collarBoardRoot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  container-type: inline-size;
+}
+
+.collarBoardBase {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.62),
+    0 5px 12px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 232, 200, 0.22),
+    inset 0 -2px 4px rgba(10, 5, 2, 0.56);
+}
+
+.collarBoardInsetFrame {
+  position: absolute;
+  inset: 3.4%;
+  padding: 2.6%;
+  box-sizing: border-box;
+  box-shadow:
+    0 2px 5px rgba(14, 8, 3, 0.52),
+    0 1px 2px rgba(14, 8, 3, 0.42),
+    inset 0 1px 0 rgba(255, 248, 232, 0.38);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.collarBoardInnerFace {
+  width: 100%;
+  height: 100%;
+  box-shadow:
+    inset 0 2px 6px rgba(18, 10, 4, 0.44),
+    inset 0 0 0 1px rgba(28, 16, 6, 0.34);
+}
+
+.collarHookHardwareImg {
+  position: absolute;
+  left: 50%;
+  top: 52.5%;
+  transform: translateX(-46%);
+  width: 47.5%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+  filter:
+    drop-shadow(0 8px 12px rgba(0, 0, 0, 0.54))
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.38));
+}
+
+/* ---------- Independent Dual Wood Swatches & Textures for Engraving Studio ---------- */
+.woodPickerBar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.woodPickerGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dualWoodOuter {
+  padding: 12px;
+  box-sizing: border-box;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.6),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 224, 185, 0.22),
+    inset 0 -2px 3px rgba(15, 8, 3, 0.55);
+}
+
+.dualWoodInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-shadow:
+    inset 0 2px 6px rgba(24, 14, 6, 0.34),
+    inset 0 0 0 1px rgba(42, 24, 10, 0.28);
+}
+
+.dualWoodFull {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.woodWalnut {
+  background-image:
+    linear-gradient(rgba(130, 86, 48, 0.26), rgba(112, 70, 36, 0.3)),
+    url("/images/engraving-blanks/grain-walnut.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: soft-light, normal;
+}
+
+.woodBirch {
+  background-image: url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+}
+
+.woodMaple {
+  background-image:
+    linear-gradient(rgba(255, 249, 238, 0.34), rgba(252, 244, 228, 0.28)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: screen, normal;
+}
+
+.woodOak {
+  background-image:
+    linear-gradient(rgba(208, 154, 88, 0.44), rgba(190, 134, 68, 0.48)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.woodCherry {
+  background-image:
+    linear-gradient(rgba(156, 74, 44, 0.62), rgba(128, 52, 28, 0.68)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.woodCharcoal {
+  background-image:
+    linear-gradient(rgba(40, 44, 42, 0.84), rgba(24, 28, 26, 0.88)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.woodEspresso {
+  background-image:
+    linear-gradient(rgba(38, 22, 14, 0.62), rgba(26, 14, 8, 0.72)),
+    url("/images/engraving-blanks/grain-walnut.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+/* ---------- Live Composable Wood Surfaces (Independent Frame Wood + Back Wood) ---------- */
+.woodWalnut {
+  background-image: url("/images/engraving-blanks/grain-walnut.jpg");
+  background-size: cover;
+  background-position: center;
+}
+
+.woodBirch {
+  background-image: url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+}
+
+.woodMaple {
+  background-image:
+    linear-gradient(rgba(255, 249, 238, 0.34), rgba(252, 244, 228, 0.28)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: screen, normal;
+}
+
+.woodOak {
+  background-image:
+    linear-gradient(rgba(202, 146, 78, 0.48), rgba(182, 124, 58, 0.52)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.woodCherry {
+  background-image:
+    linear-gradient(rgba(150, 68, 38, 0.64), rgba(122, 48, 24, 0.7)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.woodCharcoal {
+  background-image:
+    linear-gradient(140deg, rgba(36, 40, 38, 0.86), rgba(18, 20, 19, 0.92)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.woodEspresso {
+  background-image:
+    linear-gradient(rgba(38, 22, 14, 0.62), rgba(24, 13, 7, 0.72)),
+    url("/images/engraving-blanks/grain-walnut.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.woodFrameOuter {
+  padding: 12px;
+  box-sizing: border-box;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.6),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 224, 185, 0.22),
+    inset 0 -2px 3px rgba(15, 8, 3, 0.55);
+}
+
+.woodFrameInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-shadow:
+    inset 0 2px 6px rgba(24, 14, 6, 0.38),
+    inset 0 0 0 1px rgba(42, 24, 10, 0.3);
+}
+
+/* Collar Holder Board: 3-Layer Real Wood + Raised Inset Border + Nano Banana Hook & Collar Overlay */
+.collarBoardWrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  container-type: inline-size;
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.62),
+    0 5px 12px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 232, 202, 0.22),
+    inset 0 -2px 4px rgba(14, 7, 3, 0.56);
+}
+
+.collarBoardInsetFrame {
+  position: absolute;
+  inset: 3.4%;
+  padding: 2.9%;
+  box-sizing: border-box;
+  z-index: 1;
+  box-shadow:
+    0 2px 5px rgba(12, 6, 2, 0.45),
+    inset 0 1px 0 rgba(255, 248, 232, 0.36),
+    inset 0 -1px 2px rgba(16, 8, 3, 0.42);
+}
+
+.collarBoardInsetInner {
+  width: 100%;
+  height: 100%;
+  box-shadow:
+    inset 0 2px 6px rgba(16, 8, 3, 0.44),
+    inset 0 0 0 1px rgba(24, 12, 4, 0.26);
+}
+
+.collarHookHardwareImg {
+  position: absolute;
+  left: 50%;
+  top: 52.5%;
+  transform: translateX(-50%);
+  width: 47.5%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.52))
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.38));
+}
+
+.scalePropSlot {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 200ms ease, transform 240ms ease;
+}
+
+.scalePropImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.52))
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.36));
+}
+
+.scalePropCaption {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -17px;
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(237, 228, 214, 0.72);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.scaleToggleBtn {
+  appearance: none;
+  padding: 3px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--on-bg-soft);
+  font-family: var(--display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.scaleToggleBtn:hover {
+  border-color: rgba(184, 146, 74, 0.7);
+  color: var(--on-bg);
+}
+
+.scaleToggleBtnActive {
+  border-color: rgba(184, 146, 74, 0.72);
+  background: rgba(184, 146, 74, 0.16);
+  color: var(--yellow);
+}
+
+.roundDiscPlaque {
+  border-radius: 50% !important;
+  padding: 0 !important;
+  box-shadow:
+    0 14px 28px rgba(0, 0, 0, 0.58),
+    inset 0 0 0 2px rgba(255, 240, 210, 0.18),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.42);
+}
+
+.shapedPlaque {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  box-shadow:
+    0 18px 34px rgba(0, 0, 0, 0.56),
+    0 5px 12px rgba(0, 0, 0, 0.42);
+  container-type: inline-size;
+}
+
+/* Material-authentic outer frame / edge finishes */
+.edgePaleWood {
+  padding: 12px;
+  box-sizing: border-box;
+  background-image: url("/images/engraving-blanks/grain-walnut.jpg") !important;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.6),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 224, 185, 0.22),
+    inset 0 -2px 3px rgba(15, 8, 3, 0.55);
+}
+
+.edgePaleWoodInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-image: url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    inset 0 2px 6px rgba(24, 14, 6, 0.34),
+    inset 0 0 0 1px rgba(42, 24, 10, 0.28);
+}
+
+.edgeWalnut {
+  box-shadow:
+    0 18px 34px rgba(0, 0, 0, 0.58),
+    inset 0 0 0 2px rgba(255, 222, 182, 0.12),
+    inset 0 0 18px rgba(16, 8, 3, 0.45);
+}
+
+.edgeSlate {
+  box-shadow:
+    0 18px 34px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 3px rgba(14, 16, 17, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.edgeMetal {
+  border-radius: 3px;
+  box-shadow:
+    0 16px 30px rgba(0, 0, 0, 0.56),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.2),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.edgeLeather {
+  border-radius: 8px;
+  box-shadow:
+    0 16px 30px rgba(0, 0, 0, 0.56),
+    inset 0 0 0 2px rgba(40, 18, 6, 0.45);
+}
+
+.edgeLeather::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1.5px dashed rgba(240, 210, 172, 0.42);
+  border-radius: 5px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.blankPhoto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+/* ---------- Architectural Dimension Callout Lines (hugging exact piece edges) ---------- */
+.dimTop {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 100%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.dimTopRound {
+  bottom: auto;
+  top: 5.5%;
+  left: 16%;
+  right: 16%;
+}
+
+.dimLineH {
+  flex: 1 1 0;
+  height: 1px;
+  background: rgba(184, 146, 74, 0.72);
+  position: relative;
+}
+
+.dimLineHLeft::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -4px;
+  width: 1px;
+  height: 9px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimLineHRight::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 1px;
+  height: 9px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimPill {
+  padding: 2px 8px;
+  background: rgba(24, 28, 26, 0.92);
+  border: 1px solid rgba(184, 146, 74, 0.55);
+  font-family: var(--display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dimRight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 12px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.dimLineV {
+  flex: 1 1 0;
+  width: 1px;
+  background: rgba(184, 146, 74, 0.72);
+  position: relative;
+}
+
+.dimLineVTop::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 9px;
+  height: 1px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimLineVBot::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -4px;
+  width: 9px;
+  height: 1px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimPillV {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 7px 3px;
+  background: rgba(24, 28, 26, 0.9);
+  border: 1px solid rgba(184, 146, 74, 0.55);
+  font-family: var(--display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Live Physical Spec Bar ---------- */
+.measureBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 8px 14px;
+  background: #191d1b;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--on-bg-soft);
+}
+
+.measureBar strong {
+  color: var(--on-bg);
+  font-weight: 600;
+}
+
+.measureBadge {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+.engraveZone {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.zoneRect {
+  padding: 8% 9%;
+}
+
+.zoneWide {
+  padding: 4% 8%;
+}
+
+.zoneRound {
+  padding: 30% 19% 16%;
+}
+
+.isPlaceholder {
+  opacity: 0.72;
+}
+
+.symbolWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  opacity: 0.92;
+  flex: none;
+}
+
+.pawIcon {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.engraveName {
+  line-height: 0.98;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.engraveNameRaised {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  mix-blend-mode: normal !important;
+  padding: 0 0.08em;
+}
+
+.zoneRaisedOverride {
+  mix-blend-mode: normal !important;
+}
+
+/* Raised 3D Wood Lettering Bar */
+.letteringBar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 14px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.letteringHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.letteringHint {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--on-bg-soft);
+  opacity: 0.85;
+}
+
+.letteringRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.letteringBtn {
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--on-bg-soft);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.letteringBtn:hover {
+  border-color: rgba(184, 146, 74, 0.6);
+  color: var(--on-bg);
+}
+
+.letteringBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+  font-weight: 700;
+}
+
+.swatchRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swatchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--on-bg-soft);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.swatchBtn:hover {
+  border-color: rgba(184, 146, 74, 0.6);
+  color: var(--on-bg);
+}
+
+.swatchBtnActive {
+  border-color: var(--yellow);
+  color: var(--on-bg);
+  background: rgba(184, 146, 74, 0.14);
+}
+
+.swatchDot {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+.craftTip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(184, 146, 74, 0.08);
+  border-left: 2px solid var(--yellow);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--on-bg-soft);
+}
+
+.craftTip strong {
+  color: var(--on-bg);
+  font-weight: 600;
+}
+
+.craftTipBtn {
+  padding: 4px 9px;
+  border: 1px solid var(--yellow);
+  background: transparent;
+  color: var(--yellow);
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.craftTipBtn:hover {
+  background: var(--yellow);
+  color: #1f2321;
+}
+
+.engraveDates {
+  margin-top: 8px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.86;
+}
+
+.engraveDatesCompact {
+  letter-spacing: 0.12em;
+}
+
+.engraveDivider {
+  display: block;
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+  margin: 10px auto 8px;
+  opacity: 0.45;
+}
+
+.engraveMessage {
+  font-weight: 600;
+  line-height: 1.4;
+  max-width: 28ch;
+  opacity: 0.86;
+}
+
+/* ---------- Optical Material Laser-Burn Blending ---------- */
+.tonePaleWood .engraveZone {
+  color: #3B2210;
+  mix-blend-mode: multiply;
+  text-shadow: 0 1px 0 rgba(255, 245, 224, 0.28);
+}
+
+.toneWalnut .engraveZone {
+  color: #DEC196;
+  mix-blend-mode: screen;
+  opacity: 0.88;
+}
+
+.toneSlate .engraveZone {
+  color: #E4E0D8;
+  opacity: 0.9;
+}
+
+.toneMetal .engraveZone {
+  color: #E7EBEF;
+  opacity: 0.94;
+}
+
+.toneAmberAcrylic .engraveZone {
+  color: #3A1D06;
+  text-shadow: 0 1px 0 rgba(255, 226, 150, 0.45);
+  opacity: 0.92;
+}
+
+/* Deep laser-charred espresso ink on medium walnut-stained wood (exact match to collar-holder-board photo) */
+.toneWalnutChar .engraveZone {
+  color: #241307;
+  mix-blend-mode: multiply;
+  text-shadow: 0 1px 0 rgba(210, 165, 115, 0.22);
+  opacity: 0.94;
+}
+
+/* Crisp warm-cream laser etch on brushed bronze aluminum nameplate */
+.toneBronzeMetal .engraveZone {
+  color: #F6EAD4;
+  text-shadow: 0 1px 1px rgba(25, 15, 5, 0.45);
+  opacity: 0.94;
+}
+
+.toneLeather .engraveZone {
+  color: #2A1306;
+  mix-blend-mode: multiply;
+  text-shadow: 0 1px 0 rgba(255, 214, 172, 0.2);
+}
+
+.samplePill {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 4px 9px;
+  background: rgba(31, 35, 33, 0.88);
+  border: 1px solid rgba(184, 146, 74, 0.48);
+  font-family: var(--display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.stageScaleBtn {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 6;
+  appearance: none;
+  padding: 5px 11px;
+  background: rgba(25, 29, 27, 0.92);
+  border: 1px solid rgba(237, 228, 214, 0.34);
+  border-radius: 0;
+  color: var(--on-bg);
+  font-family: var(--display);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.stageScaleBtn:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+.stageScaleBtnActive {
+  border-color: rgba(184, 146, 74, 0.75);
+  color: var(--yellow);
+}
+
+/* ---------- Size Sliders Row ---------- */
+.sizeBar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.sizeControl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sizeTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sizeVal {
+  font-family: var(--display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--yellow);
+}
+
+.sizeControl input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--yellow);
+  cursor: pointer;
+}
+
+.sizeControl input[type="range"]:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ---------- 22-Symbol Picker Grid ---------- */
+.symbolBar {
+  padding: 10px 14px 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.symbolHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.symbolSelected {
+  font-family: var(--display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.symbolGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 5px;
+}
+
+.symbolBtn {
+  appearance: none;
+  height: 36px;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--on-bg-soft);
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.symbolBtn:hover {
+  border-color: var(--yellow);
+  color: var(--on-bg);
+}
+
+.symbolBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1F2321;
+}
+
+.symbolBtnActive:hover {
+  color: #1F2321;
+}
+
+.symbolBtnSvg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+
+.symbolNoneText {
+  font-family: var(--display);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- Engraving Font Selector Bar ---------- */
+.fontBar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.fontRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.fontPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fontPill {
+  appearance: none;
+  padding: 5px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--on-bg-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.fontPill:hover {
+  border-color: var(--yellow);
+  color: var(--on-bg);
+}
+
+.fontPillActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1F2321;
+}
+
+/* ---------- Bottom Material Bar ---------- */
+.bottomBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.bottomLabel {
+  font-family: var(--display);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-bg-soft);
+}
+
+.matPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.matPill {
+  appearance: none;
+  padding: 4px 9px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--on-bg-soft);
+  font-family: var(--display);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.matPill:hover {
+  border-color: var(--yellow);
+  color: var(--on-bg);
+}
+
+.matPillActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1F2321;
+}
+
+.note {
+  margin: 0;
+  padding: 11px 14px;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--on-bg-soft);
+  border-top: 1px solid var(--line);
+}
+
+.note strong {
+  color: var(--on-bg);
+}
+
+@media (max-width: 560px) {
+  .sizeBar {
+    grid-template-columns: 1fr;
+  }
+}

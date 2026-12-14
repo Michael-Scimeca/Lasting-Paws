@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LogoStudio12 } from "@/components/LogoStudio12";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
   title: "24 Brand Logo Layouts",
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function LogosPage() {
+export default async function LogosPage() {
+  await requireAdmin("/logos");
   return (
     <>
       <SiteHeader />

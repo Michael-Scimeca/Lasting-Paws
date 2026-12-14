@@ -18,6 +18,7 @@ interface SiteHeaderProps {
 }
 
 const DESKTOP_LINKS: { label?: string; key?: TranslationKey; href: string }[] = [
+  { key: "nav.keepingThem", href: "/keeping-them" },
   { key: "nav.clinics", href: "/clinics" },
   { key: "nav.faq", href: "/faq" },
 ];

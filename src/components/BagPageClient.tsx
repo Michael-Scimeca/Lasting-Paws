@@ -45,7 +45,7 @@ export function BagPageClient() {
                 <article key={item.lineId} className="lp-bag-page-row">
                   <PawLink href={`/shop/${item.productSlug}`} className="lp-bag-page-thumb-link">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image} alt={item.productName} className="lp-bag-page-thumb" />
+                    <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-bag-page-thumb" />
                   </PawLink>
                   <div className="lp-bag-page-info">
                     <div className="lp-bag-item-top">

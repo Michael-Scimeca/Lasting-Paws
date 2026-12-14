@@ -70,7 +70,7 @@ export default async function OrderPage({
                 <div className="acct-proof">
                   <div>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <img decoding="async" loading="lazy"
                       src={order.proof.imageUrl}
                       alt={`Engraving proof for ${order.pet.name}`}
                       className="acct-proof-img"
@@ -93,7 +93,7 @@ export default async function OrderPage({
                             >
                               {file.isImage ? (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={file.url} alt={file.name} />
+                                <img decoding="async" loading="lazy" src={file.url} alt={file.name} />
                               ) : (
                                 <span>PDF</span>
                               )}

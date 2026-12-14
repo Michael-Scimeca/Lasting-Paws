@@ -39,6 +39,7 @@ export const LOCALE_STORAGE_KEY = "lp_site_locale_v1";
 export type TranslationKey =
   | "nav.clinics"
   | "nav.faq"
+  | "nav.keepingThem"
   | "nav.styleGuide"
   | "nav.pawSwipe"
   | "nav.startKeepsake"
@@ -92,6 +93,7 @@ type Dict = Record<TranslationKey, string>;
 const EN: Dict = {
   "nav.clinics": "For Clinics",
   "nav.faq": "FAQ",
+  "nav.keepingThem": "What You Can Keep",
   "nav.styleGuide": "Style Guide",
   "nav.pawSwipe": "Paw Swipe",
   "nav.startKeepsake": "Start your keepsake",

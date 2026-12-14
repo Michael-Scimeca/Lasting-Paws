@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SPECIES } from "@/data/species";
 import { usePathname } from "next/navigation";
 import { usePawTransition } from "./PawTransitionProvider";
 import { useSession } from "./SessionProvider";
@@ -27,8 +28,20 @@ function easeOutExpo(x: number) {
 const NAV_ITEMS = [
   { label: "Home", sub: "Pet memorial keepsakes", href: "/", accent: "#B8924A" },
   { label: "Shop Keepsakes", sub: "Browse, customize & buy", href: "/shop", accent: "#B8924A" },
+  ...SPECIES.map((sp) => ({
+    label: sp.label,
+    sub: `Keepsakes for ${sp.noun}`,
+    href: `/keepsakes/${sp.key}`,
+    accent: "#B8924A",
+  })),
   { label: "For Clinics", sub: "Veterinary partner program", href: "/clinics", accent: "#B8924A" },
   { label: "FAQ", sub: "The things people ask", href: "/faq", accent: "#B8924A" },
+  {
+    label: "Keeping Something of Them",
+    sub: "What you can still keep, and support",
+    href: "/keeping-them",
+    accent: "#B8924A",
+  },
 ];
 
 export function ElasticSideNav() {
@@ -411,7 +424,7 @@ export function ElasticSideNav() {
       {/* Cat paw layer synced 1:1 with the mobile menu drawer slide-in & push-out */}
       <div className="hm-nav-paw-layer" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <img decoding="async"
           ref={pawRef}
           src="/images/paw-swipe.png"
           alt=""

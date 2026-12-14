@@ -372,7 +372,7 @@ function TiltableProductCard({
     >
       <div className={styles.photoWell}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={img} alt={title} />
+        <img decoding="async" src={img} alt={title} />
         <div className={styles.tiltSheen} aria-hidden="true" />
       </div>
       <h4>{title}</h4>
@@ -788,15 +788,15 @@ export function DepthLabClient() {
                 <div className={styles.collageStage}>
                   <div className={`${styles.collagePhoto} ${styles.collageA}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/images/keepsake-case.webp" alt="The Keepsake Case" />
+                    <img decoding="async" src="/images/keepsake-case.webp" alt="The Keepsake Case" />
                   </div>
                   <div className={`${styles.collagePhoto} ${styles.collageB}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/images/fur-keepsake-box.webp" alt="Fur Keepsake Box" />
+                    <img decoding="async" src="/images/fur-keepsake-box.webp" alt="Fur Keepsake Box" />
                   </div>
                   <div className={`${styles.collagePhoto} ${styles.collageC}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/images/collar-holder-board.webp" alt="Collar Holder Board" />
+                    <img decoding="async" src="/images/collar-holder-board.webp" alt="Collar Holder Board" />
                   </div>
                 </div>
               </div>

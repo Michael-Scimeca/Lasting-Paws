@@ -81,7 +81,7 @@ export function ClinicsHeroLayouts10() {
           <div>
             <div className={s.mediaFrame}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <img decoding="async"
                 src="/images/referral-cards/card-38.jpg"
                 alt="Lasting Paws two-tier dark walnut counter stand holding the upright matte charcoal clay paw display and matching take-home business cards"
                 className={s.mediaImg}
@@ -89,7 +89,7 @@ export function ClinicsHeroLayouts10() {
               <div className={s.subGrid2}>
                 <div className={s.subTile}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src="/images/referral-cards/card-37.jpg"
                     alt="Upright 4x6 matte charcoal display panel attached to a solid walnut and brass counter stand"
                     className={s.mediaImg}
@@ -98,7 +98,7 @@ export function ClinicsHeroLayouts10() {
                 </div>
                 <div className={s.subTile}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src="/images/referral-cards/card-39.jpg?v=2"
                     alt="Matching 3.5x2 inch flat matte charcoal cotton Lasting Paws take-home business cards front and back with QR code"
                     className={s.mediaImg}

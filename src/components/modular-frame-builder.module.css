@@ -1,0 +1,1649 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MODULAR FLAT FRAME BUILDER — Dead-flat straight-on interactive PDP stage
+   Flat 0px architectural UI matching Evening Charcoal + Antique Gold system
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+/* Top Studio Mode / Status Rail */
+.headerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  background: #1a1e1c;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.headerLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(184, 146, 74, 0.22);
+  flex-shrink: 0;
+}
+
+.headerTitle {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.headerRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modeBtn {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.modeBtn:hover {
+  color: var(--ink);
+  border-color: rgba(184, 146, 74, 0.55);
+}
+
+.modeBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+.modeBtnActive:hover {
+  color: #1f2321;
+}
+
+/* Dead-Flat True-Shape Studio Stage */
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 380px;
+  overflow: hidden;
+  background-color: #1c1f1e;
+  background-image: url("/images/wrap-papers/wrap-05-charcoal-woodgrain.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 50px 58px 40px 44px;
+  box-sizing: border-box;
+}
+
+.frameScaler {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.frameAnchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  transition: width 240ms ease, height 240ms ease;
+}
+
+.scaleScene {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  transition: width 240ms ease, height 240ms ease;
+}
+
+.scalePieceSlot {
+  position: absolute;
+  transition: left 240ms ease, top 240ms ease, width 240ms ease, height 240ms ease;
+}
+
+.scalePropSlot {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 200ms ease, transform 240ms ease;
+}
+
+.scalePropImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.52))
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.36));
+}
+
+.scalePropCaption {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -17px;
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(237, 228, 214, 0.72);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.scaleToggleBtn {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.scaleToggleBtn:hover {
+  border-color: rgba(184, 146, 74, 0.65);
+  color: var(--ink);
+}
+
+.scaleToggleBtnActive {
+  border-color: rgba(184, 146, 74, 0.7);
+  background: rgba(184, 146, 74, 0.16);
+  color: var(--yellow);
+}
+
+.stageScaleBtn {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 6;
+  appearance: none;
+  padding: 5px 11px;
+  background: rgba(25, 29, 27, 0.92);
+  border: 1px solid rgba(237, 228, 214, 0.34);
+  border-radius: 0;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.stageScaleBtn:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+.stageScaleBtnActive {
+  border-color: rgba(184, 146, 74, 0.75);
+  color: var(--yellow);
+}
+
+.stageScaleBtn {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 6;
+  appearance: none;
+  padding: 5px 11px;
+  background: rgba(25, 29, 27, 0.92);
+  border: 1px solid rgba(237, 228, 214, 0.34);
+  border-radius: 0;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.stageScaleBtn:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+.stageScaleBtnActive {
+  border-color: rgba(184, 146, 74, 0.75);
+  color: var(--yellow);
+}
+
+/* True-ratio wood shadow-box outer frame molding */
+.frameWoodBox {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.62),
+    0 6px 14px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 226, 190, 0.22),
+    inset 0 -2px 3px rgba(12, 6, 2, 0.6);
+  container-type: inline-size;
+}
+
+/* Outer Frame Wood Moldings (studio wood grain + blend-mode stains, zero parent filter!) */
+.frameWoodWalnut {
+  background-image: url("/images/engraving-blanks/grain-walnut.jpg");
+  background-size: cover;
+  background-position: center;
+}
+
+.frameWoodCharcoal {
+  background-image:
+    linear-gradient(140deg, rgba(36, 40, 38, 0.86), rgba(18, 20, 19, 0.92)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.68),
+    0 6px 14px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.72);
+}
+
+.frameWoodBirch {
+  background-image: url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.56),
+    0 6px 14px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 252, 240, 0.52),
+    inset 0 -2px 3px rgba(92, 62, 32, 0.42);
+}
+
+.frameWoodOak {
+  background-image:
+    linear-gradient(rgba(196, 140, 74, 0.52), rgba(176, 118, 54, 0.56)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.frameWoodCherry {
+  background-image:
+    linear-gradient(rgba(148, 66, 38, 0.66), rgba(118, 46, 24, 0.72)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.frameWoodEspresso {
+  background-image:
+    linear-gradient(rgba(38, 22, 14, 0.62), rgba(26, 14, 8, 0.72)),
+    url("/images/engraving-blanks/grain-walnut.jpg");
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply, normal;
+}
+
+.frameInteriorSurface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    inset 0 3px 10px rgba(18, 10, 4, 0.45),
+    inset 0 0 0 1px rgba(30, 18, 8, 0.35);
+}
+
+/* Interior Background Wood / Backer Panels */
+.surfaceBirch {
+  background-image: url("/images/engraving-blanks/grain-birch.jpg");
+}
+
+.surfaceMaple {
+  background-image:
+    linear-gradient(rgba(255, 249, 238, 0.34), rgba(252, 244, 228, 0.28)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-blend-mode: screen, normal;
+}
+
+.surfaceOak {
+  background-image:
+    linear-gradient(rgba(208, 154, 88, 0.44), rgba(190, 134, 68, 0.48)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-blend-mode: multiply, normal;
+}
+
+.surfaceCherry {
+  background-image:
+    linear-gradient(rgba(156, 74, 44, 0.62), rgba(128, 52, 28, 0.68)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-blend-mode: multiply, normal;
+}
+
+.surfaceWalnut {
+  background-image: url("/images/engraving-blanks/grain-walnut.jpg");
+}
+
+.surfaceCharcoal {
+  background-image:
+    linear-gradient(rgba(40, 44, 42, 0.84), rgba(24, 28, 26, 0.88)),
+    url("/images/engraving-blanks/grain-birch.jpg");
+  background-blend-mode: multiply, normal;
+}
+
+.surfaceSlate {
+  background-image: url("/images/engraving-blanks/grain-slate.jpg");
+}
+
+/* Architectural Dimension Callouts hugging exact outer frame edges */
+.dimTop {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.dimLineH {
+  flex: 1 1 0;
+  height: 1px;
+  background: rgba(184, 146, 74, 0.72);
+  position: relative;
+}
+
+.dimLineHLeft::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -4px;
+  width: 1px;
+  height: 9px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimLineHRight::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 1px;
+  height: 9px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimPill {
+  padding: 2px 8px;
+  background: rgba(24, 28, 26, 0.92);
+  border: 1px solid rgba(184, 146, 74, 0.55);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dimRight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 12px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.dimLineV {
+  flex: 1 1 0;
+  width: 1px;
+  background: rgba(184, 146, 74, 0.72);
+  position: relative;
+}
+
+.dimLineVTop::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 9px;
+  height: 1px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimLineVBot::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -4px;
+  width: 9px;
+  height: 1px;
+  background: rgba(184, 146, 74, 0.85);
+}
+
+.dimPillV {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 7px 3px;
+  background: rgba(24, 28, 26, 0.9);
+  border: 1px solid rgba(184, 146, 74, 0.55);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.claySizeTag {
+  position: absolute;
+  bottom: -14%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  background: rgba(24, 28, 26, 0.86);
+  border: 1px solid rgba(184, 146, 74, 0.5);
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.measureBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 14px;
+  background: #191d1b;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.measureBar strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.measureBadge {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Interior wooden backplate safe zone (fills inside the true-shape wood frame) */
+.interior {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5.5% 5.5%;
+  gap: 3.5%;
+  box-sizing: border-box;
+}
+
+.interiorCompact {
+  justify-content: center;
+  gap: 6%;
+}
+
+/* Top Display Row (Clay, Vial, Photo) */
+.topRow {
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 4%;
+}
+
+.topRowSwapped {
+  flex-direction: row-reverse;
+}
+
+/* Individual Modular Slots */
+.slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+}
+
+.slotClay {
+  flex: 0 1 44%;
+  max-height: 100%;
+}
+
+.slotClaySolo {
+  flex: 0 1 62%;
+}
+
+.slotClayTriple {
+  flex: 0 1 35%;
+}
+
+.slotPhoto {
+  flex: 0 1 46%;
+  max-height: 100%;
+}
+
+.slotPhotoSolo {
+  flex: 0 1 62%;
+}
+
+.slotPhotoTriple {
+  flex: 0 1 38%;
+}
+
+.slotVial {
+  flex: 0 0 16%;
+  max-height: 92%;
+}
+
+.slotVialSolo {
+  flex: 0 0 28%;
+  max-height: 96%;
+}
+
+/* Routed Circular Clay Paw Recess (container-sized to actual wood frame width) */
+.clayRecess {
+  position: relative;
+  width: 100%;
+  max-width: 36cqw;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  padding: 3.2%;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 60% 60%,
+      rgba(255, 255, 255, 0.08),
+      rgba(30, 18, 8, 0.34));
+  box-shadow:
+    inset 0 2.5px 6px rgba(24, 14, 6, 0.52),
+    inset 0 -1px 2px rgba(255, 245, 230, 0.35),
+    0 0 0 1px rgba(48, 28, 12, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slotClaySolo .clayRecess {
+  max-width: 46cqw;
+}
+
+.slotClayTriple .clayRecess {
+  max-width: 31cqw;
+}
+
+.clayDiscImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(25, 16, 8, 0.28));
+}
+
+/* Alternative: Laser-Engraved Ink Paw Mode */
+.inkPawDisc {
+  width: 100%;
+  max-width: 32cqw;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.86;
+}
+
+.inkPawDiscBirch {
+  color: #3a210f;
+  mix-blend-mode: multiply;
+}
+
+.inkPawDiscWalnut {
+  color: #e6c99b;
+  mix-blend-mode: screen;
+}
+
+.inkPawSvg {
+  width: 82%;
+  height: 82%;
+}
+
+/* Laser-Cut Bottle-Shaped Recessed Pocket for Corked Glass Fur Vial (true transparent PNG cutout) */
+.vialPocket {
+  position: relative;
+  width: 100%;
+  max-width: 14cqw;
+  aspect-ratio: 273 / 760;
+  background: transparent;
+}
+
+.slotVialSolo .vialPocket {
+  max-width: 21cqw;
+}
+
+.vialImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  /* Crisp laser-cut wood bevel gleam along bottom lip & subtle recessed shadow */
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 242, 220, 0.28))
+    drop-shadow(0 -1px 1px rgba(16, 8, 3, 0.48))
+    drop-shadow(0 2px 4px rgba(16, 8, 3, 0.32));
+}
+
+/* ─── Modular Picture Frame Container (8 laser-cut frame styles) ─── */
+.photoWrap {
+  position: relative;
+  width: 100%;
+  max-width: 38cqw;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slotPhotoSolo .photoWrap {
+  max-width: 48cqw;
+}
+
+.slotPhotoTriple .photoWrap {
+  max-width: 33cqw;
+}
+
+.photoWrapOval {
+  aspect-ratio: 487 / 640;
+  max-width: 31cqw;
+}
+
+.slotPhotoSolo .photoWrapOval {
+  max-width: 39cqw;
+}
+
+.photoWrapArch {
+  aspect-ratio: 452 / 640;
+  max-width: 31cqw;
+}
+
+.slotPhotoSolo .photoWrapArch {
+  max-width: 39cqw;
+}
+
+/* Real Nano Banana hollow hardwood picture frame overlay */
+.photoFrameReal {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.photoAperture {
+  position: absolute;
+  overflow: hidden;
+  z-index: 1;
+  background: #1a1714;
+}
+
+.photoApertureImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photoInnerShadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 3px 8px rgba(14, 8, 3, 0.48),
+    inset 0 0 0 1px rgba(24, 14, 6, 0.28);
+}
+
+.photoFramePng {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  filter:
+    drop-shadow(0 5px 10px rgba(18, 10, 4, 0.46))
+    drop-shadow(0 1.5px 3px rgba(18, 10, 4, 0.34));
+}
+
+.photoFrameless {
+  width: 90%;
+  height: 90%;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 4px 10px rgba(20, 12, 6, 0.36),
+    0 1px 2px rgba(20, 12, 6, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+.photoFramelessImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ─── Laser-Engraved Text Band ─── */
+.engraveBand {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em 0.9em;
+  text-align: center;
+  padding: 0.4% 2%;
+  line-height: 1.15;
+}
+
+.engraveBandStacked {
+  flex-direction: column;
+  gap: 0.25em;
+}
+
+.engraveBirch {
+  color: #3b200d;
+  mix-blend-mode: multiply;
+  text-shadow: 0 0.6px 0 rgba(255, 240, 215, 0.45);
+}
+
+.engraveWalnut {
+  color: #eed6ad;
+  mix-blend-mode: screen;
+  text-shadow: 0 1px 2px rgba(10, 6, 3, 0.65);
+}
+
+.engraveSymbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.1cqw;
+  height: 3.1cqw;
+  opacity: 0.88;
+  flex-shrink: 0;
+}
+
+.engraveName {
+  font-size: 4.5cqw;
+  line-height: 1.04;
+}
+
+.engraveNameRaised {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  mix-blend-mode: normal !important;
+  padding: 0 0.08em;
+}
+
+.engraveBandRaised {
+  mix-blend-mode: normal;
+}
+
+.engraveSubEngravedBirch {
+  color: #3b200d;
+  mix-blend-mode: multiply;
+  text-shadow: 0 0.6px 0 rgba(255, 240, 215, 0.45);
+}
+
+.engraveSubEngravedWalnut {
+  color: #eed6ad;
+  mix-blend-mode: screen;
+  text-shadow: 0 1px 2px rgba(10, 6, 3, 0.65);
+}
+
+.engraveDivider {
+  width: 1.5px;
+  height: 3.3cqw;
+  background: currentColor;
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.engraveSub {
+  font-size: 1.95cqw;
+  letter-spacing: 0.06em;
+  opacity: 0.88;
+}
+
+/* ─── Horizontal Slotted Collar Row ─── */
+.collarRow {
+  position: relative;
+  width: 92%;
+  height: 15.5%;
+  min-height: 11%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.collarWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  height: 100%;
+}
+
+.collarSlotLeft,
+.collarSlotRight {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 76%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #100a06, #24170e);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.88),
+    0 0 0 1px rgba(255, 240, 220, 0.14);
+  z-index: 1;
+}
+
+.collarSlotLeft {
+  left: -3px;
+}
+
+.collarSlotRight {
+  right: -3px;
+}
+
+.collarImg {
+  position: relative;
+  z-index: 2;
+  max-width: 100%;
+  height: 92%;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 4px rgba(18, 10, 5, 0.44)) drop-shadow(0 1px 1.5px rgba(18, 10, 5, 0.35));
+}
+
+/* Empty State inside Frame if user turns everything off */
+.emptyFrameNote {
+  font-family: var(--display);
+  font-size: 2.3cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  text-align: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONTROLS DRAWER UNDER THE FLAT STAGE (Flat 0px Charcoal/Gold Chrome)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.controls {
+  padding: 14px 16px 16px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.controlRow {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.controlHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.controlLabel {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.controlHint {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--ink-soft);
+  opacity: 0.8;
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toggleChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.toggleChip:hover {
+  border-color: rgba(184, 146, 74, 0.55);
+  color: var(--ink);
+}
+
+.toggleChipActive {
+  background: rgba(184, 146, 74, 0.16);
+  border-color: var(--yellow);
+  color: var(--ink);
+}
+
+.chipCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1px solid currentColor;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.toggleChipActive .chipCheck {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+/* Compact style pills for Frame Style & Wood Finish */
+.pillBtn {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.pillBtn:hover {
+  border-color: rgba(184, 146, 74, 0.55);
+  color: var(--ink);
+}
+
+.pillBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+  font-weight: 700;
+}
+
+.pillBtnActive:hover {
+  color: #1f2321;
+}
+
+/* Color Swatches for Picture Frame Finish */
+.swatchRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.swatchBtn:hover {
+  border-color: rgba(184, 146, 74, 0.6);
+  color: var(--ink);
+}
+
+.swatchBtnActive {
+  border-color: var(--yellow);
+  color: var(--ink);
+  background: rgba(184, 146, 74, 0.14);
+}
+
+.swatchDot {
+  width: 13px;
+  height: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+/* Utility action row (Upload photo, Swap sides, Reset) */
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.uploadLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--yellow);
+  background: rgba(184, 146, 74, 0.12);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.uploadLabel:hover {
+  background: var(--yellow);
+  color: #1f2321;
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.utilBtn {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.utilBtn:hover {
+  border-color: rgba(184, 146, 74, 0.6);
+  color: var(--ink);
+}
+
+.summaryStrip {
+  padding: 8px 14px;
+  background: #1a1e1c;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.summaryStrip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ─── Merged Engraving Sliders, 37-Symbol Picker & Serif/Sans Font Bar ─── */
+.engraveDividerSection {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.sizeBar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 600px) {
+  .sizeBar {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+.sizeControl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sizeTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sizeVal {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+.sizeControl input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--line);
+  outline: none;
+  cursor: pointer;
+}
+
+.sizeControl input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--yellow);
+  border: 2px solid #1f2321;
+  cursor: pointer;
+}
+
+.sizeControl input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--yellow);
+  border: 2px solid #1f2321;
+  cursor: pointer;
+}
+
+.sizeControl input[type="range"]:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.symbolSelected {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.symbolGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 5px;
+}
+
+.symbolBtn {
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.symbolBtn:hover {
+  border-color: rgba(184, 146, 74, 0.65);
+  color: var(--ink);
+}
+
+.symbolBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+.symbolBtnActive:hover {
+  color: #1f2321;
+}
+
+.symbolBtnSvg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.symbolNoneText {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.fontRows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fontRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.fontPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fontPill {
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.fontPillCursive {
+  font-size: 17px;
+  font-weight: 400;
+  padding: 5px 12px;
+}
+
+.fontPill:hover {
+  border-color: rgba(184, 146, 74, 0.6);
+  color: var(--ink);
+}
+
+.fontPillActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+.fontPillActive:hover {
+  color: #1f2321;
+}
+
+.craftTip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(184, 146, 74, 0.08);
+  border-left: 2px solid var(--yellow);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.craftTip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.craftTipBtn {
+  padding: 4px 9px;
+  border: 1px solid var(--yellow);
+  background: transparent;
+  color: var(--yellow);
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.craftTipBtn:hover {
+  background: var(--yellow);
+  color: #1f2321;
+}
+
+/* ─── Live Wrapping Paper + JS Canvas Wrap Scrubber Strip ─── */
+.wrapSection {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wrapPaperRow {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .wrapPaperRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.wrapSwatch {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.wrapSwatch:hover {
+  border-color: rgba(184, 146, 74, 0.7);
+}
+
+.wrapSwatchActive {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 1px var(--yellow);
+}
+
+.wrapSwatchImg {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+
+.wrapSwatchName {
+  padding: 4px 5px;
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wrapSwatchActive .wrapSwatchName {
+  color: var(--yellow);
+}
+
+.wrapControlsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.wrapScrubWrap {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wrapScrubHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.wrapScrubHead strong {
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+.wrapScrubWrap input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--line);
+  outline: none;
+  cursor: pointer;
+}
+
+.wrapScrubWrap input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--yellow);
+  border: 2px solid #1f2321;
+  cursor: pointer;
+}
+
+/* ─── Live Wrapping Paper + JS Canvas Wrap Scrubber Strip ─── */
+.wrapSection {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wrapPaperRow {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .wrapPaperRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.wrapSwatch {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.wrapSwatch:hover {
+  border-color: rgba(184, 146, 74, 0.7);
+}
+
+.wrapSwatchActive {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 1px var(--yellow);
+}
+
+.wrapSwatchImg {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+
+.wrapSwatchName {
+  padding: 4px 5px;
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wrapSwatchActive .wrapSwatchName {
+  color: var(--yellow);
+}
+
+.wrapControlsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.wrapScrubWrap {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wrapScrubHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.wrapScrubHead strong {
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+.wrapScrubWrap input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--line);
+  outline: none;
+  cursor: pointer;
+}
+
+.wrapScrubWrap input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--yellow);
+  border: 2px solid #1f2321;
+  cursor: pointer;
+}

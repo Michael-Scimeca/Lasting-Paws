@@ -127,7 +127,7 @@ export function LogoStudio12() {
               </button>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <img decoding="async"
               src={selectedConcept.image}
               alt={selectedConcept.name}
               className="logo12-lightbox-img"
@@ -191,7 +191,7 @@ export function LogoStudio12() {
               >
                 <div className="logo12-nano-stage">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src={item.image}
                     alt={item.name}
                     className="logo12-nano-img"
@@ -228,7 +228,7 @@ export function LogoStudio12() {
               >
                 <div className="logo12-nano-stage">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src={item.image}
                     alt={item.name}
                     className="logo12-nano-img"
@@ -265,7 +265,7 @@ export function LogoStudio12() {
               >
                 <div className="logo12-nano-stage">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src={item.image}
                     alt={item.name}
                     className="logo12-nano-img"
@@ -302,7 +302,7 @@ export function LogoStudio12() {
               >
                 <div className="logo12-nano-stage">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src={item.image}
                     alt={item.name}
                     className="logo12-nano-img"
@@ -339,7 +339,7 @@ export function LogoStudio12() {
               >
                 <div className="logo12-nano-stage">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <img decoding="async"
                     src={item.image}
                     alt={item.name}
                     className="logo12-nano-img"

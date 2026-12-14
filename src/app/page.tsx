@@ -4,6 +4,7 @@ import { PawLink } from "@/components/PawTransitionProvider";
 import { LiveHomeHero } from "@/components/LiveHomeHero";
 import { HomeKeepsakesCatalog } from "@/components/HomeKeepsakesCatalog";
 import { KeepingThemGuide } from "@/components/KeepingThemGuide";
+import { KeepsakeRouter } from "@/components/KeepsakeRouter";
 
 const localBusinessSchema = {
   "@context": "https://schema.org",
@@ -56,6 +57,17 @@ export default function HomePage() {
         <LiveHomeHero />
 
         <KeepingThemGuide />
+
+        <section aria-label="Find the piece that fits what you have">
+          <div className="wrap">
+            <KeepsakeRouter
+              selected={[]}
+              mode="link"
+              heading="What you need or have"
+              intro="Tick whatever you have and we will show only the keepsakes that can be made from it."
+            />
+          </div>
+        </section>
 
         <HomeKeepsakesCatalog />
 
@@ -150,6 +162,61 @@ export default function HomePage() {
                   A lock the thickness of a pencil is plenty. We use part, seal it behind glass
                   and return the rest. If it&rsquo;s all you have, say so — we&rsquo;ll take extra
                   care.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="workshop" aria-label="How these are made">
+          <div className="wrap">
+            <div className="craft-head">
+              <div>
+                <span className="craft-eyebrow">The workshop</span>
+                <h2 className="craft-title">
+                  Made by one person.{" "}
+                  <span className="accent-gold">One at a time.</span>
+                </h2>
+              </div>
+              <p className="craft-lede">
+                Every piece on this site is cut, sanded, assembled and finished by hand in a
+                small workshop in Schaumburg, Illinois. Nothing is drop-shipped, nothing is
+                printed overseas, and nobody else touches your pet&rsquo;s name but the person
+                who cuts it.
+              </p>
+            </div>
+
+            {/* Assembly video goes here once rendered — muted, looping, poster frame of the finished piece. */}
+
+            <div className="how-tips-grid">
+              <div className="how-tip">
+                <span className="how-tip-kicker">The bench</span>
+                <h3>My own laser, my own hands</h3>
+                <p>
+                  The engraver is mine and I run it myself. Settings get dialed in per board,
+                  because maple, walnut and slate all burn differently. If a pass comes out
+                  wrong, that board goes in the scrap bin and I cut another &mdash; you never
+                  see it and you are never charged for it.
+                </p>
+              </div>
+              <div className="how-tip">
+                <span className="how-tip-kicker">The material</span>
+                <h3>Solid hardwood, not veneer</h3>
+                <p>
+                  Kiln-dried hard maple and American black walnut, cut from real boards and
+                  finished with hand-rubbed matte oil. Grain, color and figure vary from piece
+                  to piece. That variation is the wood being wood &mdash; it is the reason no
+                  two of these are identical.
+                </p>
+              </div>
+              <div className="how-tip">
+                <span className="how-tip-kicker">The standard</span>
+                <h3>Nothing ships until it&rsquo;s right</h3>
+                <p>
+                  Each piece is assembled, inspected under light, and padded by hand before it
+                  goes in the box. You get a scaled proof before anything is cut, and if a
+                  finished piece is not right when it reaches you, I remake it and pay the
+                  postage.
                 </p>
               </div>
             </div>

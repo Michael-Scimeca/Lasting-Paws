@@ -9,6 +9,8 @@ import {
   type PaymentPlan,
 } from "@/lib/deposit";
 import { getAdminSettings } from "@/lib/admin/store";
+import { currentTermsStamp } from "@/lib/terms";
+import { clientKey, rateLimit } from "@/lib/ratelimit";
 
 // Needs the Node runtime for the filesystem writes below.
 export const runtime = "nodejs";
@@ -68,6 +70,16 @@ async function emailOrder(reference: string, summary: string, files: { name: str
 }
 
 export async function POST(request: Request) {
+  // Five orders an hour from one address. A real customer never hits this;
+  // a script filling the disk with 12 MB uploads does.
+  const limit = await rateLimit(`order:${clientKey(request)}`, 5, 60 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "That is a lot of orders at once. Please try again shortly, or email us." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
+
   let form: FormData;
   try {
     form = await request.formData();
@@ -144,6 +156,8 @@ export async function POST(request: Request) {
     reference,
     receivedAt,
     ...payload,
+    // Which version of the deposit/refund terms this customer accepted.
+    termsVersion: currentTermsStamp(),
     paymentPlan,
     paymentMethod,
     depositPercent: deposit.depositPercent,

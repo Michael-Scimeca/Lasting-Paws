@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
 import { getAdminSettings, listAdminOrders } from "@/lib/admin/store";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
+  await requireAdmin("/admin");
   const [initialOrders, initialSettings] = await Promise.all([
     listAdminOrders(),
     getAdminSettings(),

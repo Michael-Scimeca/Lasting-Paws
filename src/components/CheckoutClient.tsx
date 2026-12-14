@@ -4,6 +4,7 @@ import { DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "reac
 import { ORDERS_STORAGE_KEY, PlacedOrderRecord, useCart } from "./CartProvider";
 import { useSession } from "./SessionProvider";
 import { PawLink } from "./PawTransitionProvider";
+import { intakePhoto } from "@/lib/photoIntake";
 import {
   calculateDeposit,
   DEPOSIT_PERCENT,
@@ -68,6 +69,12 @@ export function CheckoutClient() {
   const [city, setCity] = useState("");
   const [stateCode, setStateCode] = useState("IL");
   const [zip, setZip] = useState("");
+  // Gift orders: a third of this is bought for someone else, and the proof
+  // must come to the buyer so the piece stays a surprise.
+  const [isGift, setIsGift] = useState(false);
+  const [giftRecipient, setGiftRecipient] = useState("");
+  const [giftNote, setGiftNote] = useState("");
+
   const [paymentPlan, setPaymentPlan] = useState<PaymentPlan>("deposit");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
 
@@ -97,23 +104,41 @@ export function CheckoutClient() {
     };
   }, [filePreviews]);
 
-  const addIncomingFiles = (incoming: FileList | File[] | null) => {
+  /**
+   * iPhone photos arrive as HEIC, which only Safari can draw, and the preview strip below
+   * builds an object URL for anything with an image MIME type. Converting here means the
+   * thumbnail always renders; oversized photos are shrunk rather than refused.
+   */
+  const addIncomingFiles = async (incoming: FileList | File[] | null) => {
     if (!incoming) return;
     const list = Array.from(incoming);
     setUploadNote("");
     const accepted: File[] = [];
-    for (const f of list) {
-      const okType = f.type.startsWith("image/") || f.type === "application/pdf";
+    const notes: string[] = [];
+    for (const raw of list) {
+      const okType = raw.type.startsWith("image/") || raw.type === "application/pdf";
       if (!okType) {
         setUploadNote("Only image files or PDFs are supported.");
         continue;
       }
+
+      let f = raw;
+      try {
+        const intake = await intakePhoto(raw);
+        URL.revokeObjectURL(intake.previewUrl);
+        f = intake.file;
+        if (intake.notes.length > 0) notes.push(`"${raw.name}": ${intake.notes.join(" ")}`);
+      } catch {
+        // Keep the original; the size check below still guards the server.
+      }
+
       if (f.size > 12 * 1024 * 1024) {
-        setUploadNote(`"${f.name}" is over 12 MB and was skipped.`);
+        setUploadNote(`"${raw.name}" is over 12 MB even after resizing and was skipped.`);
         continue;
       }
       accepted.push(f);
     }
+    if (notes.length > 0) setUploadNote(notes.join(" "));
     if (accepted.length === 0) return;
     setFiles((prev) => {
       const merged = [...prev];
@@ -226,6 +251,9 @@ export function CheckoutClient() {
       zip: zip.trim(),
       subtotal,
       total,
+      isGift,
+      giftRecipient: isGift ? giftRecipient.trim() : "",
+      giftNote: isGift ? giftNote.trim() : "",
       paymentPlan,
       paymentMethod,
       depositPercent: effectiveDepositPct,
@@ -328,7 +356,7 @@ export function CheckoutClient() {
               {placedOrder.items.map((item) => (
                 <div key={item.lineId} className="lp-confirmed-row">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={item.image} alt={item.productName} />
+                  <img decoding="async" src={item.image} alt={item.productName} />
                   <div style={{ flex: 1 }}>
                     <strong>
                       {item.productName} &times; {item.quantity}
@@ -543,7 +571,7 @@ export function CheckoutClient() {
                         <li key={`${item.file.name}-${item.file.size}`} className="lp-upload-item">
                           {item.url ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={item.url} alt="" className="lp-upload-thumb" />
+                            <img decoding="async" src={item.url} alt="" className="lp-upload-thumb" />
                           ) : (
                             <span className="lp-upload-pdf">PDF</span>
                           )}
@@ -659,6 +687,53 @@ export function CheckoutClient() {
                         <span className="lp-pdp-variant-price">${liveSettings.expressShippingCost}</span>
                       </button>
                     </div>
+
+                    <div className="lp-gift">
+                      <label className="lp-gift-toggle">
+                        <input
+                          type="checkbox"
+                          checked={isGift}
+                          onChange={(e) => setIsGift(e.target.checked)}
+                        />
+                        <span>
+                          <strong>This is a gift for someone else</strong>
+                          <small>
+                            We send the packing slip without prices, and your proof comes to you
+                            rather than to them.
+                          </small>
+                        </span>
+                      </label>
+
+                      {isGift && (
+                        <div className="lp-gift-fields">
+                          <label className="lp-field">
+                            <span>Who it is going to</span>
+                            <input
+                              type="text"
+                              value={giftRecipient}
+                              onChange={(e) => setGiftRecipient(e.target.value)}
+                              placeholder="Their name — ship to the address above"
+                            />
+                          </label>
+                          <label className="lp-field">
+                            <span>A short note, handwritten by us</span>
+                            <textarea
+                              rows={3}
+                              value={giftNote}
+                              onChange={(e) => setGiftNote(e.target.value)}
+                              maxLength={240}
+                              placeholder="Thinking of you both. — Mikey"
+                            />
+                          </label>
+                          <p className="lp-gift-hint">
+                            Leave the note blank if you would rather say nothing. Grief counsellors
+                            make the point that a memorial is not right for everyone, so we send
+                            nothing that reads as a sales pitch.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
                   </div>
                 ) : (
                   <p className="lp-pickup-info">
@@ -785,7 +860,7 @@ export function CheckoutClient() {
                 {items.map((item) => (
                   <div key={item.lineId} className="lp-checkout-mini-row">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image} alt={item.productName} />
+                    <img decoding="async" src={item.image} alt={item.productName} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <strong>
                         {item.productName} &times; {item.quantity}

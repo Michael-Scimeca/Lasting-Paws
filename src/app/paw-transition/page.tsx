@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PawTransitionLab } from "@/components/PawTransitionLab";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
   title: "Paw Swipe Transition Studio",
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function PawTransitionPage() {
+export default async function PawTransitionPage() {
+  await requireAdmin("/paw-transition");
   return (
     <>
       <SiteHeader />

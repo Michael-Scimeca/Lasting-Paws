@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { PawLink, usePawTransition } from "./PawTransitionProvider";
+import {
+  DEFAULT_PAW_CONFIG,
+  PawTransitionConfig,
+  SLOW_LOAD_PRESETS,
+  SlowLoadStyle,
+  savePawConfig,
+} from "@/lib/pawTransitionConfig";
 import { useSession } from "./SessionProvider";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import {
@@ -733,6 +740,30 @@ function applyBgPaws(b: BgPawsState) {
   }
 }
 
+const ENGRAVED_SWIRL_KEY = "lp_engraved_swirl_v1";
+
+interface EngravedSwirlState {
+  opacity: number; // 0..100
+  width: number; // px
+  top: number; // px
+  left: number; // px
+}
+
+const DEFAULT_ENGRAVED_SWIRL: EngravedSwirlState = {
+  opacity: 22,
+  width: 760,
+  top: 0,
+  left: 0,
+};
+
+function applyEngravedSwirl(s: EngravedSwirlState) {
+  const root = document.documentElement;
+  root.style.setProperty("--engraved-swirl-opacity", (s.opacity / 100).toFixed(2));
+  root.style.setProperty("--engraved-swirl-width", `${s.width}px`);
+  root.style.setProperty("--engraved-swirl-top", `${s.top}px`);
+  root.style.setProperty("--engraved-swirl-left", `${s.left}px`);
+}
+
 // Taken from the catalogue rather than hardcoded, so renaming a product
 // doesn't leave a dead link in the dev nav.
 const SAMPLE_PRODUCT = CATALOG_PRODUCTS[0];
@@ -742,9 +773,18 @@ const SAMPLE_PRODUCT_NAME = SAMPLE_PRODUCT?.name ?? "first catalogue product";
 export function ColorStudio() {
   const pathname = usePathname();
   const router = useRouter();
-  const { enabled: pawEnabled, setEnabled: setPawEnabled, navigateWithPaw } = usePawTransition();
+  const {
+    enabled: pawEnabled,
+    setEnabled: setPawEnabled,
+    config: pawConfig,
+    navigateWithPaw,
+    previewSlowLoad,
+    cancelTransition,
+  } = usePawTransition();
   const { session, signIn, signOut } = useSession();
-  const [panelMode, setPanelMode] = useState<null | "colors" | "wood" | "shadow" | "navShadow" | "pawMenu" | "mnavType" | "paws" | "dev">(null);
+  const [panelMode, setPanelMode] = useState<null | "colors" | "wood" | "shadow" | "navShadow" | "pawMenu" | "mnavType" | "paws" | "swirl" | "slowPaw" | "dev">(null);
+  const [slowTestSec, setSlowTestSec] = useState<number>(2.2);
+  const [slowCopied, setSlowCopied] = useState<boolean>(false);
   const [paletteTab, setPaletteTab] = useState<"darker" | "bright">("darker");
   const [activeVar, setActiveVar] = useState<string>("--bg");
   const [colors, setColors] = useState<Record<string, string>>(DEFAULTS);
@@ -758,6 +798,8 @@ export function ColorStudio() {
   const [cardShadow, setCardShadow] = useState<CardShadowState>(DEFAULT_CARD_SHADOW);
   const [navShadow, setNavShadow] = useState<NavShadowState>(DEFAULT_NAV_SHADOW);
   const [mnavType, setMnavType] = useState<MobileNavTypeState>(DEFAULT_MNAV_TYPE);
+  const [swirl, setSwirl] = useState<EngravedSwirlState>(DEFAULT_ENGRAVED_SWIRL);
+  const [swirlCopied, setSwirlCopied] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -812,6 +854,14 @@ export function ColorStudio() {
         applyWoodBg(parsedWood);
       } else {
         applyWoodBg(DEFAULT_WOOD_BG);
+      }
+      const rawSwirl = localStorage.getItem(ENGRAVED_SWIRL_KEY);
+      if (rawSwirl) {
+        const parsedSwirl = { ...DEFAULT_ENGRAVED_SWIRL, ...JSON.parse(rawSwirl) };
+        setSwirl(parsedSwirl);
+        applyEngravedSwirl(parsedSwirl);
+      } else {
+        applyEngravedSwirl(DEFAULT_ENGRAVED_SWIRL);
       }
       const rawShadow = localStorage.getItem(CARD_SHADOW_KEY);
       if (rawShadow) {
@@ -1107,6 +1157,106 @@ export function ColorStudio() {
     });
   };
 
+  const updateSwirl = <K extends keyof EngravedSwirlState>(
+    key: K,
+    val: EngravedSwirlState[K]
+  ) => {
+    setSwirl((prev) => {
+      const next = { ...prev, [key]: val };
+      applyEngravedSwirl(next);
+      try {
+        localStorage.setItem(ENGRAVED_SWIRL_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const resetSwirl = () => {
+    setSwirl(DEFAULT_ENGRAVED_SWIRL);
+    applyEngravedSwirl(DEFAULT_ENGRAVED_SWIRL);
+    try {
+      localStorage.setItem(ENGRAVED_SWIRL_KEY, JSON.stringify(DEFAULT_ENGRAVED_SWIRL));
+    } catch {}
+  };
+
+  const copySwirlCss = async () => {
+    const css = `:root {\n  --engraved-swirl-opacity: ${(swirl.opacity / 100).toFixed(2)};\n  --engraved-swirl-width: ${swirl.width}px;\n  --engraved-swirl-top: ${swirl.top}px;\n  --engraved-swirl-left: ${swirl.left}px;\n}`;
+    try {
+      await navigator.clipboard.writeText(css);
+      setSwirlCopied(true);
+      window.setTimeout(() => setSwirlCopied(false), 1800);
+    } catch {}
+  };
+
+  const patchSlowPaw = <K extends keyof PawTransitionConfig>(
+    key: K,
+    val: PawTransitionConfig[K]
+  ) => {
+    savePawConfig({ ...pawConfig, [key]: val });
+  };
+
+  const patchSlowPawMulti = (patch: Partial<PawTransitionConfig>) => {
+    savePawConfig({ ...pawConfig, ...patch });
+  };
+
+  const resetSlowPaw = () => {
+    savePawConfig({
+      ...pawConfig,
+      slowLoadEnabled: DEFAULT_PAW_CONFIG.slowLoadEnabled,
+      slowLoadStyle: DEFAULT_PAW_CONFIG.slowLoadStyle,
+      slowLoadMaxBats: DEFAULT_PAW_CONFIG.slowLoadMaxBats,
+      slowLoadDelayMs: DEFAULT_PAW_CONFIG.slowLoadDelayMs,
+      slowLoadBatMs: DEFAULT_PAW_CONFIG.slowLoadBatMs,
+      slowLoadPauseMs: DEFAULT_PAW_CONFIG.slowLoadPauseMs,
+      slowLoadLungeRatio: DEFAULT_PAW_CONFIG.slowLoadLungeRatio,
+      slowLoadRecoilRatio: DEFAULT_PAW_CONFIG.slowLoadRecoilRatio,
+      slowLoadStartX: DEFAULT_PAW_CONFIG.slowLoadStartX,
+      slowLoadPeekVw: DEFAULT_PAW_CONFIG.slowLoadPeekVw,
+      slowLoadYOffset: DEFAULT_PAW_CONFIG.slowLoadYOffset,
+      slowLoadArcY: DEFAULT_PAW_CONFIG.slowLoadArcY,
+      slowLoadAngleBoost: DEFAULT_PAW_CONFIG.slowLoadAngleBoost,
+      slowLoadWindupAngle: DEFAULT_PAW_CONFIG.slowLoadWindupAngle,
+      slowLoadScaleBoost: DEFAULT_PAW_CONFIG.slowLoadScaleBoost,
+      slowLoadPawBlur: DEFAULT_PAW_CONFIG.slowLoadPawBlur,
+      slowLoadContactAt: DEFAULT_PAW_CONFIG.slowLoadContactAt,
+      slowLoadNudgeVw: DEFAULT_PAW_CONFIG.slowLoadNudgeVw,
+      slowLoadNudgeY: DEFAULT_PAW_CONFIG.slowLoadNudgeY,
+      slowLoadTiltDeg: DEFAULT_PAW_CONFIG.slowLoadTiltDeg,
+      slowLoadBounce: DEFAULT_PAW_CONFIG.slowLoadBounce,
+      slowLoadPageBlur: DEFAULT_PAW_CONFIG.slowLoadPageBlur,
+      slowLoadEscalation: DEFAULT_PAW_CONFIG.slowLoadEscalation,
+      slowLoadForceDelayMs: DEFAULT_PAW_CONFIG.slowLoadForceDelayMs,
+    });
+  };
+
+  const copySlowPawJson = async () => {
+    const out = {
+      slowLoadEnabled: pawConfig.slowLoadEnabled,
+      slowLoadStyle: pawConfig.slowLoadStyle,
+      slowLoadMaxBats: pawConfig.slowLoadMaxBats,
+      slowLoadDelayMs: pawConfig.slowLoadDelayMs,
+      slowLoadBatMs: pawConfig.slowLoadBatMs,
+      slowLoadPauseMs: pawConfig.slowLoadPauseMs,
+      slowLoadLungeRatio: pawConfig.slowLoadLungeRatio,
+      slowLoadRecoilRatio: pawConfig.slowLoadRecoilRatio,
+      slowLoadStartX: pawConfig.slowLoadStartX,
+      slowLoadPeekVw: pawConfig.slowLoadPeekVw,
+      slowLoadYOffset: pawConfig.slowLoadYOffset,
+      slowLoadArcY: pawConfig.slowLoadArcY,
+      slowLoadAngleBoost: pawConfig.slowLoadAngleBoost,
+      slowLoadNudgeVw: pawConfig.slowLoadNudgeVw,
+      slowLoadTiltDeg: pawConfig.slowLoadTiltDeg,
+      slowLoadBounce: pawConfig.slowLoadBounce,
+      slowLoadEscalation: pawConfig.slowLoadEscalation,
+      slowLoadForceDelayMs: pawConfig.slowLoadForceDelayMs,
+    };
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(out, null, 2));
+      setSlowCopied(true);
+      window.setTimeout(() => setSlowCopied(false), 1800);
+    } catch {}
+  };
+
   const activeHex = (normalizeHex(colors[activeVar]) || DEFAULTS[activeVar]).toUpperCase();
   const visibleSwatches = COLOR_SYSTEM.filter((s) => s.tone === paletteTab);
   const pawsHex = (normalizeHex(colors["--paws-color"]) || DEFAULTS["--paws-color"]).toUpperCase();
@@ -1121,6 +1271,24 @@ export function ColorStudio() {
   return (
     <>
       <div className="lp-ce-fab-bar">
+        <button
+          type="button"
+          className={`lp-ce-fab${panelMode === "swirl" ? " is-active" : ""}`}
+          aria-expanded={panelMode === "swirl"}
+          aria-controls="lp-ce-panel"
+          onClick={() => setPanelMode((m) => (m === "swirl" ? null : "swirl"))}
+        >
+          <span>Swirl</span>
+        </button>
+        <button
+          type="button"
+          className={`lp-ce-fab${panelMode === "slowPaw" ? " is-active" : ""}`}
+          aria-expanded={panelMode === "slowPaw"}
+          aria-controls="lp-ce-panel"
+          onClick={() => setPanelMode((m) => (m === "slowPaw" ? null : "slowPaw"))}
+        >
+          <span>Slow Paw</span>
+        </button>
         <button
           type="button"
           className={`lp-ce-fab${panelMode === "dev" ? " is-active" : ""}`}
@@ -1148,10 +1316,14 @@ export function ColorStudio() {
                       : panelMode === "mnavType"
                         ? "Mobile Nav Font Sizes"
                         : panelMode === "paws"
-                        ? "Paw Color & Opacity"
-                        : panelMode === "dev"
-                          ? "Dev Pages & Tools"
-                          : "Color Studio"}
+                          ? "Paw Color & Opacity"
+                          : panelMode === "swirl"
+                            ? "Top-Left Engraved Swirl"
+                            : panelMode === "slowPaw"
+                              ? "Slow Page Transition"
+                              : panelMode === "dev"
+                                ? "Dev Pages & Tools"
+                                : "Color Studio"}
             </strong>
             <button
               type="button"
@@ -1648,6 +1820,537 @@ export function ColorStudio() {
               </div>
             )}
 
+            {panelMode === "swirl" && (
+              <div className="lp-ce-grp">
+                <h4>Top-Left Engraved Swirl</h4>
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <span
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "0.78rem",
+                        color: "#EDE4D6",
+                      }}
+                    >
+                      <strong>Opacity</strong>
+                      <span style={{ fontFamily: "var(--display)", fontWeight: 700, letterSpacing: "0.05em", color: "#B8924A" }}>
+                        {swirl.opacity}% ({(swirl.opacity / 100).toFixed(2)})
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={swirl.opacity}
+                      onChange={(e) => updateSwirl("opacity", Number(e.target.value))}
+                      style={{ width: "100%", accentColor: "#B8924A" }}
+                    />
+                  </label>
+
+                  <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <span
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "0.78rem",
+                        color: "#EDE4D6",
+                      }}
+                    >
+                      <strong>Size (Width)</strong>
+                      <span style={{ fontFamily: "var(--display)", fontWeight: 700, letterSpacing: "0.05em", color: "#B8924A" }}>{swirl.width}px</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={320}
+                      max={1400}
+                      step={10}
+                      value={swirl.width}
+                      onChange={(e) => updateSwirl("width", Number(e.target.value))}
+                      style={{ width: "100%", accentColor: "#B8924A" }}
+                    />
+                  </label>
+
+                  <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <span
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "0.78rem",
+                        color: "#EDE4D6",
+                      }}
+                    >
+                      <strong>Top Offset</strong>
+                      <span style={{ fontFamily: "var(--display)", fontWeight: 700, letterSpacing: "0.05em", color: "#B8924A" }}>{swirl.top}px</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-240}
+                      max={240}
+                      step={4}
+                      value={swirl.top}
+                      onChange={(e) => updateSwirl("top", Number(e.target.value))}
+                      style={{ width: "100%", accentColor: "#B8924A" }}
+                    />
+                  </label>
+
+                  <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <span
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "0.78rem",
+                        color: "#EDE4D6",
+                      }}
+                    >
+                      <strong>Left Offset</strong>
+                      <span style={{ fontFamily: "var(--display)", fontWeight: 700, letterSpacing: "0.05em", color: "#B8924A" }}>{swirl.left}px</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-240}
+                      max={240}
+                      step={4}
+                      value={swirl.left}
+                      onChange={(e) => updateSwirl("left", Number(e.target.value))}
+                      style={{ width: "100%", accentColor: "#B8924A" }}
+                    />
+                  </label>
+
+                  <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                    <button
+                      type="button"
+                      onClick={copySwirlCss}
+                      style={{
+                        flex: 1,
+                        padding: "9px 12px",
+                        background: "#B8924A",
+                        border: "1px solid #B8924A",
+                        color: "#1F2321",
+                        fontFamily: "var(--display)",
+                        fontSize: "0.82rem",
+                        fontWeight: 900,
+                        letterSpacing: "0.08em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {swirlCopied ? "Copied CSS!" : "Copy CSS"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetSwirl}
+                      style={{
+                        padding: "9px 12px",
+                        background: "#282D2A",
+                        border: "1px solid #343935",
+                        color: "#EDE4D6",
+                        fontFamily: "var(--display)",
+                        fontSize: "0.82rem",
+                        fontWeight: 800,
+                        letterSpacing: "0.08em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {panelMode === "slowPaw" && (
+              <div className="lp-ce-grp">
+                <h4>Live Slow-Load Paw Control</h4>
+                <p style={{ margin: "0 0 12px", fontSize: "0.78rem", color: "#B9B0A2", lineHeight: 1.45 }}>
+                  Changes apply instantly across the live site. Use Test below to watch the paw
+                  swipe right on this page while adjusting sliders.
+                </p>
+
+                {/* Live Test Trigger Box */}
+                <div
+                  style={{
+                    background: "#1F2321",
+                    borderLeft: "3px solid #B8924A",
+                    padding: "12px",
+                    marginBottom: 14,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        previewSlowLoad({
+                          durationMs: Math.round(slowTestSec * 1000),
+                          reverse: false,
+                          finishWithSwipe: true,
+                        })
+                      }
+                      style={{
+                        padding: "9px 8px",
+                        background: "#B8924A",
+                        border: "1px solid #B8924A",
+                        color: "#1F2321",
+                        fontFamily: "var(--display)",
+                        fontSize: "0.8rem",
+                        fontWeight: 900,
+                        letterSpacing: "0.06em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Test Swipe L-R
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        previewSlowLoad({
+                          durationMs: Math.round(slowTestSec * 1000),
+                          reverse: true,
+                          finishWithSwipe: true,
+                        })
+                      }
+                      style={{
+                        padding: "9px 8px",
+                        background: "#282D2A",
+                        border: "1px solid #B8924A",
+                        color: "#EDE4D6",
+                        fontFamily: "var(--display)",
+                        fontSize: "0.8rem",
+                        fontWeight: 900,
+                        letterSpacing: "0.06em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Test Swipe R-L
+                    </button>
+                  </div>
+
+                  <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <span style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "#EDE4D6" }}>
+                      <strong>Preview wait length</strong>
+                      <span style={{ fontFamily: "var(--display)", fontWeight: 700, color: "#B8924A" }}>
+                        {slowTestSec.toFixed(1)}s
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0.8}
+                      max={4.5}
+                      step={0.1}
+                      value={slowTestSec}
+                      onChange={(e) => setSlowTestSec(Number(e.target.value))}
+                      style={{ width: "100%", accentColor: "#B8924A" }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => cancelTransition()}
+                    style={{
+                      padding: "7px 10px",
+                      background: "transparent",
+                      border: "1px solid #343935",
+                      color: "#B9B0A2",
+                      fontFamily: "var(--display)",
+                      fontSize: "0.74rem",
+                      fontWeight: 800,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Stop / Reset Stuck Paw
+                  </button>
+                </div>
+
+                {/* Master Toggles */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "9px 11px",
+                      background: "#1F2321",
+                      color: "#EDE4D6",
+                      fontSize: "0.8rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>Slow-Load Paw Animation</span>
+                    <input
+                      type="checkbox"
+                      checked={pawConfig.slowLoadEnabled !== false}
+                      onChange={(e) => patchSlowPaw("slowLoadEnabled", e.target.checked)}
+                      style={{ width: 16, height: 16, accentColor: "#B8924A" }}
+                    />
+                  </label>
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "9px 11px",
+                      background: "#1F2321",
+                      color: "#EDE4D6",
+                      fontSize: "0.8rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>All Page Transitions</span>
+                    <input
+                      type="checkbox"
+                      checked={pawEnabled}
+                      onChange={(e) => setPawEnabled(e.target.checked)}
+                      style={{ width: 16, height: 16, accentColor: "#B8924A" }}
+                    />
+                  </label>
+                </div>
+
+                {/* Motion Mode */}
+                <div style={{ marginBottom: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "#EDE4D6", marginBottom: 6 }}>
+                    <strong>Motion Style</strong>
+                    <span style={{ fontFamily: "var(--display)", fontWeight: 700, color: "#B8924A", textTransform: "uppercase" }}>
+                      {(pawConfig.slowLoadStyle ?? "swipeLoop") === "swipeLoop"
+                        ? "Repeated Swipes"
+                        : pawConfig.slowLoadStyle === "fluidPush"
+                          ? "Rhythmic Push"
+                          : "Edge Hold"}
+                    </span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 }}>
+                    {(
+                      [
+                        { id: "swipeLoop", label: "Swipes" },
+                        { id: "fluidPush", label: "Push Wave" },
+                        { id: "hold", label: "Edge Hold" },
+                      ] as { id: SlowLoadStyle; label: string }[]
+                    ).map((m) => {
+                      const active = (pawConfig.slowLoadStyle ?? "swipeLoop") === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => patchSlowPaw("slowLoadStyle", m.id)}
+                          style={{
+                            padding: "7px 6px",
+                            background: active ? "#B8924A" : "#1F2321",
+                            color: active ? "#1F2321" : "#EDE4D6",
+                            border: active ? "1px solid #B8924A" : "1px solid #343935",
+                            fontFamily: "var(--display)",
+                            fontSize: "0.74rem",
+                            fontWeight: 800,
+                            letterSpacing: "0.06em",
+                            textTransform: "uppercase",
+                            cursor: "pointer",
+                          }}
+                        >
+                          {m.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Swipes per slow load */}
+                {(pawConfig.slowLoadStyle ?? "swipeLoop") === "swipeLoop" && (
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "#EDE4D6", marginBottom: 6 }}>
+                      <strong>Swipes while waiting</strong>
+                      <span style={{ fontFamily: "var(--display)", fontWeight: 700, color: "#B8924A" }}>
+                        {(pawConfig.slowLoadMaxBats ?? 0) === 0 ? "LOOP" : `${pawConfig.slowLoadMaxBats}×`}
+                      </span>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5 }}>
+                      {[
+                        { val: 0, label: "Loop" },
+                        { val: 1, label: "1×" },
+                        { val: 2, label: "2×" },
+                        { val: 3, label: "3×" },
+                      ].map((opt) => {
+                        const active = (pawConfig.slowLoadMaxBats ?? 0) === opt.val;
+                        return (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => patchSlowPaw("slowLoadMaxBats", opt.val)}
+                            style={{
+                              padding: "6px 4px",
+                              background: active ? "#B8924A" : "#1F2321",
+                              color: active ? "#1F2321" : "#EDE4D6",
+                              border: active ? "1px solid #B8924A" : "1px solid #343935",
+                              fontFamily: "var(--display)",
+                              fontSize: "0.74rem",
+                              fontWeight: 800,
+                              letterSpacing: "0.06em",
+                              textTransform: "uppercase",
+                              cursor: "pointer",
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Presets */}
+                <div style={{ marginBottom: 14 }}>
+                  <div style={{ fontSize: "0.76rem", color: "#EDE4D6", fontWeight: 700, marginBottom: 6 }}>
+                    Quick Presets
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+                    {SLOW_LOAD_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        title={preset.desc}
+                        onClick={() => patchSlowPawMulti(preset.patch)}
+                        style={{
+                          padding: "7px 8px",
+                          background: "#1F2321",
+                          color: "#EDE4D6",
+                          border: "1px solid #343935",
+                          fontFamily: "var(--display)",
+                          fontSize: "0.74rem",
+                          fontWeight: 800,
+                          letterSpacing: "0.05em",
+                          textTransform: "uppercase",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Live Sliders */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+                  {(
+                    [
+                      { key: "slowLoadDelayMs", label: "Wait before starting", min: 0, max: 1000, step: 20, unit: "ms" },
+                      { key: "slowLoadBatMs", label: "Swipe speed", min: 240, max: 1400, step: 20, unit: "ms" },
+                      { key: "slowLoadPauseMs", label: "Pause between swipes", min: 0, max: 600, step: 20, unit: "ms" },
+                      { key: "slowLoadLungeRatio", label: "Forward strike speed", min: 16, max: 60, step: 1, unit: "%" },
+                      { key: "slowLoadRecoilRatio", label: "Pull-back hover", min: 0, max: 70, step: 2, unit: "%" },
+                      { key: "slowLoadStartX", label: "Start edge X", min: -60, max: 20, step: 1, unit: "%" },
+                      { key: "slowLoadPeekVw", label: "Swipe reach X", min: -10, max: 65, step: 1, unit: "%" },
+                      { key: "slowLoadYOffset", label: "Vertical height offset", min: -35, max: 35, step: 1, unit: "%" },
+                      { key: "slowLoadArcY", label: "Swipe lift arc", min: -20, max: 25, step: 1, unit: "%" },
+                      { key: "slowLoadAngleBoost", label: "Wrist flick angle", min: -35, max: 45, step: 1, unit: "°" },
+                      { key: "slowLoadNudgeVw", label: "Page push nudge", min: 0, max: 24, step: 0.5, unit: "%" },
+                      { key: "slowLoadTiltDeg", label: "Page rock tilt", min: 0, max: 8, step: 0.1, unit: "°" },
+                      { key: "slowLoadBounce", label: "Spring bounce", min: 0, max: 45, step: 1, unit: "%" },
+                      { key: "slowLoadEscalation", label: "Escalation per swipe", min: 0, max: 25, step: 1, unit: "%" },
+                      { key: "slowLoadForceDelayMs", label: "Force delay on real clicks", min: 0, max: 5000, step: 250, unit: "ms" },
+                    ] as const
+                  ).map((s) => {
+                    const rawVal = Number(pawConfig[s.key] ?? DEFAULT_PAW_CONFIG[s.key]);
+                    const displayVal =
+                      s.key === "slowLoadForceDelayMs"
+                        ? rawVal === 0
+                          ? "OFF"
+                          : `${(rawVal / 1000).toFixed(2)}s`
+                        : `${s.step < 1 ? rawVal.toFixed(1) : rawVal}${s.unit}`;
+                    return (
+                      <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        <span style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "#EDE4D6" }}>
+                          <strong>{s.label}</strong>
+                          <span style={{ fontFamily: "var(--display)", fontWeight: 700, letterSpacing: "0.04em", color: "#B8924A" }}>
+                            {displayVal}
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={s.min}
+                          max={s.max}
+                          step={s.step}
+                          value={rawVal}
+                          onChange={(e) => patchSlowPaw(s.key, Number(e.target.value))}
+                          style={{ width: "100%", accentColor: "#B8924A" }}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {/* Footer Actions */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 14 }}>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      onClick={copySlowPawJson}
+                      style={{
+                        flex: 1,
+                        padding: "9px 10px",
+                        background: "#B8924A",
+                        border: "1px solid #B8924A",
+                        color: "#1F2321",
+                        fontFamily: "var(--display)",
+                        fontSize: "0.8rem",
+                        fontWeight: 900,
+                        letterSpacing: "0.07em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {slowCopied ? "Copied JSON!" : "Copy Config"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetSlowPaw}
+                      style={{
+                        padding: "9px 12px",
+                        background: "#282D2A",
+                        border: "1px solid #343935",
+                        color: "#EDE4D6",
+                        fontFamily: "var(--display)",
+                        fontSize: "0.8rem",
+                        fontWeight: 800,
+                        letterSpacing: "0.07em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  <PawLink
+                    href="/paw-transition?tab=slow"
+                    onClick={() => setPanelMode(null)}
+                    style={{
+                      display: "block",
+                      textAlign: "center",
+                      padding: "9px 10px",
+                      background: "#1F2321",
+                      border: "1px solid #343935",
+                      color: "#EDE4D6",
+                      textDecoration: "none",
+                      fontFamily: "var(--display)",
+                      fontSize: "0.8rem",
+                      fontWeight: 800,
+                      letterSpacing: "0.07em",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    Open Full Paw Swipe Studio
+                  </PawLink>
+                </div>
+              </div>
+            )}
+
             {panelMode === "dev" && (
               <div className="lp-ce-grp">
                 <h4>God Mode &mdash; Auth Control</h4>
@@ -1807,6 +2510,8 @@ export function ColorStudio() {
                   {[
                     { group: "Workshop admin" },
                     { href: "/admin", title: "Workshop Admin Control Center", desc: "Purchases, uploaded files & proofs, deposit %, catalog & store controls" },
+                    { href: "/admin/inventory", title: "Inventory", desc: "Materials, costs, reorder alerts and what you can still build" },
+                    { href: "/admin/laser", title: "Laser Bench (Ray5 10W)", desc: "Speed/power test grid calibration & photo dither burn preview" },
 
                     { group: "Customer pages" },
                     { href: "/", title: "Home", desc: "Hero, Keeping Them guide, catalogue, three steps" },
@@ -1825,7 +2530,6 @@ export function ColorStudio() {
                     { href: "/checkout", title: "Checkout", desc: "Final step — details, totals and place order" },
 
                     { group: "Internal & design" },
-                    { href: "/admin/inventory", label: "Inventory", desc: "Materials, costs, reorder alerts and what you can still build." },
                     { href: "/playbook", title: "Clinic Playbook", desc: "How to approach clinics — internal, noindex" },
                     { href: "/style-guide", title: "Style Guide", desc: "Color tokens, story cards, typography & form preview" },
                     { href: "/depth-lab", title: "Depth & Shadow Lab", desc: "Compare 8 lighting, bevel, stepped-layer & recessed depth systems live" },

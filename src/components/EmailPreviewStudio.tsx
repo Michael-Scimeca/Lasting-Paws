@@ -28,13 +28,22 @@ function readLivePalette(): EmailPalette {
 export function EmailPreviewStudio({
   emails: initialEmails,
   embedded = false,
+  selectedId: controlledId,
+  onSelectId,
 }: {
   emails: RenderedEmail[];
   embedded?: boolean;
+  selectedId?: EmailTemplateId;
+  onSelectId?: (id: EmailTemplateId) => void;
 }) {
-  const [selectedId, setSelectedId] = useState<EmailTemplateId>(
-    initialEmails[0]?.id ?? "confirm-email",
+  const [internalId, setInternalId] = useState<EmailTemplateId>(
+    initialEmails[0]?.id ?? "order-confirmation",
   );
+  const selectedId = controlledId ?? internalId;
+  const setSelectedId = (id: EmailTemplateId) => {
+    setInternalId(id);
+    onSelectId?.(id);
+  };
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [viewMode, setViewMode] = useState<"preview" | "html" | "text">("preview");
   const [copied, setCopied] = useState(false);
@@ -82,16 +91,17 @@ export function EmailPreviewStudio({
           <div>
             {embedded ? (
               <h2 style={{ fontSize: "clamp(1.6rem, 3vw, 2.2rem)", marginBottom: 6 }}>
-                Transactional <span className="accent-gold">Emails (4)</span>
+                Lifecycle <span className="accent-gold">Emails ({emails.length})</span>
               </h2>
             ) : (
               <h1 style={{ fontSize: "clamp(2.4rem, 4.6vw, 3.8rem)", marginBottom: 8 }}>
-                Transactional <span className="accent-gold">Emails</span>
+                Lifecycle <span className="accent-gold">Emails ({emails.length})</span>
               </h1>
             )}
             <p className="lede" style={{ margin: 0, maxWidth: 680 }}>
-              Fully styled Lasting Paws HTML templates synced to your live color palette — Confirm
-              Email, Sign-Up Welcome, Order Confirmation, and Delivery Confirmation.
+              All {emails.length} Lasting Paws HTML &amp; plain-text templates synced to your live
+              palette — covering checkout, deposits, files, proofs, FTC delay notices, shipping,
+              pickup, refunds, and CAN-SPAM commercial follow-ups.
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -142,7 +152,7 @@ export function EmailPreviewStudio({
           </div>
         </div>
 
-        {/* 4 Email Template Tabs */}
+        {/* All 18 Email Template Tabs */}
         <div className="email-tabs-grid" role="tablist" aria-label="Email templates">
           {emails.map((item, idx) => {
             const isSelected = item.id === active.id;

@@ -20,8 +20,12 @@ export type OrderWorkflowStatus =
 export type DepositPaymentStatus =
   | "deposit_pending"
   | "deposit_paid"
+  | "balance_due"
   | "paid_in_full"
-  | "refunded";
+  | "partially_refunded"
+  | "fee_retained"
+  | "refunded"
+  | "disputed";
 
 export interface ProductAdminOverride {
   enabled: boolean;
@@ -128,6 +132,30 @@ export interface AdminOrderRecord {
   items: AdminOrderItem[];
   files: AdminOrderFile[];
   updatedAt?: string;
+
+  // --- FTC Mail Order Rule (see src/lib/morr.ts) ---
+  /** When payment AND all customer files were in hand. Starts the ship clock. */
+  clockStartedAt?: string;
+  /** The ship-by date promised to the customer, if one was given. */
+  promisedShipBy?: string;
+  /** Delay option notices sent, in order. */
+  delayNotices?: { sentAt: string; newShipBy: string; response?: "consented" | "cancelled" | "no_response" }[];
+  shippedAt?: string;
+
+  // --- Cancellation / refund record ---
+  cancellation?: {
+    at: string;
+    by: "customer" | "workshop";
+    stage: string;
+    reason: string;
+    refundAmount: number;
+    feeRetained: number;
+    taxRefunded: number;
+    method: string;
+    refundedAt?: string;
+  };
+  /** Version of the terms the customer accepted when ordering. */
+  termsVersion?: string;
 }
 
 export function guessMimeType(filename: string): string {
@@ -336,8 +364,12 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
   const validDepStatuses = new Set<DepositPaymentStatus>([
     "deposit_pending",
     "deposit_paid",
+    "balance_due",
     "paid_in_full",
+    "partially_refunded",
+    "fee_retained",
     "refunded",
+    "disputed",
   ]);
   const depositStatus: DepositPaymentStatus =
     typeof raw.depositStatus === "string" &&
@@ -376,6 +408,17 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
     items,
     files,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
+    clockStartedAt: typeof raw.clockStartedAt === "string" ? raw.clockStartedAt : undefined,
+    promisedShipBy: typeof raw.promisedShipBy === "string" ? raw.promisedShipBy : undefined,
+    shippedAt: typeof raw.shippedAt === "string" ? raw.shippedAt : undefined,
+    delayNotices: Array.isArray(raw.delayNotices)
+      ? (raw.delayNotices as AdminOrderRecord["delayNotices"])
+      : undefined,
+    cancellation:
+      raw.cancellation && typeof raw.cancellation === "object"
+        ? (raw.cancellation as AdminOrderRecord["cancellation"])
+        : undefined,
+    termsVersion: typeof raw.termsVersion === "string" ? raw.termsVersion : undefined,
   };
 }
 
@@ -388,6 +431,11 @@ export async function updateAdminOrder(
     adminNotes: string;
     depositAmount: number;
     balanceDue: number;
+    clockStartedAt: string;
+    promisedShipBy: string;
+    shippedAt: string;
+    delayNotices: AdminOrderRecord["delayNotices"];
+    cancellation: AdminOrderRecord["cancellation"];
   }>,
 ): Promise<AdminOrderRecord | null> {
   if (!isSafeSegment(folder)) return null;
@@ -407,6 +455,11 @@ export async function updateAdminOrder(
     ...(patch.adminNotes !== undefined ? { adminNotes: patch.adminNotes } : {}),
     ...(patch.depositAmount !== undefined ? { depositAmount: patch.depositAmount } : {}),
     ...(patch.balanceDue !== undefined ? { balanceDue: patch.balanceDue } : {}),
+    ...(patch.clockStartedAt !== undefined ? { clockStartedAt: patch.clockStartedAt } : {}),
+    ...(patch.promisedShipBy !== undefined ? { promisedShipBy: patch.promisedShipBy } : {}),
+    ...(patch.shippedAt !== undefined ? { shippedAt: patch.shippedAt } : {}),
+    ...(patch.delayNotices !== undefined ? { delayNotices: patch.delayNotices } : {}),
+    ...(patch.cancellation !== undefined ? { cancellation: patch.cancellation } : {}),
     updatedAt: new Date().toISOString(),
   };
 

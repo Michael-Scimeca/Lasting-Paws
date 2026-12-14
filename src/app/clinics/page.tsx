@@ -116,7 +116,7 @@ export default function ClinicsPage() {
             <div className="grid cols-2" style={{ marginTop: 28, gap: 20 }}>
               <figure style={{ margin: 0 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <img decoding="async" loading="lazy"
                   src="/images/referral-cards/card-33.jpg?v=2"
                   alt="4x6 matte charcoal Lasting Paws referral card front and back with QR code"
                   style={{ width: "100%", height: "auto", display: "block" }}
@@ -127,7 +127,7 @@ export default function ClinicsPage() {
               </figure>
               <figure style={{ margin: 0 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <img decoding="async" loading="lazy"
                   src="/images/referral-cards/card-40.jpg?v=2"
                   alt="Compact dark American walnut business card holder with matching flat 3.5x2 inch Lasting Paws business cards"
                   style={{ width: "100%", height: "auto", display: "block" }}

@@ -32,7 +32,7 @@ function OrderCard({ order }: { order: Order }) {
       <div className="acct-order-media">
         {order.proof?.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <img decoding="async"
             src={order.proof.imageUrl}
             alt={`${order.pet.name} — ${order.item}`}
             className="acct-order-thumb"
@@ -85,7 +85,7 @@ function OrderCard({ order }: { order: Order }) {
                 >
                   {file.isImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={file.url} alt={file.name} />
+                    <img decoding="async" src={file.url} alt={file.name} />
                   ) : (
                     <span>PDF</span>
                   )}

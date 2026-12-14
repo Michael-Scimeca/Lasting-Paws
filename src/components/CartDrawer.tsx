@@ -291,7 +291,7 @@ export function CartDrawer() {
                     aria-label={`View ${item.productName}`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image} alt={item.productName} className="lp-bag-thumb" />
+                    <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-bag-thumb" />
                   </button>
                   <div className="lp-bag-item-info">
                     <div className="lp-bag-item-top">
@@ -396,7 +396,7 @@ export function CartDrawer() {
       {/* Cat paw layer synced 1:1 with the Bag drawer slide-in & push-out */}
       <div className="lp-bag-paw-layer" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <img decoding="async" loading="lazy"
           ref={pawRef}
           src="/images/paw-swipe.png"
           alt=""

@@ -7,6 +7,30 @@ import { getAddonImage } from "@/data/addons";
 import { useCart } from "./CartProvider";
 import { PawLink, usePawTransition } from "./PawTransitionProvider";
 import { calculateDeposit, DEPOSIT_PERCENT } from "@/lib/deposit";
+import { ArrivalEstimate } from "./ArrivalEstimate";
+import {
+  getPreviewMaterial,
+  getPreviewShape,
+  useEngravingPreviewState,
+} from "./EngravingPreview";
+import { EngravingStudio } from "./EngravingStudio";
+import {
+  ModularFrameBuilder,
+  formatModularFrameSummary,
+  getModularFrameDefaults,
+  supportsModularFrameBuilder,
+  useModularFrameRuntime,
+  type ModularFrameConfig,
+} from "./ModularFrameBuilder";
+import { SavePieceButton } from "./SavePieceButton";
+import { resolveProductDimensions } from "@/lib/dimensions";
+import {
+  RAISED_LETTERING_PRICE,
+  getRaisedLetterFinish,
+  isRaisedLetteringIncluded,
+  type LetteringStyle,
+  type RaisedLetterFinishId,
+} from "@/data/lettering";
 
 const TEST_PET_PRESETS = [
   {
@@ -60,10 +84,31 @@ export function ProductDetailClient({
   const [dates, setDates] = useState("");
   const [engravingNote, setEngravingNote] = useState("");
   const [pawMeasurement, setPawMeasurement] = useState("");
+  const isModularFrame = supportsModularFrameBuilder(product.slug);
+  const [frameConfig, setFrameConfig] = useState<ModularFrameConfig>(() =>
+    getModularFrameDefaults(product.slug)
+  );
+  const [studioLetteringStyle, setStudioLetteringStyle] = useState<LetteringStyle>(() =>
+    isRaisedLetteringIncluded(product.slug) ? "raised" : "engraved"
+  );
+  const [studioRaisedFinish, setStudioRaisedFinish] = useState<RaisedLetterFinishId>("walnut");
+  const [heroViewMode, setHeroViewMode] = useState<"builder" | "photo">("builder");
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(product.image);
   const [addedFlash, setAddedFlash] = useState(false);
+  const [wrapSignal, setWrapSignal] = useState(0);
   const [presetIdx, setPresetIdx] = useState(0);
+
+  const frameRuntime = useModularFrameRuntime(wrapSignal);
+
+  useEffect(() => {
+    setSelectedVariantId(product.variants[0]?.id ?? "standard");
+    setFrameConfig(getModularFrameDefaults(product.slug));
+    setStudioLetteringStyle(isRaisedLetteringIncluded(product.slug) ? "raised" : "engraved");
+    setStudioRaisedFinish("walnut");
+    setHeroViewMode("builder");
+    setActiveImage(product.image);
+  }, [product.slug, product.image, product.variants]);
 
   const handleQuickFill = () => {
     const sample = TEST_PET_PRESETS[presetIdx % TEST_PET_PRESETS.length];
@@ -101,16 +146,89 @@ export function ProductDetailClient({
     [product.variants, selectedVariantId]
   );
 
+  const previewShape = useMemo(
+    () => getPreviewShape(product.slug, activeVariant?.label),
+    [product.slug, activeVariant?.label]
+  );
+
+  const previewMaterial = useMemo(
+    () => getPreviewMaterial(product.materials, product.slug, activeVariant?.label),
+    [product.materials, product.slug, activeVariant?.label]
+  );
+
+  const engravingState = useEngravingPreviewState(previewMaterial);
+
+  const activeDimensions = useMemo(
+    () =>
+      resolveProductDimensions({
+        productSlug: product.slug,
+        variantSize: activeVariant?.size,
+        allVariantSizes: product.variants.map((v) => v.size),
+        variantLabel: activeVariant?.label,
+        defaultSize: product.defaultSize,
+        isRoundShape: previewShape === "round",
+        pawMeasurement,
+      }),
+    [
+      product.slug,
+      product.variants,
+      product.defaultSize,
+      activeVariant?.size,
+      activeVariant?.label,
+      previewShape,
+      pawMeasurement,
+    ]
+  );
+
+  // Sync ModularFrameBuilder frame & backer wood when user picks a Birch/Maple vs Solid Walnut variant
+  useEffect(() => {
+    if (!isModularFrame || !activeVariant?.label) return;
+    const lbl = activeVariant.label.toLowerCase();
+    if (lbl.includes("solid") && lbl.includes("walnut") && !lbl.includes("birch")) {
+      setFrameConfig((prev) => ({
+        ...prev,
+        outerFinish: "solid-walnut",
+        frameWood: "walnut",
+        backerWood: "walnut",
+      }));
+    } else if (lbl.includes("charcoal")) {
+      setFrameConfig((prev) => ({
+        ...prev,
+        outerFinish: "charcoal-birch",
+        frameWood: "charcoal",
+        backerWood: "birch",
+      }));
+    } else if (lbl.includes("birch") || lbl.includes("maple")) {
+      setFrameConfig((prev) => ({
+        ...prev,
+        outerFinish: "walnut-birch",
+        frameWood: "walnut",
+        backerWood: lbl.includes("maple") && !lbl.includes("birch") ? "maple" : "birch",
+      }));
+    }
+  }, [isModularFrame, activeVariant?.label]);
+
   const chosenAddonObjects = useMemo(
     () => product.addons.filter((a) => selectedAddons.includes(a.id)),
     [product.addons, selectedAddons]
   );
 
+  const activeLetteringStyle: LetteringStyle = isModularFrame
+    ? frameConfig.letteringStyle
+    : studioLetteringStyle;
+  const activeRaisedFinish: RaisedLetterFinishId = isModularFrame
+    ? frameConfig.raisedFinish
+    : studioRaisedFinish;
+  const raisedUpsellDelta =
+    activeLetteringStyle === "raised" && !isRaisedLetteringIncluded(product.slug)
+      ? RAISED_LETTERING_PRICE
+      : 0;
+
   const unitPrice = useMemo(() => {
     const variantDelta = activeVariant?.priceDelta ?? 0;
     const addonsTotal = chosenAddonObjects.reduce((s, a) => s + a.price, 0);
-    return product.basePrice + variantDelta + addonsTotal;
-  }, [product.basePrice, activeVariant, chosenAddonObjects]);
+    return product.basePrice + variantDelta + addonsTotal + raisedUpsellDelta;
+  }, [product.basePrice, activeVariant, chosenAddonObjects, raisedUpsellDelta]);
 
   const gallery = useMemo(() => {
     const imgs: { src: string; label: string }[] = [{ src: product.image, label: product.name }];
@@ -123,31 +241,62 @@ export function ProductDetailClient({
     return imgs;
   }, [product]);
 
+  const needsFur = useMemo(
+    () =>
+      product.whatYouNeed.some((n) => /fur/i.test(n)) ||
+      product.whatsIncluded.some((n) => /fur/i.test(n)) ||
+      /fur/i.test(product.materials),
+    [product]
+  );
+
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
 
-  const buildPayload = () => ({
-    productSlug: product.slug,
-    productName: product.name,
-    image: product.image,
-    variantId: activeVariant?.id ?? "standard",
-    variantLabel: activeVariant?.label ?? "Standard Studio Edition",
-    unitPrice,
-    quantity: qty,
-    addons: chosenAddonObjects.map((a) => ({ id: a.id, label: a.label, price: a.price })),
-    personalization: {
-      petName: petName.trim(),
-      dates: dates.trim(),
-      engravingNote: engravingNote.trim(),
-      pawMeasurement: pawMeasurement.trim() || undefined,
-    },
-  });
+  const buildPayload = () => {
+    const baseNote = engravingNote.trim();
+    const layoutNote = isModularFrame
+      ? `[Frame layout: ${formatModularFrameSummary(frameConfig)}]`
+      : "";
+    const combinedNote = [baseNote, layoutNote].filter(Boolean).join(" — ");
+    const extraAddons =
+      activeLetteringStyle === "raised"
+        ? [
+            {
+              id: "raised-3d-letters",
+              label: `Raised 3D Wood Letters (${getRaisedLetterFinish(activeRaisedFinish).label})`,
+              price: raisedUpsellDelta,
+            },
+          ]
+        : [];
+    return {
+      productSlug: product.slug,
+      productName: product.name,
+      image: product.image,
+      variantId: activeVariant?.id ?? "standard",
+      variantLabel: activeVariant?.label ?? "Standard Studio Edition",
+      unitPrice,
+      quantity: qty,
+      addons: [
+        ...chosenAddonObjects.map((a) => ({ id: a.id, label: a.label, price: a.price })),
+        ...extraAddons,
+      ],
+      personalization: {
+        petName: petName.trim(),
+        dates: dates.trim(),
+        engravingNote: combinedNote,
+        pawMeasurement: pawMeasurement.trim() || undefined,
+      },
+    };
+  };
 
   const handleAddToBag = () => {
     addItem(buildPayload(), true);
+    if (isModularFrame && heroViewMode === "builder") {
+      setWrapSignal((n) => n + 1);
+    }
     setAddedFlash(true);
     setTimeout(() => setAddedFlash(false), 1800);
   };
@@ -169,13 +318,51 @@ export function ProductDetailClient({
         </nav>
 
         <div className="lp-pdp-grid">
-          {/* LEFT COLUMN: Gallery + Materials & Craft Details */}
-          <div className="lp-pdp-media">
-            <div className="lp-pdp-main-frame">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={activeImage} alt={product.alt} className="lp-pdp-main-img" />
-              {product.badge && <span className="lp-shop-badge">{product.badge}</span>}
-            </div>
+          {/* LEFT COLUMN (Sticky on desktop): Live Preview Stage + Gallery Thumbnails */}
+          <div className="lp-pdp-media lp-pdp-media-sticky">
+            {isModularFrame ? (
+              <ModularFrameBuilder
+                productSlug={product.slug}
+                productName={product.name}
+                studioImage={activeImage}
+                studioAlt={product.alt}
+                badge={product.badge}
+                petName={petName}
+                dates={dates}
+                engravingNote={engravingNote}
+                dimensions={activeDimensions}
+                config={frameConfig}
+                onChange={setFrameConfig}
+                viewMode={heroViewMode}
+                onViewModeChange={setHeroViewMode}
+                section="stage"
+                runtime={frameRuntime}
+              />
+            ) : (
+              <EngravingStudio
+                productSlug={product.slug}
+                productName={product.name}
+                studioImage={activeImage}
+                studioAlt={product.alt}
+                badge={product.badge}
+                petName={petName}
+                dates={dates}
+                engravingNote={engravingNote}
+                material={previewMaterial}
+                shape={previewShape}
+                dimensions={activeDimensions}
+                letteringStyle={studioLetteringStyle}
+                raisedFinish={studioRaisedFinish}
+                onLetteringChange={(style, finish) => {
+                  setStudioLetteringStyle(style);
+                  setStudioRaisedFinish(finish);
+                }}
+                viewMode={heroViewMode}
+                onViewModeChange={setHeroViewMode}
+                section="stage"
+                previewState={engravingState}
+              />
+            )}
 
             {gallery.length > 1 && (
               <div className="lp-pdp-thumbs" role="group" aria-label="Product gallery">
@@ -183,37 +370,20 @@ export function ProductDetailClient({
                   <button
                     key={g.src}
                     type="button"
-                    className={`lp-pdp-thumb-btn${activeImage === g.src ? " is-active" : ""}`}
-                    onClick={() => setActiveImage(g.src)}
+                    className={`lp-pdp-thumb-btn${heroViewMode === "photo" && activeImage === g.src ? " is-active" : ""
+                      }`}
+                    onClick={() => {
+                      setActiveImage(g.src);
+                      setHeroViewMode("photo");
+                    }}
                     title={g.label}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={g.src} alt={g.label} />
+                    <img decoding="async" src={g.src} alt={g.label} />
                   </button>
                 ))}
               </div>
             )}
-
-            <div className="lp-pdp-spec-box">
-              <h2>Exact materials &amp; finish</h2>
-              <p>{product.materials}</p>
-
-              <h3>What&rsquo;s included with every piece</h3>
-              <ul className="lp-pdp-list">
-                {product.whatsIncluded.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="lp-pdp-lang-note">
-              <strong>Engraved in any language or alphabet</strong>
-              <p>
-                Spanish, Polish, Chinese, Japanese, Korean, Arabic, Hebrew, Cyrillic, accented
-                names, or scanned handwriting — included at no extra charge and confirmed on your
-                free proof.
-              </p>
-            </div>
           </div>
 
           {/* RIGHT COLUMN: Purchase & Personalization Controls */}
@@ -224,6 +394,17 @@ export function ProductDetailClient({
               {product.meta && <span className="lp-pdp-meta">{product.meta}</span>}
             </div>
             <p className="lp-pdp-desc">{product.description}</p>
+
+            <div className="card-needs lp-pdp-needs" aria-label="What you need for this keepsake">
+              <span className="card-needs-label">What you need for this piece</span>
+              <div className="card-needs-pills">
+                {product.whatYouNeed.map((need) => (
+                  <span key={need} className="card-need-pill">
+                    {need}
+                  </span>
+                ))}
+              </div>
+            </div>
 
             {/* 1. Size / Material Variant */}
             {product.variants.length > 0 && (
@@ -255,10 +436,64 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* 2. Engraving Personalization */}
+            {/* 2. Customize Layout, Lettering, Symbols, Fonts & Wrap */}
             <div className="lp-pdp-block">
               <div className="lp-pdp-block-label">
-                <span>2. Engraving details</span>
+                <span>
+                  {isModularFrame
+                    ? "2. Customize frame, lettering & wrap"
+                    : "2. Customize lettering, symbols & fonts"}
+                </span>
+              </div>
+              {isModularFrame ? (
+                <ModularFrameBuilder
+                  productSlug={product.slug}
+                  productName={product.name}
+                  studioImage={activeImage}
+                  studioAlt={product.alt}
+                  badge={product.badge}
+                  petName={petName}
+                  dates={dates}
+                  engravingNote={engravingNote}
+                  dimensions={activeDimensions}
+                  config={frameConfig}
+                  onChange={setFrameConfig}
+                  viewMode={heroViewMode}
+                  onViewModeChange={setHeroViewMode}
+                  section="controls"
+                  runtime={frameRuntime}
+                />
+              ) : (
+                <EngravingStudio
+                  productSlug={product.slug}
+                  productName={product.name}
+                  studioImage={activeImage}
+                  studioAlt={product.alt}
+                  badge={product.badge}
+                  petName={petName}
+                  dates={dates}
+                  engravingNote={engravingNote}
+                  material={previewMaterial}
+                  shape={previewShape}
+                  dimensions={activeDimensions}
+                  letteringStyle={studioLetteringStyle}
+                  raisedFinish={studioRaisedFinish}
+                  onLetteringChange={(style, finish) => {
+                    setStudioLetteringStyle(style);
+                    setStudioRaisedFinish(finish);
+                  }}
+                  viewMode={heroViewMode}
+                  onViewModeChange={setHeroViewMode}
+                  section="controls"
+                  previewState={engravingState}
+                />
+              )}
+            </div>
+
+            {/* 3. Engraving Personalization */}
+            <div className="lp-pdp-block">
+              <div className="lp-pdp-block-label">
+                <span>3. Engraving details</span>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                   <button
                     type="button"
@@ -318,11 +553,11 @@ export function ProductDetailClient({
               </label>
             </div>
 
-            {/* 3. Optional Add-Ons */}
+            {/* 4. Optional Add-Ons */}
             {product.addons.length > 0 && (
               <div className="lp-pdp-block">
                 <div className="lp-pdp-block-label">
-                  <span>3. Optional add-ons</span>
+                  <span>4. Optional add-ons</span>
                 </div>
                 <div className="lp-pdp-addons">
                   {product.addons.map((addon) => {
@@ -337,7 +572,7 @@ export function ProductDetailClient({
                         onClick={() => toggleAddon(addon.id)}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={imgSrc} alt="" className="lp-pdp-addon-thumb" />
+                        <img decoding="async" src={imgSrc} alt="" className="lp-pdp-addon-thumb" />
                         <span className="lp-pdp-addon-name">{addon.label}</span>
                         <strong className="lp-pdp-addon-price">+${addon.price}</strong>
                       </button>
@@ -393,8 +628,73 @@ export function ProductDetailClient({
                 only after you approve &mdash; 100% refundable before approval.
               </p>
 
+              <div className="lp-pdp-save">
+                <SavePieceButton slug={product.slug} name={product.name} image={product.image} />
+                <span>No account, no email — it waits on this device until you are ready.</span>
+              </div>
+
+              <ArrivalEstimate />
+
+              <ul className="lp-pdp-guarantee">
+                <li>
+                  <strong>Nothing is cut until you approve.</strong> Change the wording as many
+                  times as you like — your deposit is refundable in full until then.
+                </li>
+                <li>
+                  <strong>Free remake if the mistake is ours.</strong> Wrong text, a flaw in the
+                  material, or damage in transit: we remake it or refund you, and we pay the
+                  postage.
+                </li>
+                <li>
+                  <strong>Made by hand in Schaumburg, Illinois.</strong> Wood, slate and stone vary
+                  — that variation is the material, not a defect.
+                </li>
+              </ul>
+
               <p className="lp-pdp-turnaround">{product.turnaround}</p>
             </div>
+          </div>
+        </div>
+
+        {/* Full-Width Materials, Languages & Fur Handling Details */}
+        <div className="lp-pdp-craft-grid">
+          <div className="lp-pdp-spec-box" style={{ marginTop: 0 }}>
+            <h2>Exact materials &amp; finish</h2>
+            <p>{product.materials}</p>
+
+            <h3>What&rsquo;s included with every piece</h3>
+            <ul className="lp-pdp-list">
+              {product.whatsIncluded.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="lp-pdp-craft-notes">
+            <div className="lp-pdp-lang-note" style={{ marginTop: 0 }}>
+              <strong>Engraved in any language or alphabet</strong>
+              <p>
+                Spanish, Polish, Chinese, Japanese, Korean, Arabic, Hebrew, Cyrillic, accented
+                names, or scanned handwriting — included at no extra charge and confirmed on your
+                free proof.
+              </p>
+            </div>
+
+            {needsFur && (
+              <div className="lp-pdp-lang-note is-fur">
+                <strong>What happens to the fur you send</strong>
+                <p>
+                  A lock about the thickness of a pencil is all we need. It is logged against
+                  your order the day it arrives and kept in its own labeled sleeve on the bench
+                  &mdash; never loose, never mixed with another order. It is only opened when
+                  your piece is being assembled. We seal part of it behind glass inside the
+                  keepsake and mail the rest back to you with the finished piece. We do not keep
+                  what is left over and we do not throw any of it away. If that clipping is all
+                  you have, say so on your order and we will set the recess to use as little as
+                  possible.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -409,7 +709,7 @@ export function ProductDetailClient({
                 <article key={item.slug} className="lp-shop-card">
                   <PawLink href={`/shop/${item.slug}`} className="lp-shop-img-link">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <img decoding="async"
                       src={item.image}
                       alt={item.alt}
                       className="lp-shop-img"

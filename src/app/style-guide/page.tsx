@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { StoryCalloutCard } from "@/components/StoryCalloutCard";
 import { BlobMaskedImage } from "@/components/BlobMaskedImage";
 import { OrderForm } from "@/components/OrderForm";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
   title: "Style Guide — Lasting Paws Design System",
@@ -24,7 +25,8 @@ const PALETTE_TOKENS = [
   { token: "--nav-bg", hex: "#111111", name: "Matte Obsidian", role: "Slide-out nav drawer" },
 ];
 
-export default function StyleGuidePage() {
+export default async function StyleGuidePage() {
+  await requireAdmin("/style-guide");
   return (
     <>
       <SiteHeader metaLabel="Design System & Style Guide" />

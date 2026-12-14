@@ -36,7 +36,7 @@ export function BlobMaskedImage({
       style={{ aspectRatio: aspect === "1/1" ? "1 / 1" : "4 / 3" }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className="blob-flat-img" />
+      <img decoding="async" src={src} alt={alt} className="blob-flat-img" />
       {bubbleText && (
         <span
           className="blob-flat-badge"

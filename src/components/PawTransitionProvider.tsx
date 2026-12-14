@@ -16,6 +16,7 @@ import {
   PAW_CONFIG_EVENT,
   PawTransitionConfig,
   buildPawFilter,
+  computePawFluidLoadingFrame,
   computePawPushFrame,
   computePawWaitingBatFrame,
   getSwipeDirection,
@@ -28,6 +29,8 @@ interface PawTransitionContextValue {
   config: PawTransitionConfig;
   navigateWithPaw: (href: string) => void;
   prefetchRoute: (href: string) => void;
+  previewSlowLoad: (opts?: { durationMs?: number; reverse?: boolean; finishWithSwipe?: boolean }) => void;
+  cancelTransition: () => void;
 }
 
 const PawTransitionContext = createContext<PawTransitionContextValue>({
@@ -36,6 +39,8 @@ const PawTransitionContext = createContext<PawTransitionContextValue>({
   config: DEFAULT_PAW_CONFIG,
   navigateWithPaw: () => { },
   prefetchRoute: () => { },
+  previewSlowLoad: () => { },
+  cancelTransition: () => { },
 });
 
 export function usePawTransition() {
@@ -494,20 +499,28 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
 
         ghostHost.innerHTML = "";
         const ghostScrollWrap = document.createElement("div");
+        ghostScrollWrap.style.display = "flex";
+        ghostScrollWrap.style.flexDirection = "column";
+        ghostScrollWrap.style.minHeight = `${Math.max(document.body.scrollHeight, window.innerHeight)}px`;
         ghostScrollWrap.style.transform = `translate3d(0, ${-scrollY}px, 0)`;
         ghostScrollWrap.style.pointerEvents = "none";
 
         // Clone header slot spacer so cloned <main> aligns at the exact vertical pixel on desktop & mobile
         const spacer = document.createElement("div");
         spacer.style.height = `${slotHeight}px`;
+        spacer.style.flexShrink = "0";
         ghostScrollWrap.appendChild(spacer);
 
         for (const el of getMovingParts()) {
+          const liveHeight = el.getBoundingClientRect().height;
           const clone = el.cloneNode(true) as HTMLElement;
           clone.removeAttribute("id");
           clone.style.transform = "";
           clone.style.opacity = "1";
           clone.style.filter = "";
+          if (liveHeight > 0) {
+            clone.style.minHeight = `${liveHeight}px`;
+          }
           ghostScrollWrap.appendChild(clone);
         }
 
@@ -633,60 +646,100 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
         };
         pendingRef.current = pendingObj;
 
-        // If the route takes longer than slowLoadDelayMs, playfully bat at the old page
-        // until the new route commits — then on the very next swipe, push it right through!
+        // If the route takes longer than slowLoadDelayMs, actively swipe/bat at the old page
+        // until the new route commits — then smoothly recoil and launch the full swipe!
         if (c.slowLoadEnabled !== false) {
           const delayMs = forceDelayMs > 0
-            ? Math.min(Math.max(0, c.slowLoadDelayMs ?? 180), Math.max(40, forceDelayMs - 200))
-            : Math.max(0, c.slowLoadDelayMs ?? 180);
-          const batCycleMs = Math.max(240, c.slowLoadBatMs ?? 560);
-          const pauseMs = Math.max(0, c.slowLoadPauseMs ?? 0);
-          const totalCycleMs = batCycleMs + pauseMs;
-          const flipSign = (c.flipX ? -1 : 1) * (reverse ? -1 : 1);
+            ? Math.min(Math.max(0, c.slowLoadDelayMs ?? 220), Math.max(40, forceDelayMs - 200))
+            : Math.max(0, c.slowLoadDelayMs ?? 220);
 
           batDelayTimeoutRef.current = setTimeout(() => {
             if (pendingRef.current !== pendingObj || pendingObj.ready || pendingObj.started) {
               return;
             }
             pendingObj.isBatting = true;
-            pawEl.style.height = `${c.pawHeight}vh`;
-            pawEl.style.transformOrigin = "50% 50%";
 
             let prevNow = performance.now();
             let cycleStart = prevNow;
             let attemptIndex = 0;
-            const maxBats = c.slowLoadMaxBats ?? 1; // 1 = single fluid load-driven attempting push
-            const baseBatSec = Math.max(0.24, batCycleMs / 1000);
-            const lungeEnd = Math.max(0.16, Math.min(0.6, (c.slowLoadLungeRatio ?? 36) / 100));
-            const holdCeil = lungeEnd * 0.985;
             let currentU = 0;
             let readyVelocityStart: number | null = null;
             let readyStartU = 0;
-            let readyFinishMs = 240;
+            let readyFinishMs = 200;
+            let readyFromFrame: ReturnType<typeof computePawPushFrame> | null = null;
+            let lastFrame: ReturnType<typeof computePawPushFrame> = computePawWaitingBatFrame(
+              0,
+              configRef.current,
+              { reverse, attemptIndex: 0 }
+            );
             const batStartTime = prevNow;
 
             const batTick = (now: number) => {
               if (pendingRef.current !== pendingObj || pendingObj.started) return;
 
+              const liveCfg = configRef.current;
+              const flipSign = (liveCfg.flipX ? -1 : 1) * (reverse ? -1 : 1);
+              const batCycleMs = Math.max(240, liveCfg.slowLoadBatMs ?? 540);
+              const pauseMs = Math.max(0, liveCfg.slowLoadPauseMs ?? 80);
+              const totalCycleMs = batCycleMs + pauseMs;
+              const style = liveCfg.slowLoadStyle ?? "swipeLoop";
+              const maxBats = liveCfg.slowLoadMaxBats ?? 0;
+              const lungeEnd = Math.max(0.16, Math.min(0.6, (liveCfg.slowLoadLungeRatio ?? 38) / 100));
+              const holdCeil = lungeEnd * 0.985;
+
+              pawEl.style.height = `${liveCfg.pawHeight}vh`;
+              pawEl.style.transformOrigin = "50% 50%";
+
               const dtSec = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000));
               prevNow = now;
 
-              const isFluidSingleBat = maxBats === 1;
-              let u = currentU;
-              let strainWave = 0;
+              let fb: ReturnType<typeof computePawPushFrame>;
 
-              if (isFluidSingleBat) {
+              if (style === "fluidPush") {
                 if (pendingObj.ready) {
-                  // Route is ready! Smoothly recoil back off the page into wind-up (u -> 1.0)
-                  // and launch the full dual-page swipe the instant u reaches 1.0!
+                  const targetF = computePawPushFrame(0, liveCfg, { reverse });
+                  if (readyVelocityStart === null) {
+                    readyVelocityStart = now;
+                    readyFromFrame = lastFrame;
+                    readyFinishMs = 150;
+                  }
+                  const r = Math.min(1, (now - readyVelocityStart) / readyFinishMs);
+                  const eased = r < 0.5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) / 2;
+                  const fromF = readyFromFrame ?? lastFrame;
+                  const lerp = (a: number, b: number) => a + (b - a) * eased;
+                  fb = {
+                    ...targetF,
+                    oldX: lerp(fromF.oldX, 0),
+                    oldY: lerp(fromF.oldY, 0),
+                    oldTilt: lerp(fromF.oldTilt, 0),
+                    oldBlur: lerp(fromF.oldBlur, 0),
+                    pawX: lerp(fromF.pawX, targetF.pawX),
+                    pawY: lerp(fromF.pawY, targetF.pawY),
+                    pawAngle: lerp(fromF.pawAngle, targetF.pawAngle),
+                    pawScale: lerp(fromF.pawScale, targetF.pawScale),
+                    pawOpacity: 1,
+                    pawBlur: lerp(fromF.pawBlur, targetF.pawBlur),
+                  };
+                  if (r >= 1) {
+                    pendingObj.isBatting = false;
+                    pendingObj.started = true;
+                    startSwipe();
+                    return;
+                  }
+                } else {
+                  fb = computePawFluidLoadingFrame(now - batStartTime, liveCfg, { reverse });
+                }
+              } else if (style === "hold") {
+                let u = currentU;
+                let strainWave = 0;
+                if (pendingObj.ready) {
                   if (readyVelocityStart === null) {
                     readyVelocityStart = now;
                     readyStartU = currentU;
                     const rem = Math.max(0, 1 - readyStartU);
-                    readyFinishMs = Math.max(150, Math.min(310, Math.round(rem * 360)));
+                    readyFinishMs = Math.max(120, Math.min(240, Math.round(rem * 280)));
                   }
                   const r = Math.min(1, (now - readyVelocityStart) / readyFinishMs);
-                  // Smooth ease-in-out recoil straight into full swipe
                   const eased = r < 0.5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) / 2;
                   u = readyStartU + (1 - readyStartU) * eased;
                   if (r >= 1) {
@@ -696,25 +749,26 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
                     return;
                   }
                 } else {
-                  // Page is still loading: lunge onto the edge and stay visibly pressing /
-                  // straining against the stubborn page for the ENTIRE load duration —
-                  // never vanishing off-screen while the user waits!
+                  const baseBatSec = Math.max(0.24, batCycleMs / 1000);
                   const k = 1.6 / baseBatSec;
-                  const nextBase = Math.min(holdCeil, currentU + (holdCeil - currentU) * (1 - Math.exp(-k * dtSec)));
-                  u = nextBase;
-                  // Gentle living push-and-give micro-strain once pressed against the page
+                  u = Math.min(holdCeil, currentU + (holdCeil - currentU) * (1 - Math.exp(-k * dtSec)));
                   const loadSec = (now - batStartTime) / 1000;
                   const engage = Math.max(0, Math.min(1, (u - lungeEnd * 0.55) / (lungeEnd * 0.4)));
                   strainWave = Math.sin(loadSec * 5.2) * 0.032 * engage;
                 }
+                currentU = u;
+                const sampleU = Math.max(0, Math.min(1, u - Math.max(0, strainWave)));
+                fb = computePawWaitingBatFrame(sampleU, liveCfg, { reverse, attemptIndex });
               } else {
-                // Multi-bat mode (2x / 3x / Loop)
+                // Default "swipeLoop": crisp repeated full swipe-in -> hit -> recoil off-screen cycles!
+                // Never freezes upright on the page.
+                let u = currentU;
                 if (pendingObj.ready) {
                   if (readyVelocityStart === null) {
                     readyVelocityStart = now;
                     readyStartU = currentU;
                     const rem = Math.max(0, 1 - readyStartU);
-                    readyFinishMs = Math.max(120, Math.min(260, Math.round(rem * 300)));
+                    readyFinishMs = Math.max(100, Math.min(220, Math.round(rem * 240)));
                   }
                   const r = Math.min(1, (now - readyVelocityStart) / readyFinishMs);
                   const eased = r < 0.5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) / 2;
@@ -730,23 +784,24 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
                   if (elapsed >= totalCycleMs) {
                     attemptIndex += 1;
                     if (maxBats > 0 && attemptIndex >= maxBats) {
-                      const k = 1.6 / baseBatSec;
-                      u = Math.min(holdCeil, currentU + (holdCeil - currentU) * (1 - Math.exp(-k * dtSec)));
-                      const loadSec = (now - batStartTime) / 1000;
-                      strainWave = Math.sin(loadSec * 5.2) * 0.032;
+                      // Finished the capped number of swipes: wait cleanly off-screen at u = 1
+                      // (page upright, paw parked off-edge) instead of sitting frozen on-screen!
+                      u = 1;
                     } else {
                       cycleStart = now;
                       u = 0;
                     }
+                  } else if (maxBats > 0 && attemptIndex >= maxBats) {
+                    u = 1;
                   } else {
                     u = Math.min(1, elapsed / batCycleMs);
                   }
                 }
+                currentU = u;
+                fb = computePawWaitingBatFrame(u, liveCfg, { reverse, attemptIndex });
               }
 
-              currentU = u;
-              const sampleU = Math.max(0, Math.min(1, u - Math.max(0, strainWave)));
-              const fb = computePawWaitingBatFrame(sampleU, c, { reverse, attemptIndex });
+              lastFrame = fb;
 
               ghostHost.style.transform = `translate3d(${fb.oldX.toFixed(2)}vw, ${fb.oldY.toFixed(
                 2
@@ -762,7 +817,7 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
               )}deg) scaleX(${(flipSign * fb.pawScale).toFixed(3)}) scaleY(${fb.pawScale.toFixed(
                 3
               )})`;
-              pawEl.style.filter = buildPawFilter(fb.pawBlur, c, reverse);
+              pawEl.style.filter = buildPawFilter(fb.pawBlur, liveCfg, reverse);
 
               rafRef.current = requestAnimationFrame(batTick);
             };
@@ -771,12 +826,12 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
           }, delayMs);
         }
 
-        // Safety fallback in case a route truly fails or never commits
+        // Safety fallback in case a route redirects back to the same path, fails, or stalls
         waitTimeoutRef.current = setTimeout(() => {
           if (pendingRef.current === pendingObj && !pendingObj.ready && !pendingObj.started) {
             clearAllTransitionState();
           }
-        }, Math.max(12000, forceDelayMs + 6000));
+        }, Math.max(4500, forceDelayMs + 3500));
 
         router.push(href, { scroll: false });
       };
@@ -796,17 +851,248 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
     ]
   );
 
+  const previewSlowLoad = useCallback(
+    (opts?: { durationMs?: number; reverse?: boolean; finishWithSwipe?: boolean }) => {
+      clearAllTransitionState();
+      const pawEl = pawRef.current;
+      const shellEl = pageShellRef.current;
+      if (!pawEl || !shellEl) return;
+
+      const reverse = Boolean(opts?.reverse);
+      const durationMs = Math.max(600, opts?.durationMs ?? 2400);
+      const finishWithSwipe = opts?.finishWithSwipe !== false;
+
+      busyRef.current = true;
+      document.documentElement.style.overflowX = "clip";
+      document.body.style.overflowX = "clip";
+
+      const parts = getMovingParts();
+      for (const el of parts) {
+        el.style.willChange = "transform, filter";
+      }
+
+      const startAt = performance.now();
+      let prevNow = startAt;
+      let cycleStart = startAt;
+      let attemptIndex = 0;
+      let currentU = 0;
+      let finishPhaseStart: number | null = null;
+      let finishStartU = 0;
+      let finishFromFrame: ReturnType<typeof computePawPushFrame> | null = null;
+      let lastFrame = computePawWaitingBatFrame(0, configRef.current, { reverse, attemptIndex: 0 });
+
+      const runPreviewSwipe = () => {
+        const swipeStart = performance.now();
+        const swipeStep = (sNow: number) => {
+          if (!busyRef.current) return;
+          const liveCfg = configRef.current;
+          const dur = Math.max(300, liveCfg.duration || DEFAULT_PAW_CONFIG.duration);
+          const flipSign = (liveCfg.flipX ? -1 : 1) * (reverse ? -1 : 1);
+          const p = Math.min(1, (sNow - swipeStart) / dur);
+          const f = computePawPushFrame(p, liveCfg, { reverse });
+
+          const tf = `translate3d(${f.newX.toFixed(2)}vw, ${f.newY.toFixed(
+            2
+          )}vh, 0) scale(${f.newScale.toFixed(3)}) rotate(${f.newTilt.toFixed(
+            2
+          )}deg) skewX(${f.newSkew.toFixed(2)}deg)`;
+          const fl = f.newBlur > 0.2 ? `blur(${f.newBlur.toFixed(1)}px)` : "";
+          for (const el of getMovingParts()) {
+            el.style.transform = tf;
+            el.style.opacity = "1";
+            el.style.filter = fl;
+          }
+
+          pawEl.style.height = `${liveCfg.pawHeight}vh`;
+          pawEl.style.transformOrigin = "50% 50%";
+          pawEl.style.opacity = f.pawOpacity.toFixed(3);
+          pawEl.style.left = `${f.pawX.toFixed(2)}vw`;
+          pawEl.style.top = `${f.pawY.toFixed(2)}vh`;
+          pawEl.style.transform = `translate(-50%, -50%) rotate(${f.pawAngle.toFixed(
+            2
+          )}deg) scaleX(${(flipSign * f.pawScale).toFixed(3)}) scaleY(${f.pawScale.toFixed(3)})`;
+          pawEl.style.filter = buildPawFilter(f.pawBlur, liveCfg, reverse);
+
+          if (p < 1) {
+            rafRef.current = requestAnimationFrame(swipeStep);
+          } else {
+            clearAllTransitionState();
+          }
+        };
+        rafRef.current = requestAnimationFrame(swipeStep);
+      };
+
+      const tick = (now: number) => {
+        if (!busyRef.current) return;
+        const liveCfg = configRef.current;
+        const flipSign = (liveCfg.flipX ? -1 : 1) * (reverse ? -1 : 1);
+        const batCycleMs = Math.max(240, liveCfg.slowLoadBatMs ?? 540);
+        const pauseMs = Math.max(0, liveCfg.slowLoadPauseMs ?? 80);
+        const totalCycleMs = batCycleMs + pauseMs;
+        const style = liveCfg.slowLoadStyle ?? "swipeLoop";
+        const maxBats = liveCfg.slowLoadMaxBats ?? 0;
+        const lungeEnd = Math.max(0.16, Math.min(0.6, (liveCfg.slowLoadLungeRatio ?? 38) / 100));
+        const holdCeil = lungeEnd * 0.985;
+
+        const dtSec = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000));
+        prevNow = now;
+
+        const isDoneWaiting = now - startAt >= durationMs;
+        let fb: ReturnType<typeof computePawPushFrame>;
+
+        if (style === "fluidPush") {
+          if (isDoneWaiting) {
+            const targetF = computePawPushFrame(0, liveCfg, { reverse });
+            if (finishPhaseStart === null) {
+              finishPhaseStart = now;
+              finishFromFrame = lastFrame;
+            }
+            const r = Math.min(1, (now - finishPhaseStart) / 160);
+            const eased = r < 0.5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) / 2;
+            const fromF = finishFromFrame ?? lastFrame;
+            const lerp = (a: number, b: number) => a + (b - a) * eased;
+            fb = {
+              ...targetF,
+              oldX: lerp(fromF.oldX, 0),
+              oldY: lerp(fromF.oldY, 0),
+              oldTilt: lerp(fromF.oldTilt, 0),
+              oldBlur: lerp(fromF.oldBlur, 0),
+              pawX: lerp(fromF.pawX, targetF.pawX),
+              pawY: lerp(fromF.pawY, targetF.pawY),
+              pawAngle: lerp(fromF.pawAngle, targetF.pawAngle),
+              pawScale: lerp(fromF.pawScale, targetF.pawScale),
+              pawOpacity: 1,
+              pawBlur: lerp(fromF.pawBlur, targetF.pawBlur),
+            };
+            if (r >= 1) {
+              if (finishWithSwipe) runPreviewSwipe();
+              else clearAllTransitionState();
+              return;
+            }
+          } else {
+            fb = computePawFluidLoadingFrame(now - startAt, liveCfg, { reverse });
+          }
+        } else if (style === "hold") {
+          let u = currentU;
+          let strainWave = 0;
+          if (isDoneWaiting) {
+            if (finishPhaseStart === null) {
+              finishPhaseStart = now;
+              finishStartU = currentU;
+            }
+            const r = Math.min(1, (now - finishPhaseStart) / 180);
+            const eased = r < 0.5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) / 2;
+            u = finishStartU + (1 - finishStartU) * eased;
+            if (r >= 1) {
+              if (finishWithSwipe) runPreviewSwipe();
+              else clearAllTransitionState();
+              return;
+            }
+          } else {
+            const baseBatSec = Math.max(0.24, batCycleMs / 1000);
+            const k = 1.6 / baseBatSec;
+            u = Math.min(holdCeil, currentU + (holdCeil - currentU) * (1 - Math.exp(-k * dtSec)));
+            const loadSec = (now - startAt) / 1000;
+            const engage = Math.max(0, Math.min(1, (u - lungeEnd * 0.55) / (lungeEnd * 0.4)));
+            strainWave = Math.sin(loadSec * 5.2) * 0.032 * engage;
+          }
+          currentU = u;
+          fb = computePawWaitingBatFrame(Math.max(0, Math.min(1, u - Math.max(0, strainWave))), liveCfg, {
+            reverse,
+            attemptIndex,
+          });
+        } else {
+          let u = currentU;
+          if (isDoneWaiting) {
+            if (finishPhaseStart === null) {
+              finishPhaseStart = now;
+              finishStartU = currentU;
+            }
+            const r = Math.min(1, (now - finishPhaseStart) / 160);
+            const eased = r < 0.5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) / 2;
+            u = finishStartU + (1 - finishStartU) * eased;
+            if (r >= 1) {
+              if (finishWithSwipe) runPreviewSwipe();
+              else clearAllTransitionState();
+              return;
+            }
+          } else {
+            const elapsed = now - cycleStart;
+            if (elapsed >= totalCycleMs) {
+              attemptIndex += 1;
+              if (maxBats > 0 && attemptIndex >= maxBats) {
+                u = 1;
+              } else {
+                cycleStart = now;
+                u = 0;
+              }
+            } else if (maxBats > 0 && attemptIndex >= maxBats) {
+              u = 1;
+            } else {
+              u = Math.min(1, elapsed / batCycleMs);
+            }
+          }
+          currentU = u;
+          fb = computePawWaitingBatFrame(u, liveCfg, { reverse, attemptIndex });
+        }
+
+        lastFrame = fb;
+        const pageTf = `translate3d(${fb.oldX.toFixed(2)}vw, ${fb.oldY.toFixed(
+          2
+        )}vh, 0) scale(${fb.oldScale.toFixed(3)}) rotate(${fb.oldTilt.toFixed(2)}deg)`;
+        const pageFl = fb.oldBlur > 0.15 ? `blur(${fb.oldBlur.toFixed(1)}px)` : "";
+        for (const el of getMovingParts()) {
+          el.style.transform = pageTf;
+          el.style.opacity = "1";
+          el.style.filter = pageFl;
+        }
+
+        pawEl.style.height = `${liveCfg.pawHeight}vh`;
+        pawEl.style.transformOrigin = "50% 50%";
+        pawEl.style.opacity = fb.pawOpacity.toFixed(3);
+        pawEl.style.left = `${fb.pawX.toFixed(2)}vw`;
+        pawEl.style.top = `${fb.pawY.toFixed(2)}vh`;
+        pawEl.style.transform = `translate(-50%, -50%) rotate(${fb.pawAngle.toFixed(
+          2
+        )}deg) scaleX(${(flipSign * fb.pawScale).toFixed(3)}) scaleY(${fb.pawScale.toFixed(3)})`;
+        pawEl.style.filter = buildPawFilter(fb.pawBlur, liveCfg, reverse);
+
+        rafRef.current = requestAnimationFrame(tick);
+      };
+
+      rafRef.current = requestAnimationFrame(tick);
+    },
+    [clearAllTransitionState, getMovingParts]
+  );
+
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && busyRef.current) {
+        clearAllTransitionState();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener("keydown", onKeyDown);
       cancelSmoothScroll();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (waitTimeoutRef.current) clearTimeout(waitTimeoutRef.current);
       if (batDelayTimeoutRef.current) clearTimeout(batDelayTimeoutRef.current);
     };
-  }, [cancelSmoothScroll]);
+  }, [cancelSmoothScroll, clearAllTransitionState]);
 
   return (
-    <PawTransitionContext.Provider value={{ enabled, setEnabled, config, navigateWithPaw, prefetchRoute }}>
+    <PawTransitionContext.Provider
+      value={{
+        enabled,
+        setEnabled,
+        config,
+        navigateWithPaw,
+        prefetchRoute,
+        previewSlowLoad,
+        cancelTransition: clearAllTransitionState,
+      }}
+    >
       {/* Old Page Ghost Layer (sits right under the fixed nav while sliding off-right) */}
       <div
         ref={ghostHostRef}
@@ -848,7 +1134,7 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
 
       <div className="lp-paw-route-overlay" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <img decoding="async"
           ref={pawRef}
           src="/images/paw-swipe.png"
           alt=""
