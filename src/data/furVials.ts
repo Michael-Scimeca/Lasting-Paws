@@ -72,7 +72,16 @@ export const FUR_VIAL_SIZES: FurVialSize[] = [
   },
 ];
 
-export const DEFAULT_FUR_VIAL_ID = "v-3ml";
+/**
+ * 5 ml, not the 3 ml this started on.
+ *
+ * At true scale a 3 ml bottle is 7.9% of an 8" frame's width standing next to
+ * a 95 mm paw, and it reads as a detail rather than as one of the things the
+ * piece is for. 5 ml is 29% taller at the same 16 mm diameter, so it gains
+ * presence without touching the wall between its pocket and the paw, and it
+ * takes a longer lock, which suits long-coated dogs.
+ */
+export const DEFAULT_FUR_VIAL_ID = "v-5ml";
 
 export function getFurVial(id: string | undefined): FurVialSize {
   return FUR_VIAL_SIZES.find((v) => v.id === id) ?? FUR_VIAL_SIZES[2];
@@ -95,4 +104,23 @@ export function vialPocketMm(v: FurVialSize) {
  */
 export function vialFits(v: FurVialSize, maxPocketHeightMm: number): boolean {
   return vialPocketMm(v).heightMm <= maxPocketHeightMm;
+}
+
+/**
+ * Would this bottle leave enough wood beside the paw?
+ *
+ * A wider bottle eats the wall on both sides of its pocket, so every extra
+ * millimetre of pocket width costs half a millimetre of wall. Rather than
+ * hard-code which sizes are too wide — that depends on the piece — the caller
+ * measures the wall one real arrangement actually has, and this works out
+ * what the other sizes would leave.
+ *
+ * Without it the picker offered two sizes that turned the arrangement red the
+ * instant they were chosen, which is a menu with poisoned items on it.
+ */
+export function vialWallWouldBe(
+  v: FurVialSize,
+  measured: { wallMm: number; pocketWidthMm: number }
+): number {
+  return measured.wallMm - (vialPocketMm(v).widthMm - measured.pocketWidthMm) / 2;
 }

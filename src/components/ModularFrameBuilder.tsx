@@ -28,10 +28,11 @@ import {
   getFurVial,
   vialFits,
   vialPocketMm,
+  vialWallWouldBe,
 } from "@/data/furVials";
 import { MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
 import { defaultElements } from "@/lib/keepsakeLayout";
-import { boardFromMm } from "@/lib/frameArrange";
+import { boardFromMm, MIN_WALL_MM } from "@/lib/frameArrange";
 import { PhotoCropper } from "./PhotoCropper";
 import {
   computeStageScaleLayout,
@@ -987,11 +988,86 @@ export function ModularFrameBuilder({
   const vialWidthCqw = frameWMm > 0 ? (activeVial.diameterMm / frameWMm) * 100 : 0;
   const vialHeightCqw = frameWMm > 0 ? (activeVial.heightMm / frameWMm) * 100 : 0;
 
-  /** Sizes that physically fit this frame's recess area. */
+  /**
+   * The wall this arrangement really leaves between the paw and the bottle.
+   *
+   * Measured from the drawn geometry rather than derived, because where the
+   * row centres the pieces depends on what else is on the board.
+   */
+  const [vialWall, setVialWall] = useState<
+    { wallMm: number; pocketWidthMm: number } | null
+  >(null);
+
+  /**
+   * Re-measure once the frame has finished moving.
+   *
+   * The piece animates over 240ms when the size changes, and the controls
+   * panel has no preview of its own to observe, so it stopped re-rendering
+   * while the frame was still in flight and kept a measurement taken
+   * mid-transition. On a 10x12 that left it offering the same short list as
+   * the 8x10 even though the larger piece has room to spare.
+   */
+  const [frameSettled, setFrameSettled] = useState(0);
+  useEffect(() => {
+    const frame = document.querySelector("[data-frame-box]");
+    if (!frame || typeof ResizeObserver === "undefined") return;
+    let last = frame.getBoundingClientRect().width;
+    const ro = new ResizeObserver(() => {
+      const w = frame.getBoundingClientRect().width;
+      if (Math.abs(w - last) < 0.5) return;
+      last = w;
+      setFrameSettled((n) => n + 1);
+    });
+    ro.observe(frame);
+    return () => ro.disconnect();
+  }, [frameWMm, frameHMm]);
+
+  useLayoutEffect(() => {
+    // Deliberately not gated on `section`. The picker is rendered by the
+    // controls instance, which has no preview DOM of its own, so gating this
+    // the way the other measurements are gated left the controls holding a
+    // null measurement and offering every size regardless. There is one
+    // preview on the page; both instances read the same one.
+    const frame = document.querySelector("[data-frame-box]");
+    if (!frame || !config.showClay || !config.showVial || frameWMm <= 0) {
+      setVialWall((cur) => (cur === null ? cur : null));
+      return;
+    }
+    const pxPerMm = frame.getBoundingClientRect().width / frameWMm;
+    const artOf = (el: Element | null) =>
+      (el?.querySelector(":scope > *:not(button)") as HTMLElement | null) ?? el;
+    const clay = artOf(frame.querySelector('[class*="slotClay"]'))?.getBoundingClientRect();
+    const vialEl = artOf(frame.querySelector('[class*="slotVial"]'))?.getBoundingClientRect();
+    if (!clay || !vialEl || pxPerMm <= 0) return;
+    const discMm = arrangeCutSizes.clay.wMm;
+    const pocketW = vialPocketMm(getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID)).widthMm;
+    const clayRight = (clay.left + clay.right) / 2 / pxPerMm + discMm / 2;
+    const pocketLeft = (vialEl.left + vialEl.right) / 2 / pxPerMm - pocketW / 2;
+    const wallMm = pocketLeft - clayRight;
+    if (!Number.isFinite(wallMm)) return;
+    setVialWall((cur) =>
+      cur && Math.abs(cur.wallMm - wallMm) < 0.2 && cur.pocketWidthMm === pocketW
+        ? cur
+        : { wallMm, pocketWidthMm: pocketW }
+    );
+    // frameSettled is read so this re-runs when the frame stops moving.
+    void frameSettled;
+  });
+
+  /** Sizes that physically fit this frame — tall enough, and not so wide that
+   *  they crowd the paw. */
   const vialOptions = useMemo(() => {
     const maxPocketH = Math.max(0, frameHMm * 0.26);
-    return FUR_VIAL_SIZES.filter((v) => vialFits(v, maxPocketH));
-  }, [frameHMm]);
+    const activeId = config.vialSizeId ?? DEFAULT_FUR_VIAL_ID;
+    return FUR_VIAL_SIZES.filter((v) => {
+      if (!vialFits(v, maxPocketH)) return false;
+      // Never hide what is already chosen: it would vanish from under the
+      // customer mid-decision. The red mark covers that case instead.
+      if (v.id === activeId) return true;
+      if (!vialWall) return true;
+      return vialWallWouldBe(v, vialWall) >= MIN_WALL_MM - 0.05;
+    });
+  }, [frameHMm, config.vialSizeId, vialWall]);
 
   /**
    * The real photo window for this piece, and what an image needs to fill it.
