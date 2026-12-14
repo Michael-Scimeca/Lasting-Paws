@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="30mm" viewBox="0 0 400 400" role="img" aria-label="Lasting Paws Hand-Engraved Atelier Seal Brass Stamp Die">
+  <!-- Lasting Paws · 10 Hand-Engraved Atelier Seal · 1-Color Vector Die (30mm) -->
+  <g id="stamp-die">
+    
+        <defs>
+          <path id="lp-seal-10-die-atelierBot" d="M 98 212 A 104 104 0 0 0 302 212" />
+        </defs>
+        <circle cx="200" cy="200" r="129" fill="none" stroke="#000000" stroke-width="5" />
+        <circle cx="200" cy="200" r="118" fill="none" stroke="#000000" stroke-width="1.8" />
+        
+    <g transform="translate(200, 152) scale(0.72)" fill="#000000">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+        <line x1="112" y1="196" x2="288" y2="196" stroke="#000000" stroke-width="2.2" />
+        <text x="200" y="232" text-anchor="middle" fill="#000000" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="25" letter-spacing="3.5">LASTING PAWS</text>
+        <line x1="132" y1="246" x2="268" y2="246" stroke="#000000" stroke-width="1.8" />
+        <text fill="#000000" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="13.5" letter-spacing="3">
+          <textPath href="#lp-seal-10-die-atelierBot" startOffset="50%" text-anchor="middle">HAND ENGRAVED</textPath>
+        </text>
+      
+  </g>
+</svg>

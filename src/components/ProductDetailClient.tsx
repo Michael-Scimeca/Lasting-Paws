@@ -1,6 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { boardFromMm, serializeLayout } from "@/lib/frameArrange";
+import { defaultElements } from "@/lib/keepsakeLayout";
+import {
+  DEFAULT_FUR_VIAL_ID,
+  getFurVial,
+  vialPocketMm,
+} from "@/data/furVials";
+import { symbolSizeMmFor } from "@/lib/symbolLegibility";
+import { isRaisedSafeSymbol } from "@/data/lettering";
 import { useSearchParams } from "next/navigation";
 import type { CatalogProduct } from "@/data/catalog";
 import { getAddonImage } from "@/data/addons";
@@ -199,14 +208,59 @@ export function ProductDetailClient({
         backerWood: "birch",
       }));
     } else if (lbl.includes("birch") || lbl.includes("maple")) {
+      // "Hard Maple Shadow Frame" is a maple moulding; "Hard Maple & Birch" is a
+      // walnut moulding over a maple backer. Reading maple as the frame only when
+      // birch is absent keeps the preview matching the SKU the customer paid for.
+      const mapleFrame = lbl.includes("maple") && !lbl.includes("birch");
       setFrameConfig((prev) => ({
         ...prev,
         outerFinish: "walnut-birch",
-        frameWood: "walnut",
-        backerWood: lbl.includes("maple") && !lbl.includes("birch") ? "maple" : "birch",
+        frameWood: mapleFrame ? "maple" : "walnut",
+        backerWood: mapleFrame ? "maple" : "birch",
       }));
     }
   }, [isModularFrame, activeVariant?.label]);
+
+  /**
+   * The pocket for the bottle this customer actually chose.
+   *
+   * Only set when they picked something other than the stock 3 ml, so an
+   * order nobody customised still takes the untouched automatic path and
+   * produces the same cut file it always did.
+   */
+  const vialPocketOverride = useMemo(() => {
+    if (!frameConfig.showVial) return undefined;
+    const pocket = vialPocketMm(getFurVial(frameConfig.vialSizeId ?? DEFAULT_FUR_VIAL_ID));
+    return { w: pocket.widthMm, h: pocket.heightMm };
+  }, [frameConfig.showVial, frameConfig.vialSizeId]);
+
+  /**
+   * The pocket every vial order carries, default size included.
+   *
+   * Rounded to whole millimetres because that is what the cut file parses,
+   * and the laser cannot hold a tenth anyway.
+   */
+  /**
+   * The photo window, sized for this board the same way the preview sizes it.
+   *
+   * Without this the automatic cut file had no aperture at all, so a piece
+   * with a photo window arrived as solid wood.
+   */
+  const photoAperture = useMemo(() => {
+    if (!frameConfig.showPhoto) return undefined;
+    const w = activeDimensions?.widthMm ?? 0;
+    const h = activeDimensions?.heightMm ?? 0;
+    if (w <= 0 || h <= 0) return undefined;
+    const el = defaultElements(boardFromMm(w, h)).find((e) => e.id === "photo");
+    if (!el) return undefined;
+    return `${Math.round(el.widthMm)}x${Math.round(el.heightMm)}`;
+  }, [frameConfig.showPhoto, activeDimensions?.widthMm, activeDimensions?.heightMm]);
+
+  const vialPocket = useMemo(() => {
+    if (!frameConfig.showVial) return undefined;
+    const pocket = vialPocketMm(getFurVial(frameConfig.vialSizeId ?? DEFAULT_FUR_VIAL_ID));
+    return `${Math.round(pocket.widthMm)}x${Math.round(pocket.heightMm)}`;
+  }, [frameConfig.showVial, frameConfig.vialSizeId]);
 
   const chosenAddonObjects = useMemo(
     () => product.addons.filter((a) => selectedAddons.includes(a.id)),
@@ -288,6 +342,35 @@ export function ProductDetailClient({
         dates: dates.trim(),
         engravingNote: combinedNote,
         pawMeasurement: pawMeasurement.trim() || undefined,
+        // Without this the arrangement dies at "Add to bag": the preview would
+        // show one thing and the workshop would cut another.
+        layout: frameConfig.layoutTouched
+          ? serializeLayout(
+              activeDimensions?.widthMm ?? 0,
+              activeDimensions?.heightMm ?? 0,
+              frameConfig.layoutMm,
+              vialPocketOverride ? { vial: vialPocketOverride } : undefined
+            )
+          : undefined,
+        // The pocket travels on its own so the automatic layout can cut it
+        // too. Without this a customer who never dragged anything got a
+        // frame with nowhere for the bottle to sit.
+        vialPocket,
+        photoAperture,
+        // Paid-for appliqué has to reach the workshop as appliqué.
+        letteringStyle:
+          frameConfig.letteringStyle === "raised" ? "raised" : undefined,
+        // Without this the cut file falls back to its own 14 mm, which is far
+        // too small for breed line art whatever the customer chose.
+        symbolMm:
+          frameConfig.symbolId && frameConfig.symbolId !== "none"
+            ? symbolSizeMmFor(frameConfig.symbolId, frameConfig.symbolScale)
+            : undefined,
+        symbolStyle:
+          frameConfig.symbolStyle === "raised" &&
+          isRaisedSafeSymbol(frameConfig.symbolId)
+            ? "raised"
+            : undefined,
       },
     };
   };

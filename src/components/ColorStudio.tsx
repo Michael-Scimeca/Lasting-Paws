@@ -11,7 +11,6 @@ import {
   savePawConfig,
 } from "@/lib/pawTransitionConfig";
 import { useSession } from "./SessionProvider";
-import { CATALOG_PRODUCTS } from "@/data/catalog";
 import {
   PAW_SHAPES,
   PawShapeId,
@@ -764,11 +763,8 @@ function applyEngravedSwirl(s: EngravedSwirlState) {
   root.style.setProperty("--engraved-swirl-left", `${s.left}px`);
 }
 
-// Taken from the catalogue rather than hardcoded, so renaming a product
-// doesn't leave a dead link in the dev nav.
-const SAMPLE_PRODUCT = CATALOG_PRODUCTS[0];
-const SAMPLE_PRODUCT_SLUG = SAMPLE_PRODUCT?.slug ?? "";
-const SAMPLE_PRODUCT_NAME = SAMPLE_PRODUCT?.name ?? "first catalogue product";
+const SAMPLE_PRODUCT_SLUG = "the-keepsake-case";
+const SAMPLE_PRODUCT_NAME = "The Keepsake Case";
 
 export function ColorStudio() {
   const pathname = usePathname();
@@ -2512,6 +2508,7 @@ export function ColorStudio() {
                     { href: "/admin", title: "Workshop Admin Control Center", desc: "Purchases, uploaded files & proofs, deposit %, catalog & store controls" },
                     { href: "/admin/inventory", title: "Inventory", desc: "Materials, costs, reorder alerts and what you can still build" },
                     { href: "/admin/laser", title: "Laser Bench (Ray5 10W)", desc: "Speed/power test grid calibration & photo dither burn preview" },
+                    { href: "/admin/wrapping-paper", title: "Wrapping Paper Print Studio (16)", desc: "Print-ready dog, cat, horse, bird, small-pet & universal gift wrap sheets" },
 
                     { group: "Customer pages" },
                     { href: "/", title: "Home", desc: "Hero, Keeping Them guide, catalogue, three steps" },

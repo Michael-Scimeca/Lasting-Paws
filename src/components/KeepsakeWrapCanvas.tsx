@@ -2,6 +2,20 @@
 
 import { useEffect, useRef } from "react";
 import { WRAP_PAPERS, WRAP_RIBBONS, type WrapPaperId, type WrapRibbonId } from "@/data/wrap-papers";
+import { OFFICIAL_WAX_SEAL_SVG } from "@/data/wax-seals";
+
+let cachedOfficialSealImg: HTMLImageElement | null = null;
+function getOfficialSealImg(): HTMLImageElement | null {
+  if (typeof window === "undefined") return null;
+  if (!cachedOfficialSealImg) {
+    const img = new Image();
+    img.src = OFFICIAL_WAX_SEAL_SVG;
+    cachedOfficialSealImg = img;
+  }
+  return cachedOfficialSealImg.complete && cachedOfficialSealImg.naturalWidth > 0
+    ? cachedOfficialSealImg
+    : null;
+}
 
 export interface WrapCanvasSettings {
   /** Playback speed multiplier (0.4 .. 2.0) */
@@ -150,7 +164,7 @@ function drawPaperFlap(
   ctx.restore();
 }
 
-/** Draws an embossed antique-gold wax seal with a clean paw impression in the center. */
+/** Draws the official Lasting Paws Topographic Wood-Ring Paw antique-gold wax seal. */
 function drawWaxSeal(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -161,6 +175,21 @@ function drawWaxSeal(
   shadowDepth: number
 ) {
   if (scale <= 0.01) return;
+  const officialImg = getOfficialSealImg();
+  if (officialImg) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.shadowColor = `rgba(10, 8, 5, ${Math.min(0.65, 0.4 * shadowDepth).toFixed(3)})`;
+    ctx.shadowBlur = 12 * Math.max(0.4, shadowDepth);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
+    const sz = radius * 2.48;
+    ctx.drawImage(officialImg, -sz / 2, -sz / 2, sz, sz);
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);

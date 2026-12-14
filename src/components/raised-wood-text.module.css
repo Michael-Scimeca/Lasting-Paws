@@ -3,22 +3,34 @@
   display: inline-block;
   isolation: isolate;
   mix-blend-mode: normal !important;
-  padding: 0 0.08em;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .backLayer {
   position: absolute;
-  inset: 0;
-  padding: inherit;
+  inset: -0.38em -0.45em;
+  padding: 0.38em 0.45em;
   z-index: 1;
   pointer-events: none;
   user-select: none;
+  overflow: visible;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .faceLayer {
   position: relative;
   z-index: 2;
   display: inline-block;
+  /* Generous em-scaled bleed box so background-clip:text & drop-shadow NEVER slice cursive ascenders, descenders, or side swashes */
+  padding: 0.38em 0.45em;
+  margin: -0.38em -0.45em;
   background-size: 160px auto;
   background-position: center;
   background-repeat: repeat;
@@ -26,6 +38,10 @@
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
+  overflow: visible;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 /* Interactive 3D Wood Depth & Cast Shadow Controls Panel */

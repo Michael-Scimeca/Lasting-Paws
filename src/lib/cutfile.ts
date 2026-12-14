@@ -2,7 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import * as opentype from "opentype.js";
 import { SYMBOL_GEOMETRY, SYMBOL_VIEWBOX } from "@/data/engraving-symbol-paths";
-import type { EngravingSymbolId } from "@/components/EngravingSymbols";
+import {
+  getExternalSymbolAsset,
+  type BuiltinEngravingSymbolId,
+  type EngravingSymbolId,
+} from "@/components/EngravingSymbols";
 import type { EngravingFontId } from "@/data/engraving-fonts";
 import { CUT_LAYERS } from "./cutLayers";
 
@@ -24,10 +28,30 @@ const FONT_FILES: Partial<Record<EngravingFontId, string>> = {
   playfair: "PlayfairDisplay.ttf",
   baskerville: "LibreBaskerville.ttf",
   cinzel: "Cinzel.ttf",
+  raylin: "raylin-regular.otf",
+  raylinbold: "raylin-bold.otf",
   barlow: "BarlowCondensed-Bold.ttf",
   montserrat: "Montserrat.ttf",
   josefin: "JosefinSans.ttf",
   opensans: "OpenSans.ttf",
+  doublecaramelsans: "double-caramel-sans.otf",
+  thickcondensed: "thick-condensed.otf",
+  buttercreamy: "butter-creamy.ttf",
+  littlemoments: "ci-little-moments.ttf",
+  doublecaramelscript: "double-caramel-script.ttf",
+  stylishbeautiful: "stylish-beautiful.otf",
+  summerdance: "summer-dance.otf",
+  summerdancealt: "summer-dance-alt.otf",
+  sweetdaisyslant: "sweet-daisy-slant.otf",
+  barnhorse: "bfc-barn-horse.otf",
+  summerbreak: "bfc-summer-break.otf",
+  blacksticky: "black-sticky.otf",
+  sugarbakery: "sugar-bakery-alt.ttf",
+  sweetcupcake: "sweet-cupcake-bold.ttf",
+  sweetdaisy: "sweet-daisy.otf",
+  sweetdaisysmooth: "sweet-daisy-smooth.otf",
+  thick: "thick.otf",
+  craftblock: "craftblock.ttf",
 };
 
 const cache = new Map<string, opentype.Font>();
@@ -95,30 +119,68 @@ function centredTextPath(
  */
 function symbolGroup(
   id: EngravingSymbolId,
-  xMm: number,
-  yMm: number,
-  scale: number
+  cxMm: number,
+  syMm: number,
+  symbolSizeMm: number,
+  raised = false
 ): string | null {
-  const geo = SYMBOL_GEOMETRY[id];
-  if (!geo) return null;
+  const geo = SYMBOL_GEOMETRY[id as BuiltinEngravingSymbolId];
+  if (geo) {
+    const scale = symbolSizeMm / SYMBOL_VIEWBOX;
+    const xMm = cxMm - symbolSizeMm / 2;
+    // Appliqué is cut, not burned, so it leaves the engrave layer entirely.
+    const colour = raised
+      ? CUT_LAYERS.applique
+      : geo.mode === "stroke"
+        ? CUT_LAYERS.score
+        : CUT_LAYERS.engrave;
+    const inner = geo.markup.replace(/currentColor/g, colour);
 
-  const colour = geo.mode === "stroke" ? CUT_LAYERS.score : CUT_LAYERS.engrave;
-  const inner = geo.markup.replace(/currentColor/g, colour);
+    let attrs: string;
+    if (geo.mode === "stroke") {
+      attrs =
+        `fill="none" stroke="${colour}" stroke-width="${geo.strokeWidth ?? 3}"` +
+        (geo.linecap ? ` stroke-linecap="${geo.linecap}"` : "") +
+        (geo.linejoin ? ` stroke-linejoin="${geo.linejoin}"` : "");
+    } else {
+      attrs = `fill="${colour}" stroke="none"`;
+    }
 
-  let attrs: string;
-  if (geo.mode === "stroke") {
-    attrs =
-      `fill="none" stroke="${colour}" stroke-width="${geo.strokeWidth ?? 3}"` +
-      (geo.linecap ? ` stroke-linecap="${geo.linecap}"` : "") +
-      (geo.linejoin ? ` stroke-linejoin="${geo.linejoin}"` : "");
-  } else {
-    attrs = `fill="${colour}" stroke="none"`;
+    return (
+      `  <g ${attrs} ` +
+      `transform="translate(${xMm.toFixed(2)} ${syMm.toFixed(2)}) scale(${scale.toFixed(4)})">\n` +
+      `    ${inner}\n  </g>`
+    );
   }
 
+  // External SVG library (Peeking Dog Breeds + Bonus Clipart)
+  const ext = getExternalSymbolAsset(id);
+  if (!ext) return null;
+  const svgPath = path.join(process.cwd(), "public", ext.src.replace(/^\/+/, ""));
+  if (!fs.existsSync(svgPath)) return null;
+  const raw = fs.readFileSync(svgPath, "utf8");
+  const vbMatch = raw.match(/viewBox="([^"]+)"/i);
+  const bodyMatch = raw.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+  if (!vbMatch || !bodyMatch) return null;
+  const [vx, vy, vw, vh] = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+  if (!vw || !vh) return null;
+  const maxDim = Math.max(vw, vh);
+  const scale = symbolSizeMm / maxDim;
+  const drawW = vw * scale;
+  const drawH = vh * scale;
+  const tx = cxMm - drawW / 2 - vx * scale;
+  const ty = syMm + (symbolSizeMm - drawH) / 2 - vy * scale;
+  const cleanedInner = bodyMatch[1]
+    .replace(
+      /fill="#000(?:000)?"/gi,
+      `fill="${raised ? CUT_LAYERS.applique : CUT_LAYERS.engrave}"`
+    )
+    .trim();
+
   return (
-    `  <g ${attrs} ` +
-    `transform="translate(${xMm.toFixed(2)} ${yMm.toFixed(2)}) scale(${scale.toFixed(4)})">\n` +
-    `    ${inner}\n  </g>`
+    `  <g fill="${CUT_LAYERS.engrave}" stroke="none" ` +
+    `transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${scale.toFixed(5)})">\n` +
+    `    ${cleanedInner}\n  </g>`
   );
 }
 
@@ -133,6 +195,21 @@ export interface CutFileSpec {
   heightMm: number;
   /** Diameter of the clay disc recess, if this piece has one. */
   clayDiscMm?: number;
+  /**
+   * Pocket for the fur vial, in millimetres, clearance already included.
+   *
+   * Present means the piece has a vial, so the automatic layout cuts a
+   * recess for it. Absent means no vial and the file is unchanged — every
+   * order without one cuts exactly as it did before this existed.
+   */
+  vialPocketMm?: { wMm: number; hMm: number };
+  /**
+   * Photo aperture, in millimetres. Present means the piece has a window.
+   *
+   * Cut right through, unlike the clay and vial recesses, but the outline is
+   * the same job as far as the automatic layout is concerned.
+   */
+  photoApertureMm?: { wMm: number; hMm: number };
   /** Outline of the blank, cut rather than engraved. */
   includeOutline?: boolean;
   /** The symbol the customer picked, rendered from the same source as the preview. */
@@ -143,6 +220,30 @@ export interface CutFileSpec {
   lineSizeMm?: number;
   uppercaseName?: boolean;
   letterSpacingEm?: number;
+  /**
+   * The customer's own arrangement, if they moved anything.
+   *
+   * Centre of each piece in millimetres from the BOTTOM-left corner, matching
+   * the builder and the admin layout tool. SVG counts Y downwards from the top,
+   * so these are flipped on the way in — the one conversion in the chain.
+   *
+   * Absent means the automatic stack below, which is what almost every order
+   * uses. A layout that arrives without sizes is ignored rather than guessed at.
+   */
+  layout?: Record<string, { xMm: number; yMm: number }>;
+  /** Rendered size of each arranged piece, needed to cut it at all. */
+  layoutSizes?: Record<string, { wMm: number; hMm: number }>;
+  /**
+   * "raised" means the NAME is cut from 1/8" stock as appliqué and glued proud
+   * of the backer, rather than being burned into it. Dates and the second line
+   * stay engraved either way — the control is Name Lettering Style.
+   */
+  letteringStyle?: "engraved" | "raised";
+  /**
+   * "raised" cuts the SYMBOL from 1/8" stock as appliqué too, on the same green
+   * layer as a raised name, rather than burning it into the backer.
+   */
+  symbolStyle?: "engraved" | "raised";
 }
 
 export function buildCutFileSvg(spec: CutFileSpec): string {
@@ -155,6 +256,8 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     widthMm,
     heightMm,
     clayDiscMm,
+    vialPocketMm,
+    photoApertureMm,
     includeOutline = true,
     symbolId,
     symbolSizeMm = 14,
@@ -163,44 +266,139 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     lineSizeMm = 5.5,
     uppercaseName = false,
     letterSpacingEm = 0,
+    layout,
+    layoutSizes,
+    letteringStyle = "engraved",
+    symbolStyle = "engraved",
   } = spec;
+
+  const raisedName = letteringStyle === "raised";
+  const raisedSymbol = symbolStyle === "raised";
 
   const cx = widthMm / 2;
   const body: string[] = [];
 
+  /** Layout millimetres count up from the bottom; SVG counts down from the top. */
+  const flipY = (yMm: number) => heightMm - yMm;
+
+  const arranged = layout && Object.keys(layout).length > 0 ? layout : null;
+
   // Everything stacks from the vertical centre of the plate.
   let y = heightMm * 0.5;
 
-  if (clayDiscMm) {
-    // The recess is cut, not engraved, and sits above the lettering. The disc
-    // is centred in the upper area, then the text block is centred in whatever
-    // space is left below it — otherwise the lettering rides high and the
-    // bottom third of the piece reads as empty.
-    const discTop = Math.max(12, heightMm * 0.10);
-    const discY = discTop + clayDiscMm / 2;
-    body.push(
-      `  <circle cx="${cx.toFixed(2)}" cy="${discY.toFixed(2)}" r="${(clayDiscMm / 2).toFixed(2)}" ` +
-        `fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
-    );
+  if (arranged) {
+    // A customer arrangement replaces the automatic stack entirely. Mixing the
+    // two would put some pieces where they asked and others where the formula
+    // wanted them, which is worse than either.
+    const clay = arranged.clay;
+    if (clay && clayDiscMm) {
+      body.push(
+        `  <circle cx="${clay.xMm.toFixed(2)}" cy="${flipY(clay.yMm).toFixed(2)}" ` +
+          `r="${(clayDiscMm / 2).toFixed(2)}" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
+      );
+    }
 
-    const belowDisc = discY + clayDiscMm / 2;
+    // The vial pocket and photo aperture never appeared in the cut file before,
+    // because without positions there was nowhere to put them.
+    for (const id of ["vial", "photo"] as const) {
+      const pos = arranged[id];
+      const size = layoutSizes?.[id];
+      if (!pos || !size || size.wMm <= 0 || size.hMm <= 0) continue;
+      const x = pos.xMm - size.wMm / 2;
+      const yTop = flipY(pos.yMm) - size.hMm / 2;
+      body.push(
+        `  <rect x="${x.toFixed(2)}" y="${yTop.toFixed(2)}" ` +
+          `width="${size.wMm.toFixed(2)}" height="${size.hMm.toFixed(2)}" rx="1.5" ` +
+          `fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
+      );
+    }
+
+    // Lettering sits below whatever the customer left lowest, so an arrangement
+    // that fills the top of the board does not have the name cut through it.
+    const lowestBottom = Object.entries(arranged).reduce((lowest, [id, pos]) => {
+      const h = id === "clay" && clayDiscMm ? clayDiscMm : layoutSizes?.[id]?.hMm ?? 0;
+      return Math.max(lowest, flipY(pos.yMm) + h / 2);
+    }, 0);
+    const available = heightMm - lowestBottom;
+    const blockHeight = nameSizeMm * 2.4;
+    y = lowestBottom + Math.max(10, (available - blockHeight) / 2) + nameSizeMm * 0.75;
+  } else if (clayDiscMm || vialPocketMm || photoApertureMm) {
+    // The recesses are cut, not engraved, and sit above the lettering. They
+    // are laid out as a centred row in the same order the preview shows, then
+    // the text block is centred in whatever space is left below — otherwise
+    // the lettering rides high and the bottom third of the piece reads empty.
+    const GAP = 7;
+    /** Nothing is cut within 10 mm of the edge. */
+    const interior = widthMm - 20;
+
+    type Piece = { wMm: number; hMm: number; round: boolean };
+    const pieces: Piece[] = [];
+    if (clayDiscMm) pieces.push({ wMm: clayDiscMm, hMm: clayDiscMm, round: true });
+    if (vialPocketMm) pieces.push({ ...vialPocketMm, round: false });
+    if (photoApertureMm) pieces.push({ ...photoApertureMm, round: false });
+
+    // Pieces are cut at the size they really are, so a row that does not fit
+    // wraps rather than being squeezed. Shrinking a recess to make the row fit
+    // would mean a clay disc that will not go into its own hole.
+    const rows: Piece[][] = [];
+    for (const piece of pieces) {
+      const current = rows[rows.length - 1];
+      const widthWith = current
+        ? current.reduce((w, p) => w + p.wMm + GAP, 0) + piece.wMm
+        : piece.wMm;
+      if (current && widthWith <= interior) current.push(piece);
+      else rows.push([piece]);
+    }
+
+    let top = Math.max(12, heightMm * 0.10);
+    for (const row of rows) {
+      const rowW = row.reduce((w, p) => w + p.wMm, 0) + GAP * (row.length - 1);
+      const rowH = row.reduce((h, p) => Math.max(h, p.hMm), 0);
+      const rowCy = top + rowH / 2;
+      let x = cx - rowW / 2;
+      for (const p of row) {
+        if (p.round) {
+          body.push(
+            `  <circle cx="${(x + p.wMm / 2).toFixed(2)}" cy="${rowCy.toFixed(2)}" ` +
+              `r="${(p.wMm / 2).toFixed(2)}" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
+          );
+        } else {
+          body.push(
+            `  <rect x="${x.toFixed(2)}" y="${(rowCy - p.hMm / 2).toFixed(2)}" ` +
+              `width="${p.wMm.toFixed(2)}" height="${p.hMm.toFixed(2)}" rx="1.5" ` +
+              `fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
+          );
+        }
+        x += p.wMm + GAP;
+      }
+      top = rowCy + rowH / 2 + GAP;
+    }
+    const belowDisc = top - GAP;
+
     const available = heightMm - belowDisc;
     const blockHeight = nameSizeMm * 2.4;
     y = belowDisc + Math.max(10, (available - blockHeight) / 2) + nameSizeMm * 0.75;
   }
 
   if (symbolId && symbolId !== "none") {
-    const scale = symbolSizeMm / SYMBOL_VIEWBOX;
-    const sx = cx - symbolSizeMm / 2;
     const sy = y - nameSizeMm - symbolSizeMm - 4;
-    const group = symbolGroup(symbolId, sx, sy, scale);
+    const group = symbolGroup(symbolId, cx, sy, symbolSizeMm, raisedSymbol);
     if (group) body.push(group);
   }
 
   const name = uppercaseName ? petName.toUpperCase() : petName;
   if (name.trim()) {
     const { d } = centredTextPath(name, fontId, nameSizeMm, cx, y, letterSpacingEm);
-    body.push(`  <path d="${d}" fill="${CUT_LAYERS.engrave}"/>`);
+    if (raisedName) {
+      // Cut, not burned: these become loose letters. They are drawn where they
+      // will be glued so the workshop can see the arrangement, but they run on
+      // their own layer against a separate sheet of 1/8" stock.
+      body.push(
+        `  <path d="${d}" fill="none" stroke="${CUT_LAYERS.applique}" stroke-width="0.1"/>`
+      );
+    } else {
+      body.push(`  <path d="${d}" fill="${CUT_LAYERS.engrave}"/>`);
+    }
   }
 
   if (dates?.trim()) {
@@ -225,7 +423,13 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Lasting Paws cut file — ${reference} — ${petName} — generated ${stamp} UTC
      Real size: ${widthMm} x ${heightMm} mm. Import into LightBurn at 1:1.
-     Layers by colour: black = engrave (fill), red = cut, blue = score.
+     Layers by colour: black = engrave (fill), red = cut, blue = score.${
+       raisedName || raisedSymbol
+         ? "\n     GREEN = RAISED APPLIQUE. Run the green layer ALONE against a separate\n" +
+           "     sheet of 1/8\" stock, not the backer. Whatever is on it is NOT engraved\n" +
+           "     on this piece — those pieces are cut out and glued proud of it."
+         : ""
+     }
      All text is already outlined — no fonts required on the workshop machine. -->
 <svg xmlns="http://www.w3.org/2000/svg"
      width="${widthMm}mm" height="${heightMm}mm"

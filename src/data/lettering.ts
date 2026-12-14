@@ -207,3 +207,116 @@ export function buildRaisedFaceHighlightFilter(
 export function isRaisedLetteringIncluded(slug?: string): boolean {
   return Boolean(slug && RAISED_LETTERING_INCLUDED_SLUGS.has(slug));
 }
+
+/**
+ * Faces that survive being cut out of 1/8" stock as appliqué.
+ *
+ * The constraint is not the laser — the 10W head cuts 3.2 mm basswood easily.
+ * It is the wood. A letter cut from solid stock is a physical object that has
+ * to be lifted off the sheet, handled and glued, so anywhere the outline
+ * narrows to a hairline the letter snaps at that point.
+ *
+ * That rules out three things:
+ *  - high-contrast serifs (Bodoni, Playfair, Cormorant, Garamond), whose
+ *    serifs and thin strokes are a fraction of the stem width;
+ *  - every joined script, whose connecting strokes are thinner still and run
+ *    the whole length of the word;
+ *  - light display faces, which look delicate on screen for the same reason
+ *    they break in the hand.
+ *
+ * What is left is even-stroke sans faces, the sturdier low-contrast serifs,
+ * and the heavy display faces. Pacifico is the one script included: its strokes
+ * are uniform and heavy enough to hold together.
+ *
+ * This is a judgement per face, not a formula — confirm a new one by cutting a
+ * test letter before offering it, since stock and grain direction both matter.
+ */
+export const RAISED_SAFE_FONT_IDS = new Set<string>([
+  // Serif — low contrast only
+  "cinzel",
+  "lora",
+  "merriweather",
+  "raylinbold",
+  // Sans — even stroke weight throughout
+  "barlow",
+  "montserrat",
+  "opensans",
+  "raleway",
+  "poppins",
+  "oswald",
+  "quicksand",
+  "doublecaramelsans",
+  "thickcondensed",
+  // Script — the one with uniform heavy strokes
+  "pacifico",
+  // Display — solid by design
+  "barnhorse",
+  "summerbreak",
+  "blacksticky",
+  "sugarbakery",
+  "sweetcupcake",
+  "thick",
+  "craftblock",
+]);
+
+export function isRaisedSafeFont(fontId: string): boolean {
+  return RAISED_SAFE_FONT_IDS.has(fontId);
+}
+
+/**
+ * The extrusion used for a raised SYMBOL rather than raised text.
+ *
+ * `text-shadow` only applies to glyphs, so the symbol — which is an SVG —
+ * needs the same sidewall and cast shadow expressed as a chain of
+ * `drop-shadow()` filters. Same geometry as buildRaised3DTextShadow: a stack of
+ * sub-pixel steps in the charred edge colour to read as a 1/8" sidewall, a
+ * tight contact shadow at the glue seam, then the directional cast shadow.
+ */
+export function buildRaised3DDropShadow(
+  finish: RaisedLetterFinish,
+  cfg: RaisedShadowConfig = DEFAULT_RAISED_SHADOW
+): string {
+  const rad = ((cfg.angleDeg - 90) * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+  const parts: string[] = [];
+
+  const steps = Math.max(0, Math.round(cfg.extrusionDepth / 0.5));
+  for (let i = 1; i <= steps; i++) {
+    const d = i * 0.5;
+    const col = i > steps * 0.62 ? finish.edgeDeep : finish.edgeColor;
+    parts.push(`drop-shadow(${(dx * d).toFixed(2)}px ${(dy * d).toFixed(2)}px 0 ${col})`);
+  }
+
+  if (cfg.shadowOpacity > 0.01) {
+    const contactD = Math.max(0.6, cfg.extrusionDepth * 0.9 + 0.6);
+    parts.push(
+      `drop-shadow(${(dx * contactD).toFixed(2)}px ${(dy * contactD).toFixed(2)}px ` +
+        `${Math.max(1.2, cfg.shadowBlur * 0.32).toFixed(1)}px rgba(12, 7, 3, ${Math.min(
+          0.85,
+          cfg.shadowOpacity * 0.95
+        ).toFixed(2)}))`
+    );
+    const castD = cfg.extrusionDepth + cfg.shadowDistance;
+    parts.push(
+      `drop-shadow(${(dx * castD).toFixed(2)}px ${(dy * castD).toFixed(2)}px ` +
+        `${cfg.shadowBlur.toFixed(1)}px rgba(12, 7, 3, ${cfg.shadowOpacity.toFixed(2)}))`
+    );
+  }
+
+  return parts.join(" ");
+}
+
+/**
+ * Can this symbol be made as appliqué at all?
+ *
+ * A raised symbol is a physical piece of 1/8" stock that has to be lifted off
+ * the sheet and glued down. The solid glyphs — paw, heart, bone — are fine. The
+ * breed silhouettes are not: at 34 mm their finest features measure about
+ * 0.09 mm, so in wood those areas are not thin, they are absent. The feathering
+ * and the gaps between the legs would disintegrate on the way to the glue.
+ */
+export function isRaisedSafeSymbol(symbolId: string | undefined): boolean {
+  if (!symbolId || symbolId === "none") return false;
+  return !symbolId.startsWith("breed-") && !symbolId.startsWith("clipart-");
+}

@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import {
-  ENGRAVING_SYMBOLS,
   EngravingSymbolSvg,
+  getEngravingSymbol,
   type EngravingSymbolId,
 } from "./EngravingSymbols";
+import { EngravingSymbolPicker } from "./EngravingSymbolPicker";
 import styles from "./engraving-preview.module.css";
 
 export type PreviewMaterial = "pale-wood" | "walnut" | "slate" | "metal" | "leather";
@@ -469,14 +470,14 @@ const STUDIO_FRAME_WOODS: {
   label: string;
   swatch: string;
 }[] = [
-  { id: "birch", label: "Natural Birch", swatch: "#E6CFA9" },
   { id: "walnut", label: "American Walnut", swatch: "#5B3B24" },
-  { id: "charcoal", label: "Matte Charcoal", swatch: "#242826" },
-  { id: "oak", label: "Honey Oak", swatch: "#B58145" },
-  { id: "cherry", label: "Rich Cherry", swatch: "#7E3C26" },
-  { id: "espresso", label: "Dark Espresso", swatch: "#2E1E14" },
+  { id: "charcoal", label: "Matte Black", swatch: "#1E201F" },
+  { id: "birch", label: "Natural Birch", swatch: "#E5D3B3" },
+  { id: "maple", label: "Hard Maple", swatch: "#E6CFA6" },
   { id: "none", label: "No Border", swatch: "transparent" },
 ];
+
+export type EngravingTextCase = "auto" | "none" | "uppercase" | "lowercase";
 
 export interface EngravingPreviewState {
   activeMaterial: PreviewMaterial;
@@ -495,6 +496,24 @@ export interface EngravingPreviewState {
   setSubScale: (n: number) => void;
   symbolScale: number;
   setSymbolScale: (n: number) => void;
+  letterSpacingOffset: number;
+  setLetterSpacingOffset: (n: number) => void;
+  subLetterSpacingOffset: number;
+  setSubLetterSpacingOffset: (n: number) => void;
+  lineGapScale: number;
+  setLineGapScale: (n: number) => void;
+  symbolGap: number;
+  setSymbolGap: (n: number) => void;
+  subGap: number;
+  setSubGap: (n: number) => void;
+  strokeThickness: number;
+  setStrokeThickness: (n: number) => void;
+  textCase: EngravingTextCase;
+  setTextCase: (c: EngravingTextCase) => void;
+  verticalNudge: number;
+  setVerticalNudge: (n: number) => void;
+  burnDarkness: number;
+  setBurnDarkness: (n: number) => void;
   raisedShadow: RaisedShadowConfig;
   setRaisedShadow: (cfg: RaisedShadowConfig) => void;
 }
@@ -512,6 +531,15 @@ export function useEngravingPreviewState(
   const [nameScale, setNameScale] = useState<number>(100);
   const [subScale, setSubScale] = useState<number>(100);
   const [symbolScale, setSymbolScale] = useState<number>(100);
+  const [letterSpacingOffset, setLetterSpacingOffset] = useState<number>(0);
+  const [subLetterSpacingOffset, setSubLetterSpacingOffset] = useState<number>(0);
+  const [lineGapScale, setLineGapScale] = useState<number>(100);
+  const [symbolGap, setSymbolGap] = useState<number>(0);
+  const [subGap, setSubGap] = useState<number>(0);
+  const [strokeThickness, setStrokeThickness] = useState<number>(0);
+  const [textCase, setTextCase] = useState<EngravingTextCase>("auto");
+  const [verticalNudge, setVerticalNudge] = useState<number>(0);
+  const [burnDarkness, setBurnDarkness] = useState<number>(100);
   const [raisedShadow, setRaisedShadow] = useState<RaisedShadowConfig>(() => ({
     ...DEFAULT_RAISED_SHADOW,
   }));
@@ -537,6 +565,24 @@ export function useEngravingPreviewState(
     setSubScale,
     symbolScale,
     setSymbolScale,
+    letterSpacingOffset,
+    setLetterSpacingOffset,
+    subLetterSpacingOffset,
+    setSubLetterSpacingOffset,
+    lineGapScale,
+    setLineGapScale,
+    symbolGap,
+    setSymbolGap,
+    subGap,
+    setSubGap,
+    strokeThickness,
+    setStrokeThickness,
+    textCase,
+    setTextCase,
+    verticalNudge,
+    setVerticalNudge,
+    burnDarkness,
+    setBurnDarkness,
     raisedShadow,
     setRaisedShadow,
   };
@@ -608,6 +654,24 @@ export function EngravingPreview({
     setSubScale,
     symbolScale,
     setSymbolScale,
+    letterSpacingOffset,
+    setLetterSpacingOffset,
+    subLetterSpacingOffset,
+    setSubLetterSpacingOffset,
+    lineGapScale,
+    setLineGapScale,
+    symbolGap,
+    setSymbolGap,
+    subGap,
+    setSubGap,
+    strokeThickness,
+    setStrokeThickness,
+    textCase,
+    setTextCase,
+    verticalNudge,
+    setVerticalNudge,
+    burnDarkness,
+    setBurnDarkness,
     raisedShadow,
     setRaisedShadow,
   } = st;
@@ -692,6 +756,13 @@ export function EngravingPreview({
     espresso: styles.woodEspresso,
   };
 
+  const OUTER_FRAME_CLASS_MAP: Partial<Record<StudioWoodId, string>> = {
+    walnut: styles.outerFrameWalnut,
+    charcoal: styles.outerFrameCharcoal,
+    birch: styles.outerFrameBirch,
+    maple: styles.outerFrameMaple,
+  };
+
   const woodInkToneClass =
     activeBackerMeta.inkMode === "light"
       ? styles.toneWalnut
@@ -766,21 +837,69 @@ export function EngravingPreview({
   const noteLine = (message || "").trim();
 
   const activeFont = ENGRAVING_FONTS.find((f) => f.id === fontId) ?? ENGRAVING_FONTS[0];
-  const activeSymbolMeta =
-    ENGRAVING_SYMBOLS.find((s) => s.id === symbolId) ?? ENGRAVING_SYMBOLS[0];
+  const activeSymbolMeta = getEngravingSymbol(symbolId);
 
   const selectFont = (font: EngravingFontOption) => {
     setFontId(font.id);
     onFontChange?.(font);
   };
 
-  // Base rem size scales automatically for longer names, then multiplies by font balance + Name Size slider
+  // Base rem size scales automatically for longer names, then multiplies by font balance + Name Size slider.
+  // Also auto-fits the longest single word so wide uppercase/tracked fonts (e.g. Cinzel, Montserrat)
+  // NEVER break mid-word or clip past the inner engraving zone.
   const baseNameRem = displayName.length > 18 ? 1.6 : displayName.length > 11 ? 2.15 : 2.75;
   const fontMult = activeFont.sizeMultiplier ?? 1;
-  const computedNameRem = (baseNameRem * fontMult * (nameScale / 100)).toFixed(2);
+  const effectiveTransform: "uppercase" | "lowercase" | "none" = activeFont.uppercase
+    ? "uppercase"
+    : "none";
+  const longestWordLen = Math.max(
+    1,
+    ...displayName.split(/\s+/).filter(Boolean).map((w) => w.length)
+  );
+  const baseTrackingEm = Number.parseFloat(activeFont.letterSpacing) || 0;
+  const totalTrackingEm = Math.max(-0.05, baseTrackingEm + letterSpacingOffset);
+  const effectiveLetterSpacing = `${totalTrackingEm.toFixed(3)}em`;
+  const effectiveSubLetterSpacing = `${Math.max(-0.04, 0.08 + subLetterSpacingOffset).toFixed(3)}em`;
+  const gapMult = lineGapScale / 100;
+  const effectiveLineHeight = Number((0.98 * gapMult).toFixed(2));
+  const estGlyphEm = Math.max(
+    0.42,
+    (effectiveTransform === "uppercase" ? 0.8 : 0.63) + totalTrackingEm + strokeThickness * 0.04
+  );
+  const fitNameCqw = (desiredCqw: number, availableCqw: number) => {
+    const maxCqw = availableCqw / (longestWordLen * estGlyphEm);
+    return Math.max(4.5, Math.min(desiredCqw, maxCqw)).toFixed(1);
+  };
+  const wordScaleCap = Math.min(1, 5.8 / (longestWordLen * estGlyphEm));
+  const computedNameRem = (baseNameRem * fontMult * (nameScale / 100) * Math.max(0.55, wordScaleCap)).toFixed(2);
   const computedDatesRem = (1.02 * (subScale / 100)).toFixed(2);
   const computedMsgRem = (0.88 * (subScale / 100)).toFixed(2);
-  const computedSymbolPx = Math.round(36 * (symbolScale / 100));
+  const symCategoryBoost =
+    activeSymbolMeta.category === "breed"
+      ? 1.8
+      : activeSymbolMeta.category === "clipart"
+        ? 1.55
+        : 1.35;
+  const symAspect = Math.max(0.65, Math.min(2.2, activeSymbolMeta.aspect ?? 1));
+  const computedSymbolPx = Math.round(42 * symCategoryBoost * (symbolScale / 100));
+  const computedSymbolWPx = Math.round(computedSymbolPx * symAspect);
+
+  // Laser burn depth / darkness styling (applies to laser-engraved text & symbol)
+  const burnOpacity = burnDarkness < 100 ? Number((0.48 + (burnDarkness / 100) * 0.52).toFixed(2)) : 1;
+  const burnFilter =
+    burnDarkness > 100
+      ? `contrast(${(1 + ((burnDarkness - 100) / 100) * 1.15).toFixed(2)}) brightness(${(1 - ((burnDarkness - 100) / 100) * 0.35).toFixed(2)})`
+      : burnDarkness < 100
+        ? `brightness(${(1 + ((100 - burnDarkness) / 100) * 0.28).toFixed(2)})`
+        : undefined;
+  const engravedStrokeStyle: React.CSSProperties =
+    strokeThickness > 0.02
+      ? {
+          WebkitTextStroke: `${strokeThickness.toFixed(1)}px currentColor`,
+          paintOrder: "stroke fill",
+        }
+      : {};
+  const zoneNudgeTransform = verticalNudge !== 0 ? `translateY(${verticalNudge}%)` : undefined;
 
   // Estimated physical engraved name height in inches & mm based on piece height + Name Size slider
   const estNameHeightIn = dimensions
@@ -796,6 +915,15 @@ export function EngravingPreview({
     nameScale !== 100 ||
     subScale !== 100 ||
     symbolScale !== 100 ||
+    letterSpacingOffset !== 0 ||
+    subLetterSpacingOffset !== 0 ||
+    lineGapScale !== 100 ||
+    symbolGap !== 0 ||
+    subGap !== 0 ||
+    strokeThickness !== 0 ||
+    textCase !== "auto" ||
+    verticalNudge !== 0 ||
+    burnDarkness !== 100 ||
     symbolId !== defaultSymbol ||
     fontId !== defaultFont ||
     frameWood !== null ||
@@ -805,6 +933,15 @@ export function EngravingPreview({
     setNameScale(100);
     setSubScale(100);
     setSymbolScale(100);
+    setLetterSpacingOffset(0);
+    setSubLetterSpacingOffset(0);
+    setLineGapScale(100);
+    setSymbolGap(0);
+    setSubGap(0);
+    setStrokeThickness(0);
+    setTextCase("auto");
+    setVerticalNudge(0);
+    setBurnDarkness(100);
     setSymbolId(defaultSymbol);
     setFontId(defaultFont);
     setActiveMaterial(material);
@@ -834,9 +971,9 @@ export function EngravingPreview({
                 showScaleProps ? ` ${styles.scaleToggleBtnActive}` : ""
               }`}
               onClick={() => setShowScaleProps((v) => !v)}
-              title="Show or hide real-scale ballpoint pen (5.5″) and credit card (3.37″)"
+              title="Show or hide measurements, 5.5″ pen, and 3.37″ credit card"
             >
-              {showScaleProps ? "Hide Pen & Card" : "Show Pen & Card"}
+              {showScaleProps ? "Hide Scale & Rulers" : "Show Scale & Rulers"}
             </button>
           )}
           <span className={styles.activeSummary}>
@@ -853,6 +990,8 @@ export function EngravingPreview({
       {/* Photorealistic Blank Surface + Optically Blended Laser Engraving */}
       <div
         className={`${styles.stage} ${styles.stageRect} ${activeToneClass}`}
+        onDragStart={(e) => e.preventDefault()}
+        onContextMenu={(e) => e.preventDefault()}
         role="img"
         aria-label={
           isPlaceholder
@@ -879,6 +1018,7 @@ export function EngravingPreview({
                   src="/images/scale-cues/ref-pen.png"
                   alt="Ballpoint pen (5.5 inches tall) for height scale"
                   className={styles.scalePropImg}
+                  draggable={false}
                 />
                 <span className={styles.scalePropCaption}>5.5″ pen</span>
               </div>
@@ -901,6 +1041,7 @@ export function EngravingPreview({
                   src="/images/scale-cues/ref-card.png"
                   alt="Standard credit card (3.37 inches wide) for width scale"
                   className={styles.scalePropImg}
+                  draggable={false}
                 />
                 <span className={styles.scalePropCaption}>3.37″ card</span>
               </div>
@@ -917,7 +1058,7 @@ export function EngravingPreview({
               }}
             >
               {/* Exact hugging architectural dimension lines */}
-              {dimensions && (
+              {dimensions && showScaleProps && (
                 <>
                   <div
                     className={styles.dimTop}
@@ -969,19 +1110,24 @@ export function EngravingPreview({
                     className={`${styles.engraveZone}${
                       isPlaceholder ? ` ${styles.isPlaceholder}` : ""
                     }${isRaised && canUseRaisedLetters ? ` ${styles.zoneRaisedOverride}` : ""}`}
-                    style={{ padding: blankCutout.engravePadding }}
+                    style={{
+                      padding: blankCutout.engravePadding,
+                      transform: zoneNudgeTransform,
+                    }}
                   >
                     {symbolId !== "none" && (
                       <span
                         className={styles.symbolWrap}
                         style={{
                           width: isCompactPiece
-                            ? `clamp(8px, ${(18 * (symbolScale / 100)).toFixed(1)}cqw, 44px)`
-                            : `clamp(14px, ${(17 * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
+                            ? `clamp(8px, ${(18 * symCategoryBoost * symAspect * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolWPx * 0.85)}px)`
+                            : `clamp(14px, ${(17 * symCategoryBoost * symAspect * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolWPx}px)`,
                           height: isCompactPiece
-                            ? `clamp(8px, ${(18 * (symbolScale / 100)).toFixed(1)}cqw, 44px)`
-                            : `clamp(14px, ${(17 * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
-                          marginBottom: isCompactPiece ? "3cqw" : "4cqw",
+                            ? `clamp(8px, ${(18 * symCategoryBoost * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolPx * 0.85)}px)`
+                            : `clamp(14px, ${(17 * symCategoryBoost * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
+                          marginBottom: `${((isCompactPiece ? 3 : 4) + symbolGap).toFixed(2)}cqw`,
+                          opacity: burnOpacity,
+                          filter: burnFilter,
                         }}
                       >
                         <EngravingSymbolSvg id={symbolId} className={styles.pawIcon} />
@@ -993,18 +1139,20 @@ export function EngravingPreview({
                         text={displayName}
                         finish={activeRaisedFinish}
                         shadowConfig={raisedShadow}
+                        strokeThicknessPx={strokeThickness}
                         className={styles.engraveName}
                         textStyle={{
                           fontFamily: activeFont.familyCss,
                           fontWeight: activeFont.weight,
-                          textTransform: activeFont.uppercase ? "uppercase" : "none",
-                          letterSpacing: activeFont.letterSpacing,
+                          textTransform: effectiveTransform,
+                          letterSpacing: effectiveLetterSpacing,
+                          lineHeight: effectiveLineHeight,
                           maxWidth: blankCutout.maxTextWidthPct
                             ? `${blankCutout.maxTextWidthPct}%`
                             : "100%",
                           fontSize: isCompactPiece
-                            ? `clamp(0.45rem, ${(17.5 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${(Number(computedNameRem) * 0.92).toFixed(2)}rem)`
-                            : `clamp(0.7rem, ${(16.5 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${computedNameRem}rem)`,
+                            ? `clamp(0.42rem, ${fitNameCqw(17.5 * fontMult * (nameScale / 100), blankCutout.maxTextWidthPct ? blankCutout.maxTextWidthPct * 0.84 : 74)}cqw, ${(Number(computedNameRem) * 0.92).toFixed(2)}rem)`
+                            : `clamp(0.6rem, ${fitNameCqw(16.5 * fontMult * (nameScale / 100), blankCutout.maxTextWidthPct ? blankCutout.maxTextWidthPct * 0.86 : 78)}cqw, ${computedNameRem}rem)`,
                         }}
                       />
                     ) : (
@@ -1013,14 +1161,18 @@ export function EngravingPreview({
                         style={{
                           fontFamily: activeFont.familyCss,
                           fontWeight: activeFont.weight,
-                          textTransform: activeFont.uppercase ? "uppercase" : "none",
-                          letterSpacing: activeFont.letterSpacing,
+                          textTransform: effectiveTransform,
+                          letterSpacing: effectiveLetterSpacing,
+                          lineHeight: effectiveLineHeight,
+                          opacity: burnOpacity,
+                          filter: burnFilter,
+                          ...engravedStrokeStyle,
                           maxWidth: blankCutout.maxTextWidthPct
                             ? `${blankCutout.maxTextWidthPct}%`
                             : "100%",
                           fontSize: isCompactPiece
-                            ? `clamp(0.45rem, ${(17.5 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${(Number(computedNameRem) * 0.92).toFixed(2)}rem)`
-                            : `clamp(0.7rem, ${(16.5 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${computedNameRem}rem)`,
+                            ? `clamp(0.42rem, ${fitNameCqw(17.5 * fontMult * (nameScale / 100), blankCutout.maxTextWidthPct ? blankCutout.maxTextWidthPct * 0.84 : 74)}cqw, ${(Number(computedNameRem) * 0.92).toFixed(2)}rem)`
+                            : `clamp(0.6rem, ${fitNameCqw(16.5 * fontMult * (nameScale / 100), blankCutout.maxTextWidthPct ? blankCutout.maxTextWidthPct * 0.86 : 78)}cqw, ${computedNameRem}rem)`,
                         }}
                       >
                         {displayName}
@@ -1035,7 +1187,10 @@ export function EngravingPreview({
                         style={{
                           fontFamily:
                             activeFont.group === "serif" ? activeFont.familyCss : "var(--display)",
-                          marginTop: isCompactPiece ? "2.5cqw" : "3.5cqw",
+                          letterSpacing: effectiveSubLetterSpacing,
+                          marginTop: `${((isCompactPiece ? 2.5 : 3.5) + subGap).toFixed(2)}cqw`,
+                          opacity: burnOpacity,
+                          filter: burnFilter,
                           fontSize: isCompactPiece
                             ? `clamp(0.32rem, ${(7.6 * (subScale / 100)).toFixed(1)}cqw, ${(Number(computedDatesRem) * 0.78).toFixed(2)}rem)`
                             : `clamp(0.48rem, ${(7.4 * (subScale / 100)).toFixed(1)}cqw, ${computedDatesRem}rem)`,
@@ -1049,7 +1204,11 @@ export function EngravingPreview({
                       <>
                         <span
                           className={styles.engraveDivider}
-                          style={{ margin: "3cqw auto 2.5cqw", width: "22cqw" }}
+                          style={{
+                            margin: `${(3 * gapMult).toFixed(2)}cqw auto ${(2.5 * gapMult).toFixed(2)}cqw`,
+                            width: "22cqw",
+                            opacity: burnOpacity,
+                          }}
                           aria-hidden="true"
                         />
                         <span
@@ -1058,6 +1217,8 @@ export function EngravingPreview({
                             fontFamily:
                               activeFont.group === "serif" ? activeFont.familyCss : "var(--sans)",
                             fontStyle: activeFont.group === "serif" ? "italic" : "normal",
+                            opacity: burnOpacity,
+                            filter: burnFilter,
                             fontSize: `clamp(0.48rem, ${(6.2 * (subScale / 100)).toFixed(1)}cqw, ${computedMsgRem}rem)`,
                           }}
                         >
@@ -1086,15 +1247,20 @@ export function EngravingPreview({
                     className={`${styles.engraveZone}${
                       isPlaceholder ? ` ${styles.isPlaceholder}` : ""
                     }${isRaised && canUseRaisedLetters ? ` ${styles.zoneRaisedOverride}` : ""}`}
-                    style={{ padding: "12% 14% 50%" }}
+                    style={{
+                      padding: "12% 14% 50%",
+                      transform: zoneNudgeTransform,
+                    }}
                   >
                     {symbolId !== "none" && (
                       <span
                         className={styles.symbolWrap}
                         style={{
-                          width: `clamp(14px, ${(15 * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
-                          height: `clamp(14px, ${(15 * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
-                          marginBottom: "3.5cqw",
+                          width: `clamp(14px, ${(15 * symCategoryBoost * symAspect * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolWPx}px)`,
+                          height: `clamp(14px, ${(15 * symCategoryBoost * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
+                          marginBottom: `${(3.5 + symbolGap).toFixed(2)}cqw`,
+                          opacity: burnOpacity,
+                          filter: burnFilter,
                         }}
                       >
                         <EngravingSymbolSvg id={symbolId} className={styles.pawIcon} />
@@ -1106,13 +1272,15 @@ export function EngravingPreview({
                         text={displayName}
                         finish={activeRaisedFinish}
                         shadowConfig={raisedShadow}
+                        strokeThicknessPx={strokeThickness}
                         className={styles.engraveName}
                         textStyle={{
                           fontFamily: activeFont.familyCss,
                           fontWeight: activeFont.weight,
-                          textTransform: activeFont.uppercase ? "uppercase" : "none",
-                          letterSpacing: activeFont.letterSpacing,
-                          fontSize: `clamp(0.85rem, ${(17 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${computedNameRem}rem)`,
+                          textTransform: effectiveTransform,
+                          letterSpacing: effectiveLetterSpacing,
+                          lineHeight: effectiveLineHeight,
+                          fontSize: `clamp(0.6rem, ${fitNameCqw(17 * fontMult * (nameScale / 100), 78)}cqw, ${computedNameRem}rem)`,
                         }}
                       />
                     ) : (
@@ -1121,9 +1289,13 @@ export function EngravingPreview({
                         style={{
                           fontFamily: activeFont.familyCss,
                           fontWeight: activeFont.weight,
-                          textTransform: activeFont.uppercase ? "uppercase" : "none",
-                          letterSpacing: activeFont.letterSpacing,
-                          fontSize: `clamp(0.85rem, ${(17 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${computedNameRem}rem)`,
+                          textTransform: effectiveTransform,
+                          letterSpacing: effectiveLetterSpacing,
+                          lineHeight: effectiveLineHeight,
+                          opacity: burnOpacity,
+                          filter: burnFilter,
+                          ...engravedStrokeStyle,
+                          fontSize: `clamp(0.6rem, ${fitNameCqw(17 * fontMult * (nameScale / 100), 78)}cqw, ${computedNameRem}rem)`,
                         }}
                       >
                         {displayName}
@@ -1136,7 +1308,10 @@ export function EngravingPreview({
                         style={{
                           fontFamily:
                             activeFont.group === "serif" ? activeFont.familyCss : "var(--display)",
-                          marginTop: "3cqw",
+                          letterSpacing: effectiveSubLetterSpacing,
+                          marginTop: `${(3 + subGap).toFixed(2)}cqw`,
+                          opacity: burnOpacity,
+                          filter: burnFilter,
                           fontSize: `clamp(0.55rem, ${(7.2 * (subScale / 100)).toFixed(1)}cqw, ${computedDatesRem}rem)`,
                         }}
                       >
@@ -1148,7 +1323,11 @@ export function EngravingPreview({
                       <>
                         <span
                           className={styles.engraveDivider}
-                          style={{ margin: "2.5cqw auto 2cqw", width: "20cqw" }}
+                          style={{
+                            margin: `${(2.5 * gapMult).toFixed(2)}cqw auto ${(2 * gapMult).toFixed(2)}cqw`,
+                            width: "20cqw",
+                            opacity: burnOpacity,
+                          }}
                           aria-hidden="true"
                         />
                         <span
@@ -1157,6 +1336,8 @@ export function EngravingPreview({
                             fontFamily:
                               activeFont.group === "serif" ? activeFont.familyCss : "var(--sans)",
                             fontStyle: activeFont.group === "serif" ? "italic" : "normal",
+                            opacity: burnOpacity,
+                            filter: burnFilter,
                             fontSize: `clamp(0.5rem, ${(5.5 * (subScale / 100)).toFixed(1)}cqw, ${computedMsgRem}rem)`,
                           }}
                         >
@@ -1181,7 +1362,7 @@ export function EngravingPreview({
                     supportsWoodControls
                       ? activeFrameWood === "none"
                         ? WOOD_CLASS_MAP[activeBackerWood]
-                        : `${styles.woodFrameOuter} ${WOOD_CLASS_MAP[activeFrameWood]}`
+                        : `${styles.woodFrameOuter} ${OUTER_FRAME_CLASS_MAP[activeFrameWood] ?? WOOD_CLASS_MAP[activeFrameWood]}`
                       : surface.edgeClass
                   }`}
                   style={
@@ -1220,12 +1401,12 @@ export function EngravingPreview({
                           className={styles.symbolWrap}
                           style={{
                             width: isWideStrip
-                              ? `clamp(10px, ${(11 * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolPx * 0.7)}px)`
-                              : `clamp(14px, ${(13 * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
+                              ? `clamp(10px, ${(11 * symCategoryBoost * symAspect * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolWPx * 0.7)}px)`
+                              : `clamp(14px, ${(13 * symCategoryBoost * symAspect * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolWPx}px)`,
                             height: isWideStrip
-                              ? `clamp(10px, ${(11 * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolPx * 0.7)}px)`
-                              : `clamp(14px, ${(13 * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
-                            marginBottom: isWideStrip ? 3 : 8,
+                              ? `clamp(10px, ${(11 * symCategoryBoost * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolPx * 0.7)}px)`
+                              : `clamp(14px, ${(13 * symCategoryBoost * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
+                            marginBottom: Math.round((isWideStrip ? 3 : 8) + symbolGap * 2.5),
                           }}
                         >
                           <EngravingSymbolSvg id={symbolId} className={styles.pawIcon} />
@@ -1237,15 +1418,18 @@ export function EngravingPreview({
                           text={displayName}
                           finish={activeRaisedFinish}
                           shadowConfig={raisedShadow}
+                          strokeThicknessPx={strokeThickness}
                           className={styles.engraveName}
                           textStyle={{
                             fontFamily: activeFont.familyCss,
                             fontWeight: activeFont.weight,
-                            textTransform: activeFont.uppercase ? "uppercase" : "none",
-                            letterSpacing: activeFont.letterSpacing,
+                            textTransform: effectiveTransform,
+                            letterSpacing: effectiveLetterSpacing,
+                            lineHeight: effectiveLineHeight,
+                            transform: zoneNudgeTransform,
                             fontSize: isWideStrip
-                              ? `clamp(0.6rem, ${(12 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
-                              : `clamp(0.8rem, ${(13 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${computedNameRem}rem)`,
+                              ? `clamp(0.55rem, ${fitNameCqw(12 * fontMult * (nameScale / 100), 82)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
+                              : `clamp(0.65rem, ${fitNameCqw(13 * fontMult * (nameScale / 100), 80)}cqw, ${computedNameRem}rem)`,
                           }}
                         />
                       ) : (
@@ -1254,11 +1438,16 @@ export function EngravingPreview({
                           style={{
                             fontFamily: activeFont.familyCss,
                             fontWeight: activeFont.weight,
-                            textTransform: activeFont.uppercase ? "uppercase" : "none",
-                            letterSpacing: activeFont.letterSpacing,
+                            textTransform: effectiveTransform,
+                            letterSpacing: effectiveLetterSpacing,
+                            lineHeight: effectiveLineHeight,
+                            opacity: burnOpacity,
+                            filter: burnFilter,
+                            transform: zoneNudgeTransform,
+                            ...engravedStrokeStyle,
                             fontSize: isWideStrip
-                              ? `clamp(0.6rem, ${(12 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
-                              : `clamp(0.8rem, ${(13 * fontMult * (nameScale / 100)).toFixed(1)}cqw, ${computedNameRem}rem)`,
+                              ? `clamp(0.55rem, ${fitNameCqw(12 * fontMult * (nameScale / 100), 82)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
+                              : `clamp(0.65rem, ${fitNameCqw(13 * fontMult * (nameScale / 100), 80)}cqw, ${computedNameRem}rem)`,
                           }}
                         >
                           {displayName}
@@ -1273,7 +1462,11 @@ export function EngravingPreview({
                           style={{
                             fontFamily:
                               activeFont.group === "serif" ? activeFont.familyCss : "var(--display)",
-                            marginTop: isWideStrip ? 2 : 7,
+                            letterSpacing: effectiveSubLetterSpacing,
+                            marginTop: Math.round((isWideStrip ? 2 : 7) + subGap * 2.5),
+                            opacity: burnOpacity,
+                            filter: burnFilter,
+                            transform: zoneNudgeTransform,
                             fontSize: isWideStrip
                               ? `clamp(0.42rem, ${(6.2 * (subScale / 100)).toFixed(1)}cqw, ${(Number(computedDatesRem) * 0.78).toFixed(2)}rem)`
                               : `clamp(0.55rem, ${(6.2 * (subScale / 100)).toFixed(1)}cqw, ${computedDatesRem}rem)`,
@@ -1317,17 +1510,19 @@ export function EngravingPreview({
           <span className={styles.samplePill}>Sample — type their name to preview live</span>
         )}
         {dimensions && (
-          <button
-            type="button"
-            aria-pressed={showScaleProps}
-            className={`${styles.stageScaleBtn}${
-              showScaleProps ? ` ${styles.stageScaleBtnActive}` : ""
-            }`}
-            onClick={() => setShowScaleProps((v) => !v)}
-            title="Toggle real-scale 5.5″ pen and 3.37″ credit card"
-          >
-            {showScaleProps ? "Hide Pen & Card" : "Show Pen & Card"}
-          </button>
+          <div className={styles.stageBottomRight}>
+            <button
+              type="button"
+              aria-pressed={showScaleProps}
+              className={`${styles.stageScaleBtn}${
+                showScaleProps ? ` ${styles.stageScaleBtnActive}` : ""
+              }`}
+              onClick={() => setShowScaleProps((v) => !v)}
+              title="Show or hide measurements, 5.5″ pen, and 3.37″ credit card"
+            >
+              {showScaleProps ? "Hide Scale & Rulers" : "Show Scale & Rulers"}
+            </button>
+          </div>
         )}
       </div>
 
@@ -1418,16 +1613,111 @@ export function EngravingPreview({
             </div>
           )}
 
+          {/* Laser-Engravable Symbols + None */}
+          <div
+            className={styles.symbolBar}
+            style={
+              section === "controls" && !supportsWoodControls
+                ? { borderTop: "none" }
+                : undefined
+            }
+          >
+            <EngravingSymbolPicker
+              value={symbolId}
+              onChange={setSymbolId}
+              symbolScale={symbolScale}
+              onSymbolScaleChange={setSymbolScale}
+              variant="preview"
+            />
+          </div>
+
+          {/* Engraving Font Switcher (Serif, Sans-Serif, Cursive & Boutique) */}
+          <div className={styles.fontBar}>
+            <div className={styles.fontRow}>
+              <span className={styles.bottomLabel}>Serif</span>
+              <div className={styles.fontPills} role="group" aria-label="Serif engraving fonts">
+                {ENGRAVING_FONTS.filter((f) => f.group === "serif").map((f) => {
+                  const active = fontId === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
+                      style={{ fontFamily: f.familyCss }}
+                      aria-pressed={active}
+                      onClick={() => selectFont(f)}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className={styles.fontRow}>
+              <span className={styles.bottomLabel}>Sans-serif</span>
+              <div className={styles.fontPills} role="group" aria-label="Sans-serif engraving fonts">
+                {ENGRAVING_FONTS.filter((f) => f.group === "sans").map((f) => {
+                  const active = fontId === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
+                      style={{ fontFamily: f.familyCss }}
+                      aria-pressed={active}
+                      onClick={() => selectFont(f)}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className={styles.fontRow}>
+              <span className={styles.bottomLabel}>Cursive</span>
+              <div className={styles.fontPills} role="group" aria-label="Cursive engraving fonts">
+                {ENGRAVING_FONTS.filter((f) => f.group === "cursive").map((f) => {
+                  const active = fontId === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
+                      style={{ fontFamily: f.familyCss, fontSize: 16, fontWeight: 400 }}
+                      aria-pressed={active}
+                      onClick={() => selectFont(f)}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className={styles.fontRow}>
+              <span className={styles.bottomLabel}>Boutique &amp; Display</span>
+              <div className={styles.fontPills} role="group" aria-label="Boutique and display engraving fonts">
+                {ENGRAVING_FONTS.filter((f) => f.group === "boutique").map((f) => {
+                  const active = fontId === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
+                      style={{ fontFamily: f.familyCss, fontSize: 15, fontWeight: 400 }}
+                      aria-pressed={active}
+                      onClick={() => selectFont(f)}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           {/* Laser Engraved vs Raised 3D Wood Appliqué Toggle */}
           {canUseRaisedLetters && (
-            <div
-              className={styles.letteringBar}
-              style={
-                section === "controls" && !supportsWoodControls
-                  ? { borderTop: "none" }
-                  : undefined
-              }
-            >
+            <div className={styles.letteringBar}>
           <div className={styles.letteringHead}>
             <span className={styles.bottomLabel}>Name lettering style</span>
             <span className={styles.letteringHint}>
@@ -1519,7 +1809,7 @@ export function EngravingPreview({
           <input
             type="range"
             min={65}
-            max={155}
+            max={170}
             step={5}
             value={nameScale}
             onChange={(e) => setNameScale(Number(e.target.value))}
@@ -1548,108 +1838,135 @@ export function EngravingPreview({
           </span>
           <input
             type="range"
-            min={55}
-            max={180}
+            min={50}
+            max={400}
             step={5}
             value={symbolScale}
             disabled={symbolId === "none"}
             onChange={(e) => setSymbolScale(Number(e.target.value))}
           />
         </label>
-      </div>
 
-      {/* 22 Laser-Engravable Symbols + None */}
-      <div className={styles.symbolBar}>
-        <div className={styles.symbolHead}>
-          <span className={styles.bottomLabel}>{`Engraving symbol (${ENGRAVING_SYMBOLS.length} options)`}</span>
-          <span className={styles.symbolSelected}>{activeSymbolMeta.label}</span>
-        </div>
-        <div className={styles.symbolGrid} role="group" aria-label="Choose engraving symbol">
-          {ENGRAVING_SYMBOLS.map((sym) => {
-            const active = symbolId === sym.id;
-            return (
-              <button
-                key={sym.id}
-                type="button"
-                className={`${styles.symbolBtn}${active ? ` ${styles.symbolBtnActive}` : ""}`}
-                aria-pressed={active}
-                title={sym.label}
-                aria-label={sym.label}
-                onClick={() => setSymbolId(sym.id)}
-              >
-                {sym.id === "none" ? (
-                  <span className={styles.symbolNoneText}>OFF</span>
-                ) : (
-                  <EngravingSymbolSvg id={sym.id} className={styles.symbolBtnSvg} />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+        <label className={styles.sizeControl}>
+          <span className={styles.sizeTop}>
+            <span className={styles.bottomLabel}>Symbol spacing</span>
+            <span className={styles.sizeVal}>
+              {symbolGap === 0 ? "Auto" : `${symbolGap > 0 ? "+" : ""}${symbolGap.toFixed(1)}`}
+            </span>
+          </span>
+          <input
+            type="range"
+            min={-50}
+            max={100}
+            step={5}
+            value={Math.round(symbolGap * 10)}
+            disabled={symbolId === "none"}
+            onChange={(e) => setSymbolGap(Number(e.target.value) / 10)}
+          />
+        </label>
 
-      {/* Engraving Font Switcher (Serif, Sans-Serif & Cursive) */}
-      <div className={styles.fontBar}>
-        <div className={styles.fontRow}>
-          <span className={styles.bottomLabel}>Serif</span>
-          <div className={styles.fontPills} role="group" aria-label="Serif engraving fonts">
-            {ENGRAVING_FONTS.filter((f) => f.group === "serif").map((f) => {
-              const active = fontId === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
-                  style={{ fontFamily: f.familyCss }}
-                  aria-pressed={active}
-                  onClick={() => selectFont(f)}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className={styles.fontRow}>
-          <span className={styles.bottomLabel}>Sans-serif</span>
-          <div className={styles.fontPills} role="group" aria-label="Sans-serif engraving fonts">
-            {ENGRAVING_FONTS.filter((f) => f.group === "sans").map((f) => {
-              const active = fontId === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
-                  style={{ fontFamily: f.familyCss }}
-                  aria-pressed={active}
-                  onClick={() => selectFont(f)}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className={styles.fontRow}>
-          <span className={styles.bottomLabel}>Cursive</span>
-          <div className={styles.fontPills} role="group" aria-label="Cursive engraving fonts">
-            {ENGRAVING_FONTS.filter((f) => f.group === "cursive").map((f) => {
-              const active = fontId === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
-                  style={{ fontFamily: f.familyCss, fontSize: 16, fontWeight: 400 }}
-                  aria-pressed={active}
-                  onClick={() => selectFont(f)}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <label className={styles.sizeControl}>
+          <span className={styles.sizeTop}>
+            <span className={styles.bottomLabel}>Name line height</span>
+            <span className={styles.sizeVal}>{lineGapScale}%</span>
+          </span>
+          <input
+            type="range"
+            min={60}
+            max={160}
+            step={5}
+            value={lineGapScale}
+            onChange={(e) => setLineGapScale(Number(e.target.value))}
+          />
+        </label>
+
+        <label className={styles.sizeControl}>
+          <span className={styles.sizeTop}>
+            <span className={styles.bottomLabel}>Dates &amp; line spacing</span>
+            <span className={styles.sizeVal}>
+              {subGap === 0 ? "Auto" : `${subGap > 0 ? "+" : ""}${subGap.toFixed(1)}`}
+            </span>
+          </span>
+          <input
+            type="range"
+            min={-40}
+            max={100}
+            step={5}
+            value={Math.round(subGap * 10)}
+            onChange={(e) => setSubGap(Number(e.target.value) / 10)}
+          />
+        </label>
+
+        <label className={styles.sizeControl}>
+          <span className={styles.sizeTop}>
+            <span className={styles.bottomLabel}>Name letter spacing</span>
+            <span className={styles.sizeVal}>
+              {letterSpacingOffset === 0
+                ? "Auto"
+                : `${letterSpacingOffset > 0 ? "+" : ""}${letterSpacingOffset.toFixed(2)}em`}
+            </span>
+          </span>
+          <input
+            type="range"
+            min={-4}
+            max={24}
+            step={1}
+            value={Math.round(letterSpacingOffset * 100)}
+            onChange={(e) => setLetterSpacingOffset(Number(e.target.value) / 100)}
+          />
+        </label>
+
+        <label className={styles.sizeControl}>
+          <span className={styles.sizeTop}>
+            <span className={styles.bottomLabel}>Dates letter spacing</span>
+            <span className={styles.sizeVal}>
+              {subLetterSpacingOffset === 0
+                ? "Auto"
+                : `${subLetterSpacingOffset > 0 ? "+" : ""}${subLetterSpacingOffset.toFixed(2)}em`}
+            </span>
+          </span>
+          <input
+            type="range"
+            min={-4}
+            max={24}
+            step={1}
+            value={Math.round(subLetterSpacingOffset * 100)}
+            onChange={(e) => setSubLetterSpacingOffset(Number(e.target.value) / 100)}
+          />
+        </label>
+
+        <label className={styles.sizeControl}>
+          <span className={styles.sizeTop}>
+            <span className={styles.bottomLabel}>Vertical nudge</span>
+            <span className={styles.sizeVal}>
+              {verticalNudge === 0 ? "Center" : `${verticalNudge > 0 ? "+" : ""}${verticalNudge}%`}
+            </span>
+          </span>
+          <input
+            type="range"
+            min={-15}
+            max={15}
+            step={1}
+            value={verticalNudge}
+            onChange={(e) => setVerticalNudge(Number(e.target.value))}
+          />
+        </label>
+
+        <label className={styles.sizeControl}>
+          <span className={styles.sizeTop}>
+            <span className={styles.bottomLabel}>Burn darkness</span>
+            <span className={styles.sizeVal}>{burnDarkness}%</span>
+          </span>
+          <input
+            type="range"
+            min={55}
+            max={135}
+            step={5}
+            value={burnDarkness}
+            disabled={isRaised && canUseRaisedLetters}
+            onChange={(e) => setBurnDarkness(Number(e.target.value))}
+          />
+        </label>
       </div>
 
       {/* Interactive Surface Preview Switcher */}

@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { StoryCalloutCard } from "@/components/StoryCalloutCard";
 import { BlobMaskedImage } from "@/components/BlobMaskedImage";
 import { OrderForm } from "@/components/OrderForm";
+import { WaxSealBrandGallery } from "@/components/WaxSealBrandGallery";
 import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
@@ -44,6 +45,9 @@ export default async function StyleGuidePage() {
             </p>
           </div>
         </section>
+
+        {/* Official Wax Seal & Brass Stamp Crests (10 Options — HD + Print-Ready Vector SVG) */}
+        <WaxSealBrandGallery />
 
         {/* Color Tokens */}
         <section style={{ paddingTop: 20 }}>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="30mm" viewBox="0 0 400 400" role="img" aria-label="Lasting Paws Winged Memorial Paw Brass Stamp Die">
+  <!-- Lasting Paws · 08 Winged Memorial Paw · 1-Color Vector Die (30mm) -->
+  <g id="stamp-die">
+    
+        <circle cx="200" cy="200" r="127" fill="none" stroke="#000000" stroke-width="4.5" />
+        <circle cx="200" cy="200" r="117" fill="none" stroke="#000000" stroke-width="1.8" />
+        <!-- Left minimalist memorial wing -->
+        <g fill="none" stroke="#000000" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 142 230 C 110 218 96 184 106 146 C 122 162 136 176 146 196" />
+          <path d="M 136 226 C 114 214 108 192 114 168" stroke-width="3.2" />
+          <path d="M 138 238 C 118 232 108 218 106 200" stroke-width="2.8" />
+        </g>
+        <!-- Right minimalist memorial wing -->
+        <g fill="none" stroke="#000000" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 258 230 C 290 218 304 184 294 146 C 278 162 264 176 254 196" />
+          <path d="M 264 226 C 286 214 292 192 286 168" stroke-width="3.2" />
+          <path d="M 262 238 C 282 232 292 218 294 200" stroke-width="2.8" />
+        </g>
+        <circle cx="200" cy="128" r="3.8" fill="#000000" />
+        
+    <g transform="translate(200, 208) scale(0.96)" fill="#000000">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+      
+  </g>
+</svg>

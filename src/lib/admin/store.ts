@@ -100,6 +100,18 @@ export interface AdminOrderItem {
     dates?: string;
     engravingNote?: string;
     pawMeasurement?: string;
+    /** Customer's own arrangement in cut-file form, when they moved anything. */
+    layout?: string;
+    /** "raised" when the name is 1/8" appliqué rather than engraved. */
+    letteringStyle?: string;
+    /** Engraved size of the symbol in mm. */
+    symbolMm?: number;
+    /** "raised" when the symbol is 1/8" appliqué rather than engraved. */
+    symbolStyle?: string;
+    /** Fur vial pocket as "24x52" in mm, when the piece has a vial. */
+    vialPocket?: string;
+    /** Photo aperture as "58x56" in mm, when the piece has a window. */
+    photoAperture?: string;
   };
 }
 

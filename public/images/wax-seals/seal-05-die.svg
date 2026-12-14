@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="30mm" viewBox="0 0 400 400" role="img" aria-label="Lasting Paws Schaumburg Workshop Ring Brass Stamp Die">
+  <!-- Lasting Paws · 05 Schaumburg Workshop Ring · 1-Color Vector Die (30mm) -->
+  <g id="stamp-die">
+    
+        <defs>
+          <path id="lp-seal-05-die-topArc" d="M 96 200 A 104 104 0 0 1 304 200" />
+          <path id="lp-seal-05-die-botArc" d="M 88 200 A 112 112 0 0 0 312 200" />
+        </defs>
+        <circle cx="200" cy="200" r="130" fill="none" stroke="#000000" stroke-width="4.5" />
+        <circle cx="200" cy="200" r="80" fill="none" stroke="#000000" stroke-width="2.4" />
+        <text fill="#000000" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="22" letter-spacing="4.2">
+          <textPath href="#lp-seal-05-die-topArc" startOffset="50%" text-anchor="middle">LASTING PAWS</textPath>
+        </text>
+        <text fill="#000000" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="16" letter-spacing="3.5">
+          <textPath href="#lp-seal-05-die-botArc" startOffset="50%" text-anchor="middle">SCHAUMBURG · IL</textPath>
+        </text>
+        <circle cx="96" cy="200" r="3.6" fill="#000000" />
+        <circle cx="304" cy="200" r="3.6" fill="#000000" />
+        
+    <g transform="translate(200, 206) scale(1.05)" fill="#000000">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+      
+  </g>
+</svg>

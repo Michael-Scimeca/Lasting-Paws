@@ -82,12 +82,22 @@
   background-position: center;
   background-repeat: no-repeat;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 50px 56px 46px 42px;
   box-sizing: border-box;
   min-height: 360px;
+}
+
+.stage img {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
 }
 
 .stageRound {
@@ -400,13 +410,41 @@
 }
 
 .woodFrameOuter {
-  padding: 12px;
+  padding: 0;
+  border: 16px solid transparent;
   box-sizing: border-box;
+  background: transparent;
   box-shadow:
     0 18px 36px rgba(0, 0, 0, 0.6),
-    0 4px 10px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 224, 185, 0.22),
-    inset 0 -2px 3px rgba(15, 8, 3, 0.55);
+    0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.outerFrameWalnut {
+  border-width: 17px;
+  border-image-source: url("/images/frame-builder/outer-frame-walnut.png");
+  border-image-slice: 44;
+  border-image-repeat: stretch;
+}
+
+.outerFrameCharcoal {
+  border-width: 17px;
+  border-image-source: url("/images/frame-builder/outer-frame-charcoal.png");
+  border-image-slice: 44;
+  border-image-repeat: stretch;
+}
+
+.outerFrameBirch {
+  border-width: 13px;
+  border-image-source: url("/images/frame-builder/outer-frame-birch.png");
+  border-image-slice: 31;
+  border-image-repeat: stretch;
+}
+
+.outerFrameMaple {
+  border-width: 17px;
+  border-image-source: url("/images/frame-builder/outer-frame-maple.png");
+  border-image-slice: 44;
+  border-image-repeat: stretch;
 }
 
 .woodFrameInner {
@@ -813,7 +851,12 @@
 .engraveName {
   line-height: 0.98;
   max-width: 100%;
-  overflow-wrap: anywhere;
+  padding: 0.14em 0.18em;
+  margin: -0.14em -0.18em;
+  overflow: visible;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .engraveNameRaised {
@@ -1054,11 +1097,19 @@
   color: var(--yellow);
 }
 
-.stageScaleBtn {
+.stageBottomRight {
   position: absolute;
   right: 12px;
   bottom: 10px;
   z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.stageScaleBtn {
   appearance: none;
   padding: 5px 11px;
   background: rgba(25, 29, 27, 0.92);
@@ -1121,6 +1172,37 @@
   margin: 0;
   accent-color: var(--yellow);
   cursor: pointer;
+}
+
+.caseGroup {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.caseBtn {
+  padding: 5px 4px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--on-bg-soft);
+  font-family: var(--display);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.caseBtn:hover {
+  border-color: var(--yellow);
+  color: var(--on-bg);
+}
+
+.caseBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
 }
 
 .sizeControl input[type="range"]:disabled {

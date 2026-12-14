@@ -361,3 +361,193 @@ export function computeStageScaleLayout(
     },
   };
 }
+
+/* ===========================================================================
+   TRUE-SCALE INSERT SPECS
+   ---------------------------------------------------------------------------
+   Every one of these is a real object that exists on a shelf in Schaumburg.
+   None of them changes when the customer picks a bigger frame — a 2 oz fur
+   vial is the same vial in an 8×10 and a 10×12. Only the frame grows, and the
+   extra maple shows as margin around an unchanged cluster.
+
+   Sizes are OUTSIDE dimensions in inches unless noted.
+   =========================================================================== */
+
+export interface InsertSpec {
+  /** Outside width in inches */
+  widthIn: number;
+  /** Outside height in inches */
+  heightIn: number;
+}
+
+export const INSERT_SPECS = {
+  /** Corked glass fur vial (art PNG aspect 273:760) */
+  furVial: { widthIn: 0.87, heightIn: 2.42 },
+  /** Twine-tied laser-cut fur shadow box (art PNG aspect 415:680) */
+  furTwineBox: { widthIn: 1.45, heightIn: 2.38 },
+  /** Square hardwood photo frame: 2.1" aperture + 0.25" moulding per side */
+  photoFrame: { widthIn: 2.6, heightIn: 2.6 },
+  /** Oval photo frame (art aspect 487:640), same 2.6" tall stock */
+  photoFrameOval: { widthIn: 1.98, heightIn: 2.6 },
+  /** Arched photo frame (art aspect 452:640), same 2.6" tall stock */
+  photoFrameArch: { widthIn: 1.84, heightIn: 2.6 },
+  /** Collar strap as it hangs across the slotted rail */
+  collarStrap: { widthIn: 7.0, heightIn: 0.68 },
+  /** Ink-paw engraving disc when clay is not used */
+  inkPawDisc: { widthIn: 3.2, heightIn: 3.2 },
+} as const satisfies Record<string, InsertSpec>;
+
+/** Routed lip around the clay recess, per side, in inches. */
+export const CLAY_RECESS_LIP_IN = 0.07;
+
+/** Rabbet/safe margin from the inside edge of the moulding, in inches. */
+export const INTERIOR_PADDING_IN = 0.25;
+
+/** Minimum breathing room between two inserts in the top row, in inches. */
+/**
+ * Clear space between two inserts.
+ *
+ * Widened from 0.2" so the wall between the recesses they sit in clears
+ * MIN_WALL_MM with room to spare. The old figure left about 6 mm at best,
+ * which is the minimum itself — no margin for the drag or for rounding.
+ */
+export const INSERT_MIN_GAP_IN = 0.3;
+
+/** Default clay disc when a product carries no explicit spec. */
+export const DEFAULT_CLAY_DISC_IN = 3.75;
+
+export interface InteriorFit {
+  /** Usable opening inside the moulding, in inches */
+  openingWidthIn: number;
+  openingHeightIn: number;
+  /** Width the widest row of inserts needs at true scale, in inches */
+  requiredWidthIn: number;
+  /** Height the rows need once stacked, in inches */
+  requiredHeightIn: number;
+  /** How many rows the inserts had to be packed into: 2 means the row wrapped */
+  rowCount: number;
+  /** Positive when the contents are wider than the opening */
+  overflowIn: number;
+  /** 1 when everything fits at true scale; < 1 when the row had to be compressed */
+  fitScale: number;
+  fits: boolean;
+  /** Free margin left and right of the cluster at true scale, in inches */
+  slackIn: number;
+}
+
+/**
+ * Works out whether the chosen inserts physically fit the chosen frame.
+ *
+ * This is the honest answer the old percentage-based layout was hiding: it
+ * silently shrank the contents until they fit, which is why an 8×10 and a
+ * 10×12 looked identical apart from the border. Now the contents stay put and
+ * we report the truth instead.
+ */
+export function computeInteriorFit({
+  frameWidthIn,
+  frameHeightIn,
+  mouldingIn = 0,
+  showClay,
+  showVial,
+  showPhoto,
+  clayDiscIn = DEFAULT_CLAY_DISC_IN,
+  vialVariant = "vial",
+  photoVariant = "square",
+  openingOverrideIn,
+}: {
+  frameWidthIn: number;
+  frameHeightIn: number;
+  mouldingIn?: number;
+  showClay: boolean;
+  showVial: boolean;
+  showPhoto: boolean;
+  clayDiscIn?: number;
+  vialVariant?: "vial" | "twineBox";
+  photoVariant?: "square" | "oval" | "arch";
+  /**
+   * The opening as the preview actually draws it.
+   *
+   * The constants below describe a 1" edge, the preview draws about 0.78",
+   * and the cut file reserves 12-20 mm depending on the size — three ideas of
+   * the same edge. The drawn one wins when it is available: it is what wraps
+   * the inserts and what the overflow check measures, so anything else makes
+   * this function disagree with the picture on screen, and it is the most
+   * conservative of the three on every size we sell, so it never promises
+   * room the cut file will not allow.
+   */
+  openingOverrideIn?: { widthIn: number; heightIn: number };
+}): InteriorFit {
+  const openingWidthIn = Math.max(
+    1,
+    openingOverrideIn?.widthIn ?? frameWidthIn - mouldingIn * 2 - INTERIOR_PADDING_IN * 2
+  );
+  const openingHeightIn = Math.max(
+    1,
+    openingOverrideIn?.heightIn ?? frameHeightIn - mouldingIn * 2 - INTERIOR_PADDING_IN * 2
+  );
+
+  const inserts: { widthIn: number; heightIn: number }[] = [];
+  if (showClay) {
+    const d = clayDiscIn + CLAY_RECESS_LIP_IN * 2;
+    inserts.push({ widthIn: d, heightIn: d });
+  }
+  if (showVial) {
+    inserts.push(
+      vialVariant === "twineBox" ? INSERT_SPECS.furTwineBox : INSERT_SPECS.furVial
+    );
+  }
+  if (showPhoto) {
+    inserts.push(
+      photoVariant === "oval"
+        ? INSERT_SPECS.photoFrameOval
+        : photoVariant === "arch"
+          ? INSERT_SPECS.photoFrameArch
+          : INSERT_SPECS.photoFrame
+    );
+  }
+
+  // Inserts are physical objects at fixed sizes, so a set too wide for one row
+  // wraps onto the next rather than being shrunk. Shrinking was what let an
+  // 8 x 10 show a 3.75" disc squeezed into 2.9" of board: it looked fine and
+  // could not be cut.
+  const rows: { w: number; h: number }[] = [];
+  for (const insert of inserts) {
+    const current = rows[rows.length - 1];
+    const widthWith = current ? current.w + INSERT_MIN_GAP_IN + insert.widthIn : insert.widthIn;
+    if (current && widthWith <= openingWidthIn + 0.001) {
+      current.w = widthWith;
+      current.h = Math.max(current.h, insert.heightIn);
+    } else {
+      rows.push({ w: insert.widthIn, h: insert.heightIn });
+    }
+  }
+
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const requiredWidthIn = round2(rows.reduce((w, r) => Math.max(w, r.w), 0));
+  const requiredHeightIn = round2(
+    rows.reduce((h, r) => h + r.h, 0) + Math.max(0, rows.length - 1) * INSERT_MIN_GAP_IN
+  );
+
+  const overflowRaw = requiredWidthIn - openingWidthIn;
+  const heightOverflow = requiredHeightIn - openingHeightIn;
+  const fits = overflowRaw <= 0.001 && heightOverflow <= 0.001;
+
+  return {
+    openingWidthIn: round2(openingWidthIn),
+    openingHeightIn: round2(openingHeightIn),
+    requiredWidthIn,
+    requiredHeightIn,
+    rowCount: rows.length,
+    overflowIn: fits ? 0 : round2(Math.max(overflowRaw, heightOverflow)),
+    // Only a set that cannot be made even when wrapped is scaled down, and
+    // then only so the warning has something to point at.
+    fitScale: fits
+      ? 1
+      : Math.max(
+          0.6,
+          Math.min(openingWidthIn / requiredWidthIn, openingHeightIn / requiredHeightIn)
+        ),
+    fits,
+    slackIn: fits ? round2(openingWidthIn - requiredWidthIn) : 0,
+  };
+}

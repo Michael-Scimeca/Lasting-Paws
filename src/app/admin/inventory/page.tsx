@@ -37,6 +37,9 @@ export default async function InventoryPage() {
             <PawLink href="/admin/laser" className="btn btn-sm btn-ghost">
               Laser Bench
             </PawLink>
+            <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
+              Wrapping Paper (16)
+            </PawLink>
           </nav>
         </div>
         <header className="wrap inv-head">

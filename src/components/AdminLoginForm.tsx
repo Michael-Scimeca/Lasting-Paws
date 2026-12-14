@@ -13,27 +13,39 @@ export function AdminLoginForm({
 }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "password" | "god" | "redirecting">("idle");
+  const busy = phase !== "idle";
 
   async function submitLogin(payload: { password?: string; godMode?: boolean }) {
-    setBusy(true);
+    setPhase(payload.godMode ? "god" : "password");
     setError("");
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12000);
     try {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
+      window.clearTimeout(timer);
       if (res.ok) {
-        window.location.href = next;
+        setPhase("redirecting");
+        const hash = window.location.hash && !next.includes("#") ? window.location.hash : "";
+        window.location.replace(`${next}${hash}`);
         return;
       }
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       setError(data.error || "Could not sign in.");
-    } catch {
-      setError("Could not reach the server.");
+    } catch (err) {
+      window.clearTimeout(timer);
+      setError(
+        err instanceof DOMException && err.name === "AbortError"
+          ? "Login timed out — please try again."
+          : "Could not reach the server."
+      );
     }
-    setBusy(false);
+    setPhase("idle");
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -61,7 +73,11 @@ export function AdminLoginForm({
         </p>
       )}
       <button type="submit" className="btn btn-primary" disabled={busy || !password}>
-        {busy ? "Checking…" : "Login as Admin"}
+        {phase === "password"
+          ? "Checking…"
+          : phase === "redirecting"
+            ? `Opening ${next}…`
+            : "Login as Admin"}
       </button>
       {allowGodMode && (
         <button
@@ -71,7 +87,11 @@ export function AdminLoginForm({
           onClick={() => submitLogin({ godMode: true })}
           style={{ width: "100%", borderColor: "var(--yellow)", color: "var(--yellow)" }}
         >
-          {busy ? "Signing in…" : "God Mode · Instant Admin Login (Dev)"}
+          {phase === "god"
+            ? "Signing in…"
+            : phase === "redirecting"
+              ? `Opening ${next}…`
+              : "God Mode · Instant Admin Login (Dev)"}
         </button>
       )}
       <p className="lp-login-note">

@@ -2,7 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { ENGRAVING_FONTS, type EngravingFontId } from "./EngravingPreview";
-import { ENGRAVING_SYMBOLS, type EngravingSymbolId } from "./EngravingSymbols";
+import {
+  CLASSIC_ENGRAVING_SYMBOLS,
+  BREED_ENGRAVING_SYMBOLS,
+  CLIPART_ENGRAVING_SYMBOLS,
+  type EngravingSymbolId,
+} from "./EngravingSymbols";
 import { Ray5SendPanel } from "./Ray5SendPanel";
 
 /** Finished sizes in millimetres, so the file imports at 1:1 in LightBurn. */
@@ -25,6 +30,22 @@ interface Props {
   pawMeasurement?: string;
   productSlug?: string;
   variantLabel?: string;
+  /**
+   * The customer's own arrangement, in cut-file form, if they moved anything.
+   * Passed straight through: it was validated when it was built and is
+   * validated again at the endpoint before a single line is cut.
+   */
+  layout?: string;
+  /** "raised" switches the name onto the appliqué layer. */
+  letteringStyle?: string;
+  /** Engraved size of the symbol in mm, as chosen on the product page. */
+  symbolMm?: number;
+  /** "raised" puts the symbol on the appliqué layer. */
+  symbolStyle?: string;
+  /** Fur vial pocket as "24x52" in mm, so the recess matches the bottle sold. */
+  vialPocket?: string;
+  /** Photo aperture as "58x56" in mm, when the piece has a window. */
+  photoAperture?: string;
 }
 
 /** Pulls "3.75 inch" or "95 mm" out of whatever the customer typed. */
@@ -60,6 +81,12 @@ export function CutFileButton({
   line,
   pawMeasurement,
   variantLabel,
+  layout,
+  letteringStyle,
+  symbolMm,
+  symbolStyle,
+  vialPocket,
+  photoAperture,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [presetId, setPresetId] = useState(() => guessPreset(variantLabel));
@@ -85,8 +112,17 @@ export function CutFileButton({
     if (line) p.set("line", line);
     if (discMm > 0) p.set("disc", String(discMm));
     if (symbolId && symbolId !== "none") p.set("symbol", symbolId);
+    if (layout) p.set("layout", layout);
+    if (letteringStyle === "raised") p.set("style", "raised");
+    if (symbolMm && symbolMm > 0) p.set("symbolMm", String(symbolMm));
+    if (symbolStyle === "raised") p.set("symStyle", "raised");
+    if (vialPocket) p.set("vial", vialPocket);
+    if (photoAperture) p.set("photo", photoAperture);
     return `/api/admin/cutfile?${p.toString()}`;
-  }, [reference, petName, dates, line, fontId, preset, discMm, symbolId]);
+  }, [
+    reference, petName, dates, line, fontId, preset, discMm, symbolId,
+    layout, letteringStyle, symbolMm, symbolStyle, vialPocket, photoAperture,
+  ]);
 
   if (!open) {
     return (
@@ -125,11 +161,27 @@ export function CutFileButton({
             value={symbolId}
             onChange={(e) => setSymbolId(e.target.value as EngravingSymbolId)}
           >
-            {ENGRAVING_SYMBOLS.map((sym) => (
-              <option key={sym.id} value={sym.id}>
-                {sym.label}
-              </option>
-            ))}
+            <optgroup label={`Classic Symbols (${CLASSIC_ENGRAVING_SYMBOLS.length})`}>
+              {CLASSIC_ENGRAVING_SYMBOLS.map((sym) => (
+                <option key={sym.id} value={sym.id}>
+                  {sym.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={`Peeking Dog Breeds (${BREED_ENGRAVING_SYMBOLS.length})`}>
+              {BREED_ENGRAVING_SYMBOLS.map((sym) => (
+                <option key={sym.id} value={sym.id}>
+                  {sym.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={`Bonus Clipart (${CLIPART_ENGRAVING_SYMBOLS.length})`}>
+              {CLIPART_ENGRAVING_SYMBOLS.map((sym) => (
+                <option key={sym.id} value={sym.id}>
+                  {sym.label}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
         <label>

@@ -3,7 +3,6 @@
 import type { CSSProperties } from "react";
 import {
   DEFAULT_RAISED_SHADOW,
-  RAISED_SHADOW_PRESETS,
   buildRaised3DTextShadow,
   buildRaisedFaceHighlightFilter,
   type RaisedLetterFinish,
@@ -16,6 +15,7 @@ interface RaisedWoodTextProps {
   finish: RaisedLetterFinish;
   shadowConfig: RaisedShadowConfig;
   textStyle: CSSProperties;
+  strokeThicknessPx?: number;
   className?: string;
 }
 
@@ -30,10 +30,12 @@ export function RaisedWoodText({
   finish,
   shadowConfig,
   textStyle,
+  strokeThicknessPx = 0,
   className,
 }: RaisedWoodTextProps) {
   const extrusionShadow = buildRaised3DTextShadow(finish, shadowConfig);
   const faceHighlight = buildRaisedFaceHighlightFilter(finish, shadowConfig);
+  const hasStroke = strokeThicknessPx > 0.02;
 
   return (
     <span className={`${styles.wrap}${className ? ` ${className}` : ""}`} style={textStyle}>
@@ -44,6 +46,10 @@ export function RaisedWoodText({
         style={{
           color: finish.edgeColor,
           textShadow: extrusionShadow,
+          WebkitTextStroke: hasStroke
+            ? `${strokeThicknessPx.toFixed(2)}px ${finish.edgeColor}`
+            : undefined,
+          paintOrder: hasStroke ? "stroke fill" : undefined,
         }}
       >
         {text}
@@ -56,6 +62,10 @@ export function RaisedWoodText({
           backgroundColor: finish.faceColor,
           backgroundImage: `url(${finish.textureImage})`,
           filter: faceHighlight,
+          WebkitTextStroke: hasStroke
+            ? `${(strokeThicknessPx * 0.72).toFixed(2)}px ${finish.faceColor}`
+            : undefined,
+          paintOrder: hasStroke ? "stroke fill" : undefined,
         }}
       >
         {text}
@@ -70,38 +80,43 @@ interface RaisedShadowControlsProps {
 }
 
 /**
- * Interactive workshop lighting & 3D wood-depth controls for raised wood letters.
+ * Physical 3D wood thickness & studio preview light-angle controls for raised wood letters.
+ * Cast shadow distance, blur, and darkness derive automatically from physical wood thickness.
  */
 export function RaisedShadowControls({ value, onChange }: RaisedShadowControlsProps) {
-  const update = (patch: Partial<RaisedShadowConfig>) => {
-    onChange({ ...value, ...patch });
+  const applyThickness = (extrusionDepth: number) => {
+    const ratio = extrusionDepth / DEFAULT_RAISED_SHADOW.extrusionDepth;
+    onChange({
+      ...value,
+      extrusionDepth,
+      shadowDistance: Number((DEFAULT_RAISED_SHADOW.shadowDistance * Math.max(0.35, ratio)).toFixed(1)),
+      shadowBlur: Number((DEFAULT_RAISED_SHADOW.shadowBlur * Math.max(0.55, 0.45 + ratio * 0.55)).toFixed(1)),
+      shadowOpacity: DEFAULT_RAISED_SHADOW.shadowOpacity,
+    });
   };
 
   const isDefault =
     value.extrusionDepth === DEFAULT_RAISED_SHADOW.extrusionDepth &&
-    value.angleDeg === DEFAULT_RAISED_SHADOW.angleDeg &&
-    value.shadowDistance === DEFAULT_RAISED_SHADOW.shadowDistance &&
-    value.shadowBlur === DEFAULT_RAISED_SHADOW.shadowBlur &&
-    value.shadowOpacity === DEFAULT_RAISED_SHADOW.shadowOpacity;
+    value.angleDeg === DEFAULT_RAISED_SHADOW.angleDeg;
+
+  const thicknessPresets = [
+    { id: "eighth", label: "1/8″ Standard", depth: 2.5 },
+    { id: "quarter", label: "1/4″ Thick", depth: 4.5 },
+  ];
 
   return (
     <div className={styles.panel}>
       <div className={styles.panelHead}>
-        <span className={styles.panelTitle}>3D Wood Depth &amp; Shadow Controls</span>
+        <span className={styles.panelTitle}>3D Wood Thickness</span>
         <div className={styles.presetRow}>
-          {RAISED_SHADOW_PRESETS.map((pr) => {
-            const active =
-              value.extrusionDepth === pr.config.extrusionDepth &&
-              value.angleDeg === pr.config.angleDeg &&
-              value.shadowDistance === pr.config.shadowDistance &&
-              value.shadowBlur === pr.config.shadowBlur &&
-              value.shadowOpacity === pr.config.shadowOpacity;
+          {thicknessPresets.map((pr) => {
+            const active = Math.abs(value.extrusionDepth - pr.depth) < 0.1;
             return (
               <button
                 key={pr.id}
                 type="button"
                 className={`${styles.presetBtn}${active ? ` ${styles.presetBtnActive}` : ""}`}
-                onClick={() => onChange({ ...pr.config })}
+                onClick={() => applyThickness(pr.depth)}
               >
                 {pr.label}
               </button>
@@ -127,17 +142,17 @@ export function RaisedShadowControls({ value, onChange }: RaisedShadowControlsPr
           </span>
           <input
             type="range"
-            min={0}
+            min={1}
             max={5.5}
             step={0.5}
             value={value.extrusionDepth}
-            onChange={(e) => update({ extrusionDepth: Number(e.target.value) })}
+            onChange={(e) => applyThickness(Number(e.target.value))}
           />
         </label>
 
         <label className={styles.sliderControl}>
           <span className={styles.sliderMeta}>
-            <span>Light angle</span>
+            <span>Preview light angle</span>
             <strong>{value.angleDeg}°</strong>
           </span>
           <input
@@ -146,52 +161,7 @@ export function RaisedShadowControls({ value, onChange }: RaisedShadowControlsPr
             max={360}
             step={5}
             value={value.angleDeg}
-            onChange={(e) => update({ angleDeg: Number(e.target.value) })}
-          />
-        </label>
-
-        <label className={styles.sliderControl}>
-          <span className={styles.sliderMeta}>
-            <span>Shadow distance</span>
-            <strong>{value.shadowDistance.toFixed(1)} px</strong>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={14}
-            step={0.5}
-            value={value.shadowDistance}
-            onChange={(e) => update({ shadowDistance: Number(e.target.value) })}
-          />
-        </label>
-
-        <label className={styles.sliderControl}>
-          <span className={styles.sliderMeta}>
-            <span>Shadow blur</span>
-            <strong>{value.shadowBlur.toFixed(1)} px</strong>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={18}
-            step={0.5}
-            value={value.shadowBlur}
-            onChange={(e) => update({ shadowBlur: Number(e.target.value) })}
-          />
-        </label>
-
-        <label className={styles.sliderControl}>
-          <span className={styles.sliderMeta}>
-            <span>Shadow darkness</span>
-            <strong>{Math.round(value.shadowOpacity * 100)}%</strong>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={0.95}
-            step={0.05}
-            value={value.shadowOpacity}
-            onChange={(e) => update({ shadowOpacity: Number(e.target.value) })}
+            onChange={(e) => onChange({ ...value, angleDeg: Number(e.target.value) })}
           />
         </label>
       </div>

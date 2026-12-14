@@ -24,6 +24,22 @@ export interface CartItem {
     dates: string;
     engravingNote: string;
     pawMeasurement?: string;
+    /**
+     * The customer's own arrangement, already in cut-file form
+     * (`clay:54,197,75,75;vial:...`). Absent on the overwhelming majority of
+     * orders, which use the automatic layout.
+     */
+    layout?: string;
+    /** "raised" when the name is 1/8" appliqué rather than engraved. */
+    letteringStyle?: string;
+    /** Engraved size of the symbol in mm — breed art needs far more than a paw glyph. */
+    symbolMm?: number;
+    /** "raised" when the symbol is 1/8" appliqué rather than engraved. */
+    symbolStyle?: string;
+    /** Fur vial pocket as "24x52" in mm, when the piece has a vial. */
+    vialPocket?: string;
+    /** Photo aperture as "58x56" in mm, when the piece has a window. */
+    photoAperture?: string;
   };
 }
 

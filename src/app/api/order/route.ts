@@ -204,6 +204,13 @@ export async function POST(request: Request) {
             p.petName ? `      Engraving: ${p.petName} ${p.dates || ""}` : "",
             p.engravingNote ? `      Note: ${p.engravingNote}` : "",
             p.pawMeasurement ? `      Paw print: ${p.pawMeasurement}` : "",
+            p.layout ? `      CUSTOM LAYOUT: ${p.layout}` : "",
+            p.symbolStyle === "raised"
+              ? "      RAISED SYMBOL: cut from 1/8\" stock (green layer), do not engrave"
+              : "",
+            p.letteringStyle === "raised"
+              ? "      RAISED LETTERS: cut name from 1/8\" stock (green layer), do not engrave"
+              : "",
           ]
             .filter(Boolean)
             .join("\n");

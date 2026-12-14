@@ -1,0 +1,400 @@
+.wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft, var(--on-bg-soft));
+}
+
+.wrapPreview .title {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+}
+
+.headRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.selected {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.offChip {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft, var(--on-bg-soft));
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.offChip:hover {
+  border-color: var(--yellow);
+  color: var(--ink, var(--on-bg));
+}
+
+.toolbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tabs {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface, var(--bg));
+  color: var(--ink-soft, var(--on-bg-soft));
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.tab:hover {
+  border-color: rgba(184, 146, 74, 0.65);
+  color: var(--ink, var(--on-bg));
+}
+
+.tabActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+.tabActive:hover {
+  color: #1f2321;
+}
+
+.tabCount {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.searchBox {
+  position: relative;
+  flex: 1 1 170px;
+  max-width: 260px;
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+}
+
+.searchInput {
+  width: 100%;
+  height: 100%;
+  min-height: 30px;
+  padding: 5px 26px 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink, var(--on-bg));
+  font-family: var(--sans);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 140ms ease;
+}
+
+.searchInput::placeholder {
+  color: var(--ink-soft, var(--on-bg-soft));
+  opacity: 0.65;
+}
+
+.searchInput:focus {
+  border-color: var(--yellow);
+}
+
+.searchClear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft, var(--on-bg-soft));
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.searchClear:hover {
+  color: var(--yellow);
+}
+
+.searchMeta {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--ink-soft, var(--on-bg-soft));
+}
+
+/* Classic 37 icon grid — clear, legible square buttons */
+.classicGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+
+.wrapPreview .classicGrid {
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+}
+
+.classicBtn {
+  appearance: none;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface, var(--bg));
+  color: var(--ink-soft, var(--on-bg-soft));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.wrapPreview .classicBtn {
+  height: 46px;
+  background: var(--bg);
+}
+
+.classicBtn:hover {
+  border-color: rgba(184, 146, 74, 0.65);
+  color: var(--ink, var(--on-bg));
+}
+
+.classicBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+.classicBtnActive:hover {
+  color: #1f2321;
+}
+
+.classicSvg {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+.noneText {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* Rich scrollable gallery for 150 Dog Breeds & 100 Bonus Clipart */
+/* The breed silhouettes are real line work — ears, feathering, the gap between
+   the legs, the eye. At a 44px thumb a Bearded Collie and a Bernese are the
+   same grey smudge, which makes choosing one guesswork. The thumb is sized so
+   the detail that will actually survive the burn is the detail you can see
+   while picking. */
+.richGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(184, 146, 74, 0.45) transparent;
+}
+
+.richBtn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface, var(--bg));
+  color: var(--ink-soft, var(--on-bg-soft));
+  cursor: pointer;
+  text-align: center;
+  content-visibility: auto;
+  contain-intrinsic-size: 116px 124px;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.wrapPreview .richBtn {
+  background: var(--bg);
+}
+
+.richBtn:hover {
+  border-color: rgba(184, 146, 74, 0.7);
+  color: var(--ink, var(--on-bg));
+}
+
+.richBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+.richBtnActive:hover {
+  color: #1f2321;
+}
+
+.richThumb {
+  width: 82px;
+  height: 82px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.richSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.richLabel {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Inline Symbol Scale Bar right below the picker grid */
+.scaleBar {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.scaleTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scaleLabel {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-soft, var(--on-bg-soft));
+}
+
+.scalePresets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.scalePresetBtn {
+  appearance: none;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface, var(--bg));
+  color: var(--ink-soft, var(--on-bg-soft));
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.scalePresetBtn:hover {
+  border-color: rgba(184, 146, 74, 0.7);
+  color: var(--ink, var(--on-bg));
+}
+
+.scalePresetBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
+}
+
+.scalePresetBtnActive:hover {
+  color: #1f2321;
+}
+
+.scaleValue {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+  min-width: 38px;
+  text-align: right;
+}
+
+.scaleSlider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--yellow);
+  cursor: pointer;
+}

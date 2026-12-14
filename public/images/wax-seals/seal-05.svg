@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="30mm" viewBox="0 0 400 400" role="img" aria-label="Lasting Paws Schaumburg Workshop Ring Wax Seal">
+  <defs>
+    <radialGradient id="lp-seal-05-wax-waxBase" cx="36%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#F2DA9B" />
+      <stop offset="34%" stop-color="#CFA558" />
+      <stop offset="74%" stop-color="#A67C32" />
+      <stop offset="100%" stop-color="#6B4A16" />
+    </radialGradient>
+    <radialGradient id="lp-seal-05-wax-well" cx="44%" cy="40%" r="64%">
+      <stop offset="0%" stop-color="#E7C87D" />
+      <stop offset="58%" stop-color="#C19648" />
+      <stop offset="100%" stop-color="#8B6321" />
+    </radialGradient>
+    <linearGradient id="lp-seal-05-wax-rimSheen" x1="15%" y1="12%" x2="88%" y2="88%">
+      <stop offset="0%" stop-color="#FFF2CC" stop-opacity="0.72" />
+      <stop offset="45%" stop-color="#C89E4F" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#3E2809" stop-opacity="0.65" />
+    </linearGradient>
+    <filter id="lp-seal-05-wax-drop" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0D0A06" flood-opacity="0.52" />
+    </filter>
+  </defs>
+
+  <!-- Organic hand-poured antique gold molten wax perimeter -->
+  <g filter="url(#lp-seal-05-wax-drop)">
+    <path d="M 353.02 189.92 Q 352.91 200.00 354.60 210.29 Q 356.28 220.57 358.35 231.78 Q 360.42 242.99 360.73 254.84 Q 361.03 266.70 358.14 278.17 Q 355.26 289.64 349.20 299.74 Q 343.15 309.84 334.92 318.27 Q 326.70 326.70 317.32 333.68 Q 307.93 340.66 297.84 346.33 Q 287.75 351.99 277.04 356.05 Q 266.32 360.11 255.18 362.23 Q 244.04 364.36 232.89 364.78 Q 221.75 365.20 210.87 364.86 Q 200.00 364.51 189.20 364.31 Q 178.39 364.11 167.23 364.05 Q 156.06 363.99 144.51 362.93 Q 132.95 361.86 121.80 358.31 Q 110.65 354.76 101.05 348.12 Q 91.44 341.48 83.91 332.55 Q 76.38 323.62 70.26 313.93 Q 64.14 304.25 58.06 294.86 Q 51.97 285.46 45.18 276.20 Q 38.38 266.94 31.70 256.92 Q 25.02 246.89 20.55 235.55 Q 16.08 224.21 15.75 212.11 Q 15.42 200.00 19.54 188.39 Q 23.66 176.78 30.71 166.65 Q 37.75 156.52 45.42 147.84 Q 53.10 139.15 59.86 131.07 Q 66.63 123.00 72.40 114.76 Q 78.18 106.52 83.86 98.04 Q 89.55 89.55 96.06 81.29 Q 102.57 73.02 110.21 65.38 Q 117.86 57.73 126.56 50.71 Q 135.25 43.68 144.96 37.24 Q 154.66 30.81 165.49 25.47 Q 176.32 20.13 188.16 17.07 Q 200.00 14.01 212.20 14.31 Q 224.41 14.61 236.04 18.36 Q 247.67 22.11 258.18 28.14 Q 268.69 34.17 278.35 40.86 Q 288.01 47.56 297.48 54.09 Q 306.95 60.62 316.34 67.45 Q 325.73 74.27 334.03 82.53 Q 342.32 90.79 347.93 101.07 Q 353.54 111.35 355.56 123.04 Q 357.58 134.73 356.80 146.46 Q 356.02 158.19 354.57 169.02 Q 353.12 179.84 353.02 189.92 Z" fill="url(#lp-seal-05-wax-waxBase)" />
+    <path d="M 353.02 189.92 Q 352.91 200.00 354.60 210.29 Q 356.28 220.57 358.35 231.78 Q 360.42 242.99 360.73 254.84 Q 361.03 266.70 358.14 278.17 Q 355.26 289.64 349.20 299.74 Q 343.15 309.84 334.92 318.27 Q 326.70 326.70 317.32 333.68 Q 307.93 340.66 297.84 346.33 Q 287.75 351.99 277.04 356.05 Q 266.32 360.11 255.18 362.23 Q 244.04 364.36 232.89 364.78 Q 221.75 365.20 210.87 364.86 Q 200.00 364.51 189.20 364.31 Q 178.39 364.11 167.23 364.05 Q 156.06 363.99 144.51 362.93 Q 132.95 361.86 121.80 358.31 Q 110.65 354.76 101.05 348.12 Q 91.44 341.48 83.91 332.55 Q 76.38 323.62 70.26 313.93 Q 64.14 304.25 58.06 294.86 Q 51.97 285.46 45.18 276.20 Q 38.38 266.94 31.70 256.92 Q 25.02 246.89 20.55 235.55 Q 16.08 224.21 15.75 212.11 Q 15.42 200.00 19.54 188.39 Q 23.66 176.78 30.71 166.65 Q 37.75 156.52 45.42 147.84 Q 53.10 139.15 59.86 131.07 Q 66.63 123.00 72.40 114.76 Q 78.18 106.52 83.86 98.04 Q 89.55 89.55 96.06 81.29 Q 102.57 73.02 110.21 65.38 Q 117.86 57.73 126.56 50.71 Q 135.25 43.68 144.96 37.24 Q 154.66 30.81 165.49 25.47 Q 176.32 20.13 188.16 17.07 Q 200.00 14.01 212.20 14.31 Q 224.41 14.61 236.04 18.36 Q 247.67 22.11 258.18 28.14 Q 268.69 34.17 278.35 40.86 Q 288.01 47.56 297.48 54.09 Q 306.95 60.62 316.34 67.45 Q 325.73 74.27 334.03 82.53 Q 342.32 90.79 347.93 101.07 Q 353.54 111.35 355.56 123.04 Q 357.58 134.73 356.80 146.46 Q 356.02 158.19 354.57 169.02 Q 353.12 179.84 353.02 189.92 Z" fill="none" stroke="url(#lp-seal-05-wax-rimSheen)" stroke-width="5" />
+  </g>
+
+  <!-- Recessed stamp well -->
+  <circle cx="200" cy="200" r="142" fill="url(#lp-seal-05-wax-well)" stroke="#6B4915" stroke-width="3" opacity="0.96" />
+  <circle cx="200" cy="200" r="139" fill="none" stroke="#FCE9B8" stroke-width="1.6" opacity="0.45" />
+
+  <!-- Subtle highlight offset (emboss bottom-right catch light) -->
+  <g transform="translate(1.8, 1.8)" opacity="0.42">
+    
+        <defs>
+          <path id="lp-seal-05-wax-hi-topArc" d="M 96 200 A 104 104 0 0 1 304 200" />
+          <path id="lp-seal-05-wax-hi-botArc" d="M 88 200 A 112 112 0 0 0 312 200" />
+        </defs>
+        <circle cx="200" cy="200" r="130" fill="none" stroke="#FCE8B2" stroke-width="4.5" />
+        <circle cx="200" cy="200" r="80" fill="none" stroke="#FCE8B2" stroke-width="2.4" />
+        <text fill="#FCE8B2" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="22" letter-spacing="4.2">
+          <textPath href="#lp-seal-05-wax-hi-topArc" startOffset="50%" text-anchor="middle">LASTING PAWS</textPath>
+        </text>
+        <text fill="#FCE8B2" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="16" letter-spacing="3.5">
+          <textPath href="#lp-seal-05-wax-hi-botArc" startOffset="50%" text-anchor="middle">SCHAUMBURG · IL</textPath>
+        </text>
+        <circle cx="96" cy="200" r="3.6" fill="#FCE8B2" />
+        <circle cx="304" cy="200" r="3.6" fill="#FCE8B2" />
+        
+    <g transform="translate(200, 206) scale(1.05)" fill="#FCE8B2">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+      
+  </g>
+
+  <!-- Deep stamped antique bronze crest -->
+  <g>
+    
+        <defs>
+          <path id="lp-seal-05-wax-topArc" d="M 96 200 A 104 104 0 0 1 304 200" />
+          <path id="lp-seal-05-wax-botArc" d="M 88 200 A 112 112 0 0 0 312 200" />
+        </defs>
+        <circle cx="200" cy="200" r="130" fill="none" stroke="#4F330C" stroke-width="4.5" />
+        <circle cx="200" cy="200" r="80" fill="none" stroke="#4F330C" stroke-width="2.4" />
+        <text fill="#4F330C" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="22" letter-spacing="4.2">
+          <textPath href="#lp-seal-05-wax-topArc" startOffset="50%" text-anchor="middle">LASTING PAWS</textPath>
+        </text>
+        <text fill="#4F330C" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="16" letter-spacing="3.5">
+          <textPath href="#lp-seal-05-wax-botArc" startOffset="50%" text-anchor="middle">SCHAUMBURG · IL</textPath>
+        </text>
+        <circle cx="96" cy="200" r="3.6" fill="#4F330C" />
+        <circle cx="304" cy="200" r="3.6" fill="#4F330C" />
+        
+    <g transform="translate(200, 206) scale(1.05)" fill="#4F330C">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+      
+  </g>
+</svg>

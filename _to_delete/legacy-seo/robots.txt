@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /product-identity.html
+Disallow: /launch.html
+Disallow: /business/
+Disallow: /admin
+Disallow: /playbook
+
+Sitemap: https://lastingpaws.example/sitemap.xml

@@ -35,6 +35,7 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
   const refs = useRef<{
     papers: Record<string, HTMLImageElement>;
     bench: HTMLImageElement | null;
+    label: HTMLImageElement | null;
     walnut: HTMLImageElement | null;
     birch: HTMLImageElement | null;
     clay: HTMLImageElement | null;
@@ -44,6 +45,7 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
   }>({
     papers: {},
     bench: null,
+    label: null,
     walnut: null,
     birch: null,
     clay: null,
@@ -73,6 +75,9 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
     if (!refs.current.bench) {
       load("/images/wrap-papers/workshop-bench.jpg", (im) => (refs.current.bench = im));
     }
+    if (!refs.current.label) {
+      load("/images/wrap-papers/parcel-label-cream.jpg", (im) => (refs.current.label = im));
+    }
     if (!refs.current.walnut) {
       load("/images/engraving-blanks/grain-walnut.jpg", (im) => (refs.current.walnut = im));
     }
@@ -101,6 +106,7 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
         paperColor: p.fallbackColor,
         paperDark: !p.isLight,
         benchImg: refs.current.bench,
+        labelImg: refs.current.label,
         walnutImg: refs.current.walnut,
         birchImg: refs.current.birch,
         clayImg: refs.current.clay,
@@ -234,7 +240,20 @@ function WrapStyleCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const stageIdx = progress < 0.36 ? 0 : progress < 0.72 ? 1 : 2;
+  const stageIdx =
+    meta.stages.length >= 4
+      ? progress < 0.56
+        ? 0
+        : progress < 0.72
+          ? 1
+          : progress < 0.88
+            ? 2
+            : 3
+      : progress < 0.36
+        ? 0
+        : progress < 0.72
+          ? 1
+          : 2;
 
   return (
     <article className={styles.card}>
@@ -274,7 +293,9 @@ function WrapStyleCard({
           {progress <= 0.02
             ? "Unwrapped"
             : progress >= 0.98
-              ? "Sealed"
+              ? meta.stages.length >= 4
+                ? "Sealed & Labeled"
+                : "Sealed"
               : meta.stages[stageIdx]}
         </span>
       </div>

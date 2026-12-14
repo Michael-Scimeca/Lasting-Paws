@@ -33,8 +33,9 @@ export default function GlobalError({
             width: "100%",
             maxWidth: 680,
             background: "#282D2A",
-            borderLeft: "4px solid #B8924A",
+            borderTop: "4px solid #B8924A",
             padding: "44px 40px",
+            textAlign: "center",
           }}
         >
           <div
@@ -60,10 +61,10 @@ export default function GlobalError({
           >
             Something went <span style={{ color: "#B8924A" }}>wrong</span>
           </h1>
-          <p style={{ margin: "0 0 28px", color: "#B9B0A2", lineHeight: 1.6 }}>
+          <p style={{ margin: "0 auto 28px", maxWidth: 520, color: "#B9B0A2", lineHeight: 1.6 }}>
             This page hit an unexpected error. Reload to try again or return to the home page.
           </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12 }}>
             <button
               type="button"
               onClick={() => reset()}

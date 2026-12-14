@@ -9,6 +9,13 @@ export const CUT_LAYERS = {
   engrave: "#000000",
   cut: "#ff0000",
   score: "#0000ff",
+  /**
+   * Raised letter appliqué, cut from a separate sheet of 1/8" stock and glued
+   * proud of the backer. Its own layer because it runs on different material
+   * from everything else in the file: putting it on the red cut layer would
+   * also cut the blank's outline out of the letter stock.
+   */
+  applique: "#00a651",
 } as const;
 
 export type CutLayerRole = keyof typeof CUT_LAYERS;

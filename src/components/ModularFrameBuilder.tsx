@@ -1,17 +1,47 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { ENGRAVING_FONTS, type EngravingFontId } from "@/data/engraving-fonts";
+import { isRaisedSafeFont } from "@/data/lettering";
 import {
-  ENGRAVING_SYMBOLS,
   EngravingSymbolSvg,
+  getEngravingSymbol,
   type EngravingSymbolId,
 } from "./EngravingSymbols";
+import { EngravingSymbolPicker } from "./EngravingSymbolPicker";
 import { elementsForProduct, optionalElementCount } from "@/data/product-elements";
+import { symbolLegibilityNote, symbolSizeMmFor } from "@/lib/symbolLegibility";
+import { buildRaised3DDropShadow, isRaisedSafeSymbol } from "@/data/lettering";
+import {
+  deleteLook,
+  readLooks,
+  savedAgo,
+  saveLook,
+  type SavedLook,
+} from "@/lib/savedLooks";
+import { useFrameArrange } from "./useFrameArrange";
+import type { LayoutMm } from "@/lib/frameArrange";
+import { photoWindowAdvice, intakePhoto } from "@/lib/photoIntake";
+import {
+  DEFAULT_FUR_VIAL_ID,
+  FUR_VIAL_SIZES,
+  getFurVial,
+  vialFits,
+  vialPocketMm,
+} from "@/data/furVials";
+import { MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
+import { defaultElements } from "@/lib/keepsakeLayout";
+import { boardFromMm } from "@/lib/frameArrange";
+import { PhotoCropper } from "./PhotoCropper";
 import {
   computeStageScaleLayout,
+  computeInteriorFit,
+  DEFAULT_CLAY_DISC_IN,
   type PhysicalDimensions,
 } from "@/lib/dimensions";
+
+/** Real hardwood gallery moulding stock width, in inches, per side. */
+const MOULDING_IN = 0.75;
 import { WRAP_PAPERS, type WrapPaperId } from "@/data/wrap-papers";
 import {
   DEFAULT_RAISED_SHADOW,
@@ -29,22 +59,25 @@ import styles from "./modular-frame-builder.module.css";
 
 export type OuterFrameFinish = "walnut-birch" | "charcoal-birch" | "solid-walnut";
 
+/**
+ * Frame and backer woods are limited to the stock that actually appears in a
+ * catalog variant. Honey Oak, Rich Cherry, Dark Espresso and Natural Slate were
+ * offered here but are named by no SKU in `PRODUCT_VARIANTS_MAP`, so a customer
+ * could configure, and pay for, a frame that cannot be cut. Hard Maple is the
+ * reverse case: it is sold ("Hard Maple Shadow Frame", "Hard Maple & Birch")
+ * but was missing from the outer-frame list.
+ */
 export type FrameWoodFinish =
   | "walnut"
   | "charcoal"
   | "birch"
-  | "oak"
-  | "cherry"
-  | "espresso";
+  | "maple";
 
 export type BackerWoodFinish =
   | "birch"
   | "maple"
-  | "oak"
-  | "cherry"
   | "walnut"
-  | "charcoal"
-  | "slate";
+  | "charcoal";
 
 export type PhotoFrameStyle =
   | "scalloped"
@@ -60,6 +93,7 @@ export type PhotoFrameFinish = "walnut" | "maple" | "charcoal" | "navy" | "gold"
 
 export type PawDisplayMode = "clay" | "ink";
 export type CollarStyle = "woven" | "leather";
+export type FurStyle = "vial" | "twine-box";
 
 export interface ModularFrameConfig {
   outerFinish: OuterFrameFinish;
@@ -73,6 +107,7 @@ export interface ModularFrameConfig {
   showCollar: boolean;
   collarStyle: CollarStyle;
   showVial: boolean;
+  furStyle?: FurStyle;
   showText: boolean;
   swapSides: boolean;
   fontId: EngravingFontId;
@@ -83,7 +118,36 @@ export interface ModularFrameConfig {
   nameScale: number;
   subScale: number;
   symbolScale: number;
+  letterSpacingOffset?: number;
+  subLetterSpacingOffset?: number;
+  lineGapScale?: number;
+  symbolGap?: number;
+  subGap?: number;
+  strokeThickness?: number;
+  textCase?: "auto" | "none" | "uppercase" | "lowercase";
+  verticalNudge?: number;
+  burnDarkness?: number;
   customPhotoName?: string;
+  /**
+   * Customer's own arrangement: centre of each display element in millimetres
+   * from the board's bottom-left corner. Absent means the automatic layout,
+   * which is what almost every order will use.
+   */
+  layoutMm?: LayoutMm;
+  /**
+   * True only once the customer has actually dragged a piece. Positions are
+   * seeded on every frame to hold the pieces still while the lettering changes;
+   * without this flag that seeding would look like a custom layout and every
+   * order would carry one.
+   */
+  layoutTouched?: boolean;
+  /**
+   * "raised" cuts the symbol from 1/8" stock and glues it proud of the backer,
+   * the same appliqué the name can use, rather than burning it in.
+   */
+  symbolStyle?: "engraved" | "raised";
+  /** Which stocked cork vial the fur goes in — decides the pocket we cut. */
+  vialSizeId?: string;
 }
 
 interface OuterFrameMeta {
@@ -121,14 +185,13 @@ const OUTER_FRAMES: OuterFrameMeta[] = [
 const FRAME_WOODS: {
   id: FrameWoodFinish;
   label: string;
+  profile: string;
   swatch: string;
 }[] = [
-  { id: "walnut", label: "American Walnut", swatch: "#5B3B24" },
-  { id: "charcoal", label: "Matte Charcoal", swatch: "#242826" },
-  { id: "birch", label: "Natural Birch", swatch: "#DFC59B" },
-  { id: "oak", label: "Honey Oak", swatch: "#B58145" },
-  { id: "cherry", label: "Rich Cherry", swatch: "#7E3C26" },
-  { id: "espresso", label: "Dark Espresso", swatch: "#2E1E14" },
+  { id: "walnut", label: "American Walnut", profile: "1.15″ gallery", swatch: "#5B3B24" },
+  { id: "charcoal", label: "Matte Black", profile: "1.15″ gallery", swatch: "#1E201F" },
+  { id: "birch", label: "Natural Birch", profile: "0.85″ slim", swatch: "#E5D3B3" },
+  { id: "maple", label: "Hard Maple", profile: "1.15″ gallery", swatch: "#E6CFA6" },
 ];
 
 const BACKER_WOODS: {
@@ -139,11 +202,8 @@ const BACKER_WOODS: {
 }[] = [
   { id: "birch", label: "Baltic Birch", swatch: "#E8D2AE", isDark: false },
   { id: "maple", label: "Hard Maple", swatch: "#F0E0C2", isDark: false },
-  { id: "oak", label: "Honey Oak", swatch: "#C7965B", isDark: false },
-  { id: "cherry", label: "Rich Cherry", swatch: "#8B452A", isDark: true },
   { id: "walnut", label: "American Walnut", swatch: "#573722", isDark: true },
   { id: "charcoal", label: "Charcoal Wood", swatch: "#282C2A", isDark: true },
-  { id: "slate", label: "Natural Slate", swatch: "#3D4245", isDark: true },
 ];
 
 const PHOTO_FRAME_STYLES: { id: PhotoFrameStyle; label: string }[] = [
@@ -402,6 +462,7 @@ export function getModularFrameDefaults(slug: string): ModularFrameConfig {
     showCollar: preset.showCollar ?? true,
     collarStyle: preset.collarStyle ?? "woven",
     showVial: preset.showVial ?? false,
+    furStyle: preset.furStyle ?? "vial",
     showText: preset.showText ?? true,
     swapSides: preset.swapSides ?? false,
     fontId: preset.fontId ?? "garamond",
@@ -433,7 +494,11 @@ export function formatModularFrameSummary(config: ModularFrameConfig): string {
         : `${styleLabel} ${finishLabel} photo frame`
     );
   }
-  if (config.showVial) parts.push("Fur vial recess");
+  if (config.showVial) {
+    parts.push(
+      config.furStyle === "twine-box" ? "Stepped wood fur box (twine-tied)" : "Fur vial recess"
+    );
+  }
   if (config.showCollar) {
     parts.push(config.collarStyle === "leather" ? "Collar slot (leather)" : "Collar slot (woven)");
   }
@@ -442,7 +507,7 @@ export function formatModularFrameSummary(config: ModularFrameConfig): string {
       ENGRAVING_FONTS.find((f) => f.id === config.fontId)?.label ?? config.fontId;
     const symLabel =
       config.symbolId !== "none"
-        ? ENGRAVING_SYMBOLS.find((s) => s.id === config.symbolId)?.label
+        ? getEngravingSymbol(config.symbolId).label
         : null;
     if (config.letteringStyle === "raised") {
       const finLabel = getRaisedLetterFinish(config.raisedFinish).label;
@@ -519,7 +584,7 @@ function FramedPetPhoto({
     return (
       <div className={styles.photoFrameless}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photoSrc} alt="Pet portrait preview" className={styles.photoFramelessImg} />
+        <img src={photoSrc} alt="Pet portrait preview" className={styles.photoFramelessImg} draggable={false} />
       </div>
     );
   }
@@ -542,7 +607,7 @@ function FramedPetPhoto({
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photoSrc} alt="Pet portrait preview" className={styles.photoApertureImg} />
+        <img src={photoSrc} alt="Pet portrait preview" className={styles.photoApertureImg} draggable={false} />
         <span className={styles.photoInnerShadow} aria-hidden="true" />
       </div>
 
@@ -680,10 +745,45 @@ export function ModularFrameBuilder({
   } = rt;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // The picked photo waiting to be cropped, and whatever we need to tell the customer
+  // about it. Local rather than in the runtime: it lives and dies with this upload.
+  /**
+   * How much physical depth the preview pretends to have. "flat" is the original: every
+   * insert on one plane, which reads as a sticker the moment the piece is tilted. The
+   * other two give each insert its real height off the board, so the vial travels across
+   * the wood behind it. Kept as a mode rather than switched on everywhere so the
+   * difference can be judged side by side on a real configuration.
+   */
+  const [depthMode, setDepthMode] = useState<"flat" | "parallax" | "lit">("lit");
+  const [lightDir, setLightDir] = useState<"right" | "left" | "top">("right");
+  const [tilt, setTilt] = useState<{ rx: number; ry: number } | null>(null);
+  const [cropping, setCropping] = useState<File | null>(null);
+  const [photoNote, setPhotoNote] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const frameBoxRef = useRef<HTMLDivElement>(null);
   const [boxFraction, setBoxFraction] = useState({ x: 0.25, y: 0.14, w: 0.5, h: 0.72 });
   const [showScaleProps, setShowScaleProps] = useState(true);
+
+  /**
+   * Looks saved during this sitting.
+   *
+   * Read lazily rather than in an effect so the list is right on the first
+   * paint, and guarded for SSR inside the store itself.
+   */
+  const [looks, setLooks] = useState<SavedLook<ModularFrameConfig>[]>([]);
+  const [looksOpen, setLooksOpen] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    setLooks(readLooks<ModularFrameConfig>(productSlug));
+  }, [productSlug]);
+
+  const handleSaveLook = () => {
+    setLooks(saveLook(productSlug, formatModularFrameSummary(config), config));
+    // Brief acknowledgement: the list is behind a button, so without it there
+    // is no sign the click did anything.
+    setJustSaved(true);
+    window.setTimeout(() => setJustSaved(false), 1600);
+  };
 
   const activeWrapPaper =
     WRAP_PAPERS.find((p) => p.id === wrapPaperId) ?? WRAP_PAPERS[4];
@@ -738,6 +838,8 @@ export function ModularFrameBuilder({
     [rawConfig, caps]
   );
 
+  const isTwineFurBox = (config.furStyle ?? "vial") === "twine-box";
+
   const activeFrameWood = useMemo(
     () => FRAME_WOODS.find((w) => w.id === config.frameWood) ?? FRAME_WOODS[0],
     [config.frameWood]
@@ -756,11 +858,23 @@ export function ModularFrameBuilder({
   );
 
   const activeSymbolMeta = useMemo(
-    () => ENGRAVING_SYMBOLS.find((s) => s.id === config.symbolId) ?? ENGRAVING_SYMBOLS[0],
+    () => getEngravingSymbol(config.symbolId),
     [config.symbolId]
   );
 
   const isRaised = config.letteringStyle === "raised";
+
+  /** Appliqué is only offered where it can physically be cut — see
+
+   *  isRaisedSafeSymbol: breed line art has 0.09mm features at 34mm, which as
+
+   *  wood are not thin but absent. */
+
+
+
+  const symbolIsRaised =
+
+    config.symbolStyle === "raised" && isRaisedSafeSymbol(config.symbolId);
   const raisedIncluded = isRaisedLetteringIncluded(productSlug);
   const activeRaisedFinish = useMemo(
     () => getRaisedLetterFinish(config.raisedFinish),
@@ -776,31 +890,195 @@ export function ModularFrameBuilder({
   const subParts = [displayNote, displayDates].filter(Boolean);
   const subLine = subParts.join(" · ");
 
-  // Live responsive container-query sizes relative to the true wood frame width
+  // Live responsive container-query sizes relative to the true wood frame width,
+  // auto-fitted to the longest word so wide uppercase/tracked fonts never break mid-word.
   const baseNameCqw = displayName.length > 16 ? 5.2 : displayName.length > 10 ? 6.2 : 7.4;
   const fontMult = activeFont.sizeMultiplier ?? 1;
-  const computedNameCqw = `${(baseNameCqw * fontMult * (config.nameScale / 100)).toFixed(2)}cqw`;
-  const computedSubCqw = `${(3.15 * (config.subScale / 100)).toFixed(2)}cqw`;
-  const computedSymCqw = `${(5.0 * (config.symbolScale / 100)).toFixed(2)}cqw`;
+  const letterSpacingOffset = config.letterSpacingOffset ?? 0;
+  const subLetterSpacingOffset = config.subLetterSpacingOffset ?? 0;
+  const lineGapScale = config.lineGapScale ?? 100;
+  const symbolGap = config.symbolGap ?? 0;
+  const subGap = config.subGap ?? 0;
+  const strokeThickness = 0;
+  const verticalNudge = config.verticalNudge ?? 0;
+  const burnDarkness = config.burnDarkness ?? 100;
+  const effectiveTransform: "uppercase" | "lowercase" | "none" = activeFont.uppercase
+    ? "uppercase"
+    : "none";
+  const longestWordLen = Math.max(
+    1,
+    ...displayName.split(/\s+/).filter(Boolean).map((w) => w.length)
+  );
+  const baseTrackingEm = Number.parseFloat(activeFont.letterSpacing) || 0;
+  const totalTrackingEm = Math.max(-0.05, baseTrackingEm + letterSpacingOffset);
+  const effectiveLetterSpacing = `${totalTrackingEm.toFixed(3)}em`;
+  const effectiveSubLetterSpacing = `${Math.max(-0.04, 0.06 + subLetterSpacingOffset).toFixed(3)}em`;
+  const gapMult = lineGapScale / 100;
+  const effectiveLineHeight = Number((1.04 * gapMult).toFixed(2));
+  const estGlyphEm = Math.max(
+    0.42,
+    (effectiveTransform === "uppercase" ? 0.8 : 0.63) + totalTrackingEm + strokeThickness * 0.04
+  );
+  /* Engraved type is a real laser setting, so it is specified in inches and
+     does not ride the frame width. The only frame-dependent part is the cap
+     that stops a long name running off the opening, which is a real limit. */
+  const desiredNameIn = (baseNameCqw / 10) * fontMult * (config.nameScale / 100);
+  const maxFitNameIn = (0.82 * (dimensions?.widthIn ?? 10)) / (longestWordLen * estGlyphEm);
+  const computedNameIn = Math.max(0.32, Math.min(desiredNameIn, maxFitNameIn));
+  const computedNameCqw = `calc(${computedNameIn.toFixed(3)} * var(--mfb-in))`;
+  const computedSubCqw = `calc(${(0.315 * (config.subScale / 100)).toFixed(3)} * var(--mfb-in))`;
+  const symBaseBoost =
+    activeSymbolMeta.category === "breed"
+      ? 1.45
+      : activeSymbolMeta.category === "clipart"
+        ? 1.2
+        : 1;
+  const symAspect = Math.max(0.65, Math.min(2.2, activeSymbolMeta.aspect ?? 1));
+  const symHeightIn = 0.8 * symBaseBoost * (config.symbolScale / 100);
+  const computedSymHCqw = `calc(${symHeightIn.toFixed(3)} * var(--mfb-in))`;
+  const computedSymWCqw = `calc(${(symHeightIn * symAspect).toFixed(3)} * var(--mfb-in))`;
 
-  // True-to-proportion clay disc scale relative to frame physical width
-  const clayScaleFactor = useMemo(() => {
-    if (!dimensions?.clayDiscIn || !dimensions.widthIn) return 1;
-    const ratio = (dimensions.clayDiscIn / dimensions.widthIn) / (3.75 / 10);
-    return Math.max(0.74, Math.min(1.18, ratio));
-  }, [dimensions]);
+  const burnOpacity = burnDarkness < 100 ? Number((0.48 + (burnDarkness / 100) * 0.52).toFixed(2)) : 1;
+  const burnFilter =
+    burnDarkness > 100
+      ? `contrast(${(1 + ((burnDarkness - 100) / 100) * 1.15).toFixed(2)}) brightness(${(1 - ((burnDarkness - 100) / 100) * 0.35).toFixed(2)})`
+      : burnDarkness < 100
+        ? `brightness(${(1 + ((100 - burnDarkness) / 100) * 0.28).toFixed(2)})`
+        : undefined;
+  const engravedStrokeStyle: React.CSSProperties =
+    strokeThickness > 0.02
+      ? {
+          WebkitTextStroke: `${strokeThickness.toFixed(1)}px currentColor`,
+          paintOrder: "stroke fill",
+        }
+      : {};
 
+  /* TRUE-SCALE MODEL
+     The clay disc, the fur vial, the photo frame and the collar are physical
+     objects. They are sized in real inches by the stylesheet via `--mfb-in`,
+     so they stay pixel-identical when the customer switches frame size — the
+     frame grows, the contents do not.
+
+     What CAN change is whether they still fit. The old layout hid that by
+     shrinking everything to the frame; now we measure it and say so. */
+  const clayDiscIn = dimensions?.clayDiscIn ?? DEFAULT_CLAY_DISC_IN;
+
+  // The name badge now reports the size actually being engraved, not a
+  // fraction of the frame that was never true.
   const estNameHeightIn = dimensions
-    ? Math.max(0.25, Math.round(dimensions.heightIn * 0.1 * (config.nameScale / 100) * 100) / 100)
+    ? Math.max(0.25, Math.round(computedNameIn * 0.72 * 100) / 100)
     : null;
   const estNameHeightMm = estNameHeightIn ? Math.round(estNameHeightIn * 25.4) : null;
   const frameW = dimensions?.widthIn ?? 10;
   const frameH = dimensions?.heightIn ?? 8;
   const frameWMm = dimensions?.widthMm ?? Math.round(frameW * 25.4);
   const frameHMm = dimensions?.heightMm ?? Math.round(frameH * 25.4);
+
+  const activeVial = getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID);
+  const vialPocket = vialPocketMm(activeVial);
+  /**
+   * The vial drawn at true scale against the piece.
+   *
+   * `cqw` resolves against the whole piece, whose width is `frameWMm`, so a
+   * 14 mm bottle on a 203 mm frame is 6.9cqw — the same ratio as the real
+   * thing. Without this the preview drew every size identically and a customer
+   * choosing 1 ml saw the 10 ml bottle.
+   */
+  const vialWidthCqw = frameWMm > 0 ? (activeVial.diameterMm / frameWMm) * 100 : 0;
+  const vialHeightCqw = frameWMm > 0 ? (activeVial.heightMm / frameWMm) * 100 : 0;
+
+  /** Sizes that physically fit this frame's recess area. */
+  const vialOptions = useMemo(() => {
+    const maxPocketH = Math.max(0, frameHMm * 0.26);
+    return FUR_VIAL_SIZES.filter((v) => vialFits(v, maxPocketH));
+  }, [frameHMm]);
+
+  /**
+   * The real photo window for this piece, and what an image needs to fill it.
+   * Taken from the same size table the cut list uses, so the figure quoted to
+   * the customer is the aperture that actually gets cut.
+   */
+  const photoAdvice = useMemo(() => {
+    const board = boardFromMm(frameWMm, frameHMm);
+    const el = defaultElements(board).find((e) => e.id === "photo");
+    if (!el) return null;
+    return {
+      wMm: el.widthMm,
+      hMm: el.heightMm,
+      ...photoWindowAdvice(el.widthMm, el.heightMm),
+    };
+  }, [frameWMm, frameHMm]);
   const maxWMm = dimensions?.maxWidthMm ?? frameWMm;
   const maxHMm = dimensions?.maxHeightMm ?? frameHMm;
   const isPortraitOrSquare = frameW / Math.max(frameH, 0.25) < 1.12;
+
+  /**
+   * The opening the preview actually draws, in inches.
+   *
+   * Measured rather than assumed, so the fit badge, the decision to wrap a
+   * row and the overflow check all work from the same rectangle the customer
+   * is looking at.
+   */
+  const [drawnOpeningIn, setDrawnOpeningIn] = useState<
+    { widthIn: number; heightIn: number } | undefined
+  >(undefined);
+
+  useLayoutEffect(() => {
+    if (section === "controls") return;
+    const frame = document.querySelector("[data-frame-box]");
+    const interior = frame?.querySelector('[class*="interior"]') as HTMLElement | null;
+    if (!frame || !interior || frameWMm <= 0) return;
+    const pxPerMm = frame.getBoundingClientRect().width / frameWMm;
+    if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) return;
+    const cs = getComputedStyle(interior);
+    const wIn =
+      (interior.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) /
+      pxPerMm /
+      25.4;
+    const hIn =
+      (interior.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) /
+      pxPerMm /
+      25.4;
+    if (!(wIn > 0) || !(hIn > 0)) return;
+    setDrawnOpeningIn((cur) =>
+      cur && Math.abs(cur.widthIn - wIn) < 0.02 && Math.abs(cur.heightIn - hIn) < 0.02
+        ? cur
+        : { widthIn: wIn, heightIn: hIn }
+    );
+  });
+
+  /* Do the real inserts actually fit the real opening? */
+  const interiorFit = useMemo(
+    () =>
+      computeInteriorFit({
+        frameWidthIn: frameW,
+        frameHeightIn: frameH,
+        mouldingIn: MOULDING_IN,
+        showClay: config.showClay,
+        showVial: config.showVial,
+        showPhoto: config.showPhoto,
+        clayDiscIn,
+        openingOverrideIn: drawnOpeningIn,
+        vialVariant: isTwineFurBox ? "twineBox" : "vial",
+        photoVariant:
+          config.photoFrameStyle === "oval"
+            ? "oval"
+            : config.photoFrameStyle === "arch"
+              ? "arch"
+              : "square",
+      }),
+    [
+      drawnOpeningIn,
+      frameW,
+      frameH,
+      config.showClay,
+      config.showVial,
+      config.showPhoto,
+      config.photoFrameStyle,
+      clayDiscIn,
+      isTwineFurBox,
+    ]
+  );
 
   const scaleLayout = useMemo(
     () => computeStageScaleLayout(frameWMm, frameHMm, showScaleProps, maxWMm, maxHMm),
@@ -825,19 +1103,275 @@ export function ModularFrameBuilder({
     walnut: styles.frameWoodWalnut,
     charcoal: styles.frameWoodCharcoal,
     birch: styles.frameWoodBirch,
-    oak: styles.frameWoodOak,
-    cherry: styles.frameWoodCherry,
-    espresso: styles.frameWoodEspresso,
+    maple: styles.frameWoodMaple,
   };
   const BACKER_WOOD_CLASS_MAP: Record<BackerWoodFinish, string> = {
     birch: styles.surfaceBirch,
     maple: styles.surfaceMaple,
-    oak: styles.surfaceOak,
-    cherry: styles.surfaceCherry,
     walnut: styles.surfaceWalnut,
     charcoal: styles.surfaceCharcoal,
-    slate: styles.surfaceSlate,
   };
+  /**
+   * What each recess really cuts as, so the red mark is judged on the hole
+   * rather than on the picture standing for it.
+   */
+  const arrangeCutSizes = useMemo(() => {
+    const discMm = Math.round(clayDiscIn * 25.4);
+    const pocket = vialPocketMm(getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID));
+    const photo = defaultElements(boardFromMm(frameWMm, frameHMm)).find(
+      (e) => e.id === "photo"
+    );
+    return {
+      clay: { wMm: discMm, hMm: discMm },
+      vial: { wMm: pocket.widthMm, hMm: pocket.heightMm },
+      ...(photo ? { photo: { wMm: photo.widthMm, hMm: photo.heightMm } } : {}),
+    };
+  }, [clayDiscIn, config.vialSizeId, frameWMm, frameHMm]);
+
+  /**
+   * Take off whatever the frame cannot actually hold.
+   *
+   * The inserts are physical and so is the opening: when the contents need
+   * more height than there is, something has to go. Until now nothing did —
+   * the collar was simply drawn hanging below the moulding, outside the piece
+   * entirely, which is not a thing that can be made.
+   *
+   * Measured after layout rather than predicted, because the lettering band's
+   * height depends on the font, the name and the line spacing, and guessing it
+   * was never going to hold. One item goes per pass, lowest priority first, so
+   * each pass strictly shrinks the contents and this settles.
+   */
+  const [autoRemoved, setAutoRemoved] = useState<string[]>([]);
+  /** What the builder took off by itself, as opposed to what the customer did. */
+  const autoOff = useRef<Set<"showCollar" | "showVial" | "showPhoto">>(new Set());
+  const [restorable, setRestorable] = useState<string[]>([]);
+  const lastSize = useRef({ w: frameWMm, h: frameHMm });
+
+  useEffect(() => {
+    const prev = lastSize.current;
+    const grew = frameWMm * frameHMm > prev.w * prev.h;
+    lastSize.current = { w: frameWMm, h: frameHMm };
+    setAutoRemoved([]);
+    // Only offer the pieces back on a bigger piece, where they stand a chance.
+    // Offering on a smaller one would hand the customer a button that undoes
+    // itself the moment they press it.
+    setRestorable(grew && autoOff.current.size > 0 ? [...autoOff.current] : []);
+  }, [frameWMm, frameHMm]);
+
+  const restoreRemoved = () => {
+    const keys = [...autoOff.current];
+    if (keys.length === 0) return;
+    autoOff.current.clear();
+    setRestorable([]);
+    onChange({ ...config, ...Object.fromEntries(keys.map((k) => [k, true])) });
+  };
+
+  useLayoutEffect(() => {
+    if (section === "controls") return;
+    const frame = document.querySelector("[data-frame-box]");
+    const interior = frame?.querySelector('[class*="interior"]') as HTMLElement | null;
+    if (!frame || !interior) return;
+    const ir = interior.getBoundingClientRect();
+    if (ir.height <= 0) return;
+
+    const last = interior.lastElementChild as HTMLElement | null;
+    if (!last) return;
+    const overflowPx = last.getBoundingClientRect().bottom - ir.bottom;
+    // A millimetre of slop: sub-pixel rounding should not strip a collar.
+    const tolerancePx = (frame.getBoundingClientRect().width / Math.max(frameWMm, 1)) * 1;
+    if (overflowPx <= tolerancePx) return;
+
+    // The paw and the lettering are the piece; everything else is an addition.
+    const order: {
+      key: "showCollar" | "showVial" | "showPhoto";
+      label: string;
+      sel: string;
+    }[] = [
+      { key: "showCollar", label: "collar", sel: '[class*="collarRow"]' },
+      { key: "showVial", label: "fur vial", sel: '[class*="slotVial"]' },
+      { key: "showPhoto", label: "photo", sel: '[class*="slotPhoto"]' },
+    ];
+
+    /**
+     * Would taking this off actually buy any height?
+     *
+     * Pieces share rows, so removing the one standing beside a taller
+     * neighbour frees nothing and the next pass just takes another. That is
+     * how a frame one item over its budget ended up stripped of three.
+     */
+    const frees = (sel: string) => {
+      const el = frame.querySelector(sel) as HTMLElement | null;
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const siblings = [...frame.querySelectorAll('[class*="slot"]')].filter((o) => {
+        if (o === el) return false;
+        const or = o.getBoundingClientRect();
+        // Same row: vertical centres within a few pixels of each other.
+        return Math.abs((or.top + or.bottom) / 2 - (r.top + r.bottom) / 2) < 8;
+      });
+      return siblings.every((o) => o.getBoundingClientRect().height < r.height - 1);
+    };
+
+    /**
+     * Pick the smallest removal that actually solves it.
+     *
+     * Taking items off in a fixed order cost two where one would do: on an
+     * 8 x 10 the collar frees 25 mm against a 44 mm overflow, so it went and
+     * the photo had to follow. The photo frees 74 mm and settles it on its
+     * own, leaving the collar on the piece.
+     */
+    const gapPx = (frame.getBoundingClientRect().width / Math.max(frameWMm, 1)) * 7.62;
+    const candidates = order
+      .filter((o) => config[o.key] && frees(o.sel))
+      .map((o) => {
+        const el = frame.querySelector(o.sel) as HTMLElement | null;
+        return { ...o, freesPx: el ? el.getBoundingClientRect().height + gapPx : 0 };
+      })
+      .filter((o) => o.freesPx > 0);
+    if (candidates.length === 0) return;
+
+    const sufficient = candidates
+      .filter((o) => o.freesPx >= overflowPx)
+      .sort((a, b) => a.freesPx - b.freesPx)[0];
+    const next =
+      sufficient ?? [...candidates].sort((a, b) => b.freesPx - a.freesPx)[0];
+
+    setAutoRemoved((prev) => (prev.includes(next.label) ? prev : [...prev, next.label]));
+    autoOff.current.add(next.key);
+    onChange({ ...config, [next.key]: false });
+  });
+
+  /**
+   * The cut footprint of a piece, as CSS the browser can scale itself.
+   *
+   * The red mark used to be sized from percentages captured when the layout
+   * was first seeded. Anything that changed a row's height afterwards — a
+   * wrap, a removed photo, a taller vial — left those percentages describing
+   * a slot that no longer existed, and the mark stretched into bars and ovals
+   * reaching well past the piece it was meant to be marking.
+   */
+  const cutFootprintVars = (id: "clay" | "vial" | "photo") => {
+    const cut = arrangeCutSizes[id as keyof typeof arrangeCutSizes];
+    if (!cut) return {};
+    return {
+      ["--cut-w" as string]: `calc(var(--mfb-in) * ${(cut.wMm / 25.4).toFixed(4)})`,
+      ["--cut-h" as string]: `calc(var(--mfb-in) * ${(cut.hMm / 25.4).toFixed(4)})`,
+    };
+  };
+
+  /**
+   * Where the symbol's ink actually sits inside its box.
+   *
+   * The art is drawn on a square canvas it rarely fills: the paw glyph covers
+   * about half the width and sits low, with empty canvas above. Marking the
+   * element's box therefore drew a square floating up and to one side of the
+   * symbol it was meant to be marking. Measured per symbol, because all 287
+   * are framed differently.
+   */
+  const [symbolInk, setSymbolInk] = useState<Record<string, string> | null>(null);
+
+  useLayoutEffect(() => {
+    if (section === "controls") return;
+    if (!config.symbolId || config.symbolId === "none") {
+      setSymbolInk((cur) => (cur === null ? cur : null));
+      return;
+    }
+    // The breed art is not an inline SVG — it is painted from an external
+    // asset, so there is no bounding box to read. Clearing is essential, not
+    // tidiness: leaving the previous symbol's figures in place measured the
+    // paw glyph and drew that box around a dog silhouette.
+    const clear = () => setSymbolInk((cur) => (cur === null ? cur : null));
+    const svg = document.querySelector(
+      '[data-frame-box] [class*="engraveSymbol"] svg'
+    ) as SVGSVGElement | null;
+    if (!svg) return clear();
+    const vb = svg.viewBox?.baseVal;
+    if (!vb || vb.width <= 0 || vb.height <= 0) return clear();
+    let b: DOMRect;
+    try {
+      b = svg.getBBox();
+    } catch {
+      return clear();
+    }
+    if (!(b.width > 0) || !(b.height > 0)) return clear();
+    const next = {
+      ["--sym-cx"]: `${(((b.x + b.width / 2 - vb.x) / vb.width) * 100).toFixed(2)}%`,
+      ["--sym-cy"]: `${(((b.y + b.height / 2 - vb.y) / vb.height) * 100).toFixed(2)}%`,
+      ["--sym-w"]: `${((b.width / vb.width) * 100).toFixed(2)}%`,
+      ["--sym-h"]: `${((b.height / vb.height) * 100).toFixed(2)}%`,
+    };
+    setSymbolInk((cur) =>
+      cur &&
+      cur["--sym-cx"] === next["--sym-cx"] &&
+      cur["--sym-cy"] === next["--sym-cy"] &&
+      cur["--sym-w"] === next["--sym-w"] &&
+      cur["--sym-h"] === next["--sym-h"]
+        ? cur
+        : next
+    );
+  }, [config.symbolId, section]);
+
+  const arrange = useFrameArrange({
+    widthMm: frameWMm,
+    heightMm: frameHMm,
+    layout: config.layoutMm,
+    touched: !!config.layoutTouched,
+    cutSizes: arrangeCutSizes,
+    onLayoutChange: (next, touched) =>
+      onChange({
+        ...config,
+        layoutMm: next,
+        layoutTouched: next ? touched || config.layoutTouched : false,
+      }),
+  });
+
+  /**
+   * Remove one piece straight from the preview.
+   *
+   * The element chips below can already toggle these, but a customer looking at
+   * the frame wants to act on the thing they are looking at. The chip stays as
+   * the way to put it back.
+   */
+  const removePiece = (key: "showClay" | "showVial" | "showPhoto" | "showCollar", id?: string) => {
+    const nextLayout = id && config.layoutMm ? { ...config.layoutMm } : config.layoutMm;
+    if (id && nextLayout) delete nextLayout[id];
+    onChange({
+      ...config,
+      [key]: false,
+      layoutMm:
+        nextLayout && Object.keys(nextLayout).length > 0 ? nextLayout : undefined,
+    });
+  };
+
+  /** The badge itself — shared so all four pieces behave identically. */
+  const pieceDelete = (
+    label: string,
+    key: "showClay" | "showVial" | "showPhoto" | "showCollar",
+    id?: string
+  ) => (
+    <button
+      type="button"
+      className={styles.pieceDel}
+      // Pinned to the artwork's corner, not the flex cell's — the cell is much
+      // taller than the image, which left the badge floating in empty space.
+      style={
+        id === "clay" || id === "vial" || id === "photo"
+          ? arrange.badgeStyle(id)
+          : undefined
+      }
+      title={`Remove ${label}`}
+      aria-label={`Remove ${label}`}
+      // Without this the badge would begin a drag on the piece underneath.
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        removePiece(key, id);
+      }}
+    >
+      ×
+    </button>
+  );
+
   const outerFrameClass = FRAME_WOOD_CLASS_MAP[activeFrameWood.id];
   const backerSurfaceClass = BACKER_WOOD_CLASS_MAP[activeBackerWood.id];
 
@@ -845,19 +1379,47 @@ export function ModularFrameBuilder({
 
   const topCount =
     (config.showClay ? 1 : 0) + (config.showPhoto ? 1 : 0) + (config.showVial ? 1 : 0);
+  const isStackedBand = topCount === 0 || isPortraitOrSquare;
   const hasAnything = topCount > 0 || config.showText || config.showCollar;
 
   const update = (patch: Partial<ModularFrameConfig>) => {
     onChange({ ...config, ...patch });
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  /**
+   * An iPhone photo arrives as HEIC, which Chrome and Firefox cannot draw. Converting it
+   * before it reaches an <img> is the difference between seeing your dog in the frame and
+   * seeing a broken-image icon and concluding the shop doesn't work.
+   *
+   * The crop step follows because the laser has no white ink: whatever is in the frame
+   * gets burned, so a wide shot of a living room becomes a muddy rectangle. Letting the
+   * customer choose what matters beats guessing at it later for every order.
+   */
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPhotoNote("Preparing your photo\u2026");
+    try {
+      const intake = await intakePhoto(file);
+      URL.revokeObjectURL(intake.previewUrl);
+      setPhotoNote(intake.notes.join(" ") || null);
+      setCropping(intake.file);
+    } catch (err) {
+      setCropping(null);
+      setPhotoNote(
+        err instanceof Error
+          ? `We couldn't read that photo: ${err.message}`
+          : "We couldn't read that photo. Try a JPEG or PNG."
+      );
+    }
+  };
+
+  /** Puts the finished photo into the frame. Shared by "use this crop" and "keep whole". */
+  const applyPhoto = (file: File) => {
     if (uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);
-    const url = URL.createObjectURL(file);
-    setUploadedPhotoUrl(url);
+    setUploadedPhotoUrl(URL.createObjectURL(file));
     update({ showPhoto: true, customPhotoName: file.name });
+    setCropping(null);
   };
 
   const handleReset = () => {
@@ -866,6 +1428,8 @@ export function ModularFrameBuilder({
       setUploadedPhotoUrl(null);
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
+    setCropping(null);
+    setPhotoNote(null);
     onChange(getModularFrameDefaults(productSlug));
   };
 
@@ -889,6 +1453,86 @@ export function ModularFrameBuilder({
               </span>
             </div>
             <div className={styles.headerRight} role="tablist" aria-label="Product view mode">
+              {viewMode === "builder" && (
+                <button
+                  type="button"
+                  aria-pressed={showScaleProps}
+                  className={`${styles.scaleToggleBtn}${
+                    showScaleProps ? ` ${styles.scaleToggleBtnActive}` : ""
+                  }`}
+                  onClick={() => setShowScaleProps((v) => !v)}
+                  title="Show or hide measurements, 5.5″ pen, and 3.37″ credit card"
+                >
+                  {showScaleProps ? "Hide Scale & Rulers" : "Show Scale & Rulers"}
+                </button>
+              )}
+              {viewMode === "builder" && (
+                <button
+                  type="button"
+                  className={styles.scaleToggleBtn}
+                  onClick={handleSaveLook}
+                  title="Keep this arrangement for the rest of your visit"
+                >
+                  {justSaved ? "Saved ✓" : "Save Look"}
+                </button>
+              )}
+              {viewMode === "builder" && looks.length > 0 && (
+                <span className={styles.looksWrap}>
+                  <button
+                    type="button"
+                    aria-expanded={looksOpen}
+                    className={`${styles.scaleToggleBtn}${
+                      looksOpen ? ` ${styles.scaleToggleBtnActive}` : ""
+                    }`}
+                    onClick={() => setLooksOpen((v) => !v)}
+                    title="Go back to a look you saved earlier"
+                  >
+                    Saved Looks ({looks.length})
+                  </button>
+                  {looksOpen && (
+                    <span className={styles.looksMenu} role="menu">
+                      {looks.map((l) => (
+                        <span key={l.id} className={styles.looksItem}>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={styles.looksRestore}
+                            onClick={() => {
+                              onChange(l.config);
+                              setLooksOpen(false);
+                            }}
+                            title={l.label}
+                          >
+                            <span className={styles.looksLabel}>{l.label}</span>
+                            <span className={styles.looksWhen}>{savedAgo(l.savedAt)}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.looksDel}
+                            aria-label={`Forget this look`}
+                            title="Forget this look"
+                            onClick={() =>
+                              setLooks(deleteLook<ModularFrameConfig>(productSlug, l.id))
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </span>
+              )}
+              {viewMode === "builder" && dimensions && arrange.isCustom && (
+                <button
+                  type="button"
+                  className={styles.scaleToggleBtn}
+                  onClick={arrange.reset}
+                  title="Go back to our automatic arrangement"
+                >
+                  Auto Layout
+                </button>
+              )}
               {viewMode === "builder" && (
                 <button
                   type="button"
@@ -934,7 +1578,33 @@ export function ModularFrameBuilder({
         <div
           ref={stageRef}
           className={styles.stage}
-          style={{ backgroundImage: `url(${activeWrapPaper.image})` }}
+          data-depth={depthMode}
+          onDragStart={(e) => e.preventDefault()}
+          onContextMenu={(e) => e.preventDefault()}
+          onMouseMove={(e) => {
+            if (depthMode === "flat") return;
+            const r = e.currentTarget.getBoundingClientRect();
+            const x = (e.clientX - r.left) / r.width;
+            const y = (e.clientY - r.top) / r.height;
+            // Generous enough that the parallax is obvious without looking seasick.
+            setTilt({ rx: (0.5 - y) * 20, ry: (x - 0.5) * 26 });
+          }}
+          onMouseLeave={() => setTilt(null)}
+          style={{
+            backgroundImage: `url(${activeWrapPaper.image})`,
+            ...(
+              {
+                "--lp-sx": lightDir === "right" ? -1 : lightDir === "left" ? 1 : 0,
+                "--lp-sy": lightDir === "top" ? 0.95 : 0.62,
+                ...(tilt
+                  ? {
+                      "--lp-tilt-x": `${tilt.rx.toFixed(2)}deg`,
+                      "--lp-tilt-y": `${tilt.ry.toFixed(2)}deg`,
+                    }
+                  : {}),
+              } as React.CSSProperties
+            ),
+          }}
           aria-label={`Interactive flat preview: ${formatModularFrameSummary(config)}${
             dimensions ? ` (${dimensions.imperialLabel} ${dimensions.shapeLabel})` : ""
           }`}
@@ -958,6 +1628,7 @@ export function ModularFrameBuilder({
                     src="/images/scale-cues/ref-pen.png"
                     alt="Ballpoint pen (5.5 inches tall) for height scale"
                     className={styles.scalePropImg}
+                    draggable={false}
                   />
                   <span className={styles.scalePropCaption}>5.5″ pen</span>
                 </div>
@@ -980,6 +1651,7 @@ export function ModularFrameBuilder({
                     src="/images/scale-cues/ref-card.png"
                     alt="Standard credit card (3.37 inches wide) for width scale"
                     className={styles.scalePropImg}
+                    draggable={false}
                   />
                   <span className={styles.scalePropCaption}>3.37″ card</span>
                 </div>
@@ -993,10 +1665,19 @@ export function ModularFrameBuilder({
                   top: `${scaleLayout.piece.topPct}%`,
                   width: `${scaleLayout.piece.widthPct}%`,
                   height: `${scaleLayout.piece.heightPct}%`,
+                  /* One real inch, expressed in container units. Everything
+                     physical inside the frame is sized off this. */
+                  ["--mfb-frame-w" as string]: frameW,
+                  ["--mfb-clay-d" as string]: clayDiscIn,
+                  ["--mfb-fit" as string]: interiorFit.fitScale,
                 }}
+                /* The one element whose physical size is known exactly, so the
+                   arrange maths can calibrate millimetres from it instead of
+                   assuming what the interior spans. */
+                data-frame-box="true"
               >
                 {/* Architectural Dimension Callouts hugging exact physical frame edges */}
-                {dimensions && (
+                {dimensions && showScaleProps && (
                   <>
                     <div className={styles.dimTop} aria-hidden="true">
                       <span className={`${styles.dimLineH} ${styles.dimLineHLeft}`} />
@@ -1015,13 +1696,36 @@ export function ModularFrameBuilder({
                   </>
                 )}
 
-                {/* True-ratio solid hardwood outer frame + independently selectable interior backer wood */}
+                {/* True-ratio solid hardwood outer frame (real 9-slice mitered gallery molding) */}
+                <div className={styles.frameTiltWrap}>
                 <div ref={frameBoxRef} className={`${styles.frameWoodBox} ${outerFrameClass}`}>
                   <div className={`${styles.frameInteriorSurface} ${backerSurfaceClass}`}>
                     {/* Modular interior backplate */}
                     <div
+                      ref={arrange.interiorRef}
+                      {...arrange.interiorProps}
                       className={`${styles.interior}${!config.showCollar ? ` ${styles.interiorCompact}` : ""}`}
                     >
+                      {/* Alignment guides. Drawn inside the interior so they
+                          span exactly the area a piece can occupy, and keyed by
+                          position so a guide that moves re-runs its fade. */}
+                      {arrange.guides.xPct.map((pct) => (
+                        <span
+                          key={`gx-${pct.toFixed(2)}`}
+                          className={`${styles.alignGuide} ${styles.alignGuideV}`}
+                          style={{ left: `${pct}%` }}
+                          aria-hidden="true"
+                        />
+                      ))}
+                      {arrange.guides.yPct.map((pct) => (
+                        <span
+                          key={`gy-${pct.toFixed(2)}`}
+                          className={`${styles.alignGuide} ${styles.alignGuideH}`}
+                          style={{ top: `${pct}%` }}
+                          aria-hidden="true"
+                        />
+                      ))}
+
                       {!hasAnything && (
                         <p
                           className={`${styles.emptyFrameNote} ${
@@ -1035,31 +1739,31 @@ export function ModularFrameBuilder({
                         {/* TOP DISPLAY ROW: Clay Paw, Fur Vial, Framed Pet Photo */}
                         {topCount > 0 && (
                           <div
-                            className={`${styles.topRow}${config.swapSides ? ` ${styles.topRowSwapped}` : ""}`}
+                            className={`${styles.topRow}${config.swapSides ? ` ${styles.topRowSwapped}` : ""}${
+                              interiorFit.rowCount > 1 ? ` ${styles.topRowWrap}` : ""
+                            }`}
                           >
                             {config.showClay && (
                               <div
+                                {...arrange.slotProps("clay")}
+                                style={{
+                                  ...(arrange.slotProps("clay").style ?? {}),
+                                  ...cutFootprintVars("clay"),
+                                }}
                                 className={`${styles.slot} ${styles.slotClay}${topCount === 1 ? ` ${styles.slotClaySolo}` : ""
                                   }${topCount === 3 ? ` ${styles.slotClayTriple}` : ""}`}
                               >
+                                {pieceDelete("the paw print", "showClay", "clay")}
                                 {config.pawMode === "clay" ? (
-                                  <div
-                                    className={styles.clayRecess}
-                                    style={{
-                                      transform:
-                                        Math.abs(clayScaleFactor - 1) > 0.02
-                                          ? `scale(${clayScaleFactor.toFixed(3)})`
-                                          : undefined,
-                                      transition: "transform 220ms ease",
-                                    }}
-                                  >
+                                  <div className={styles.clayRecess}>
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img
                                       src="/images/frame-builder/insert-clay-paw.png"
                                       alt="Clinic clay paw print disc"
                                       className={styles.clayDiscImg}
+                                      draggable={false}
                                     />
-                                    {dimensions?.clayDiscIn && (
+                                    {showScaleProps && dimensions?.clayDiscIn && (
                                       <span className={styles.claySizeTag} aria-hidden="true">
                                         {dimensions.clayDiscIn}″ Ø
                                       </span>
@@ -1080,35 +1784,138 @@ export function ModularFrameBuilder({
 
                             {config.showVial && (
                               <div
-                                className={`${styles.slot} ${styles.slotVial}${topCount === 1 ? ` ${styles.slotVialSolo}` : ""
-                                  }`}
+                                {...arrange.slotProps("vial")}
+                                className={`${styles.slot} ${styles.slotVial}${
+                                  topCount === 1 ? ` ${styles.slotVialSolo}` : ""
+                                }${isTwineFurBox ? ` ${styles.slotVialTwineBox}` : ""}`}
+                                // True physical scale, so picking a size
+                                // actually changes what you are looking at.
+                                data-vial={activeVial.id}
+                                style={{
+                                  ...(arrange.slotProps("vial").style ?? {}),
+                                  ...cutFootprintVars("vial"),
+                                  ["--vial-w" as string]: `${vialWidthCqw.toFixed(2)}cqw`,
+                                  ["--vial-h" as string]: `${vialHeightCqw.toFixed(2)}cqw`,
+                                }}
                               >
-                                <div className={styles.vialPocket}>
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src="/images/frame-builder/insert-fur-vial.png?v=2"
-                                    alt="Corked glass fur keepsake vial nestled in a bottle-shaped recessed wood pocket"
-                                    className={styles.vialImg}
-                                    draggable={false}
-                                  />
-                                </div>
+                                {pieceDelete("the fur vial", "showVial", "vial")}
+                                {isTwineFurBox ? (
+                                  <div
+                                    className={styles.furTwineBox}
+                                    aria-label="3-stepped recessed wood shadow box holding a twine-tied lock of pet fur"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={
+                                        isDarkBacker
+                                          ? "/images/frame-builder/insert-fur-twine-walnut.jpg"
+                                          : "/images/frame-builder/insert-fur-twine-birch.jpg"
+                                      }
+                                      alt="3-stepped recessed wood shadow box holding a lock of pet fur tied with natural twine"
+                                      className={styles.furTwinePhoto}
+                                      style={
+                                        config.backerWood === "charcoal"
+                                          ? { filter: "saturate(0.35) brightness(0.72) contrast(1.1)" }
+                                          : undefined
+                                      }
+                                      draggable={false}
+                                    />
+                                    <span className={styles.furTwineRimOverlay} aria-hidden="true" />
+                                  </div>
+                                ) : (
+                                  <div className={styles.vialPocket}>
+                                    {/* Flush on wood: soft raking studio cast shadow + subtle glass caustic */}
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src="/images/frame-builder/insert-fur-vial.png?v=2"
+                                      alt=""
+                                      aria-hidden="true"
+                                      className={styles.vialCastShadow}
+                                      draggable={false}
+                                    />
+                                    <span className={styles.vialCausticGlow} aria-hidden="true" />
+                                    {/* Flush in wood: crisp dark laser-cut charred bottle pocket rim */}
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src="/images/frame-builder/insert-fur-vial.png?v=2"
+                                      alt=""
+                                      aria-hidden="true"
+                                      className={styles.vialKerfCavity}
+                                      draggable={false}
+                                    />
+                                    {/* Proud (+7mm): actual corked glass fur vial standing out of the pocket */}
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src="/images/frame-builder/insert-fur-vial.png?v=2"
+                                      alt="Corked glass fur keepsake vial nestled in a bottle-shaped recessed wood pocket"
+                                      className={styles.vialImg}
+                                      draggable={false}
+                                    />
+                                    {/* The bottle is the only insert sold in
+                                        several sizes, and the control that
+                                        changes it sits a long way down the
+                                        page. Without this nothing on the piece
+                                        says a size was chosen, or that it
+                                        could be a different one. */}
+                                    {showScaleProps && (
+                                      <button
+                                        type="button"
+                                        className={styles.vialSizeTag}
+                                        title={`${activeVial.label} — click to change size`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const el = document.getElementById("lp-vial-size");
+                                          el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                          el?.querySelector<HTMLButtonElement>(
+                                            'button[aria-pressed="true"]'
+                                          )?.focus({ preventScroll: true });
+                                        }}
+                                      >
+                                        {activeVial.label.split(" · ")[0]}
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             )}
 
                             {config.showPhoto && (
                               <div
+                                {...arrange.slotProps("photo")}
+                                style={{
+                                  ...(arrange.slotProps("photo").style ?? {}),
+                                  ...cutFootprintVars("photo"),
+                                }}
                                 className={`${styles.slot} ${styles.slotPhoto}${topCount === 1 ? ` ${styles.slotPhotoSolo}` : ""
                                   }${topCount === 3 ? ` ${styles.slotPhotoTriple}` : ""}`}
                               >
+                                {pieceDelete("the photo", "showPhoto", "photo")}
                                 <div
                                   className={`${styles.photoWrap}${config.photoFrameStyle === "oval" ? ` ${styles.photoWrapOval}` : ""
                                     }${config.photoFrameStyle === "arch" ? ` ${styles.photoWrapArch}` : ""}`}
                                 >
-                                  <FramedPetPhoto
-                                    photoSrc={photoSrc}
-                                    styleType={config.photoFrameStyle}
-                                    finishId={config.photoFrameFinish}
+                                  <span
+                                    className={styles.photoCastShadow}
+                                    style={{
+                                      borderRadius:
+                                        config.photoFrameStyle === "circle" ||
+                                        config.photoFrameStyle === "oval"
+                                          ? "50%"
+                                          : config.photoFrameStyle === "arch"
+                                            ? "50% 50% 4% 4%"
+                                            : config.photoFrameStyle === "rounded"
+                                              ? "16%"
+                                              : "0%",
+                                    }}
+                                    aria-hidden="true"
                                   />
+                                  <div className={styles.photoProudLayer}>
+                                    <FramedPetPhoto
+                                      photoSrc={photoSrc}
+                                      styleType={config.photoFrameStyle}
+                                      finishId={config.photoFrameFinish}
+                                    />
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -1123,7 +1930,11 @@ export function ModularFrameBuilder({
                               : isDarkBacker
                                 ? styles.engraveWalnut
                                 : styles.engraveBirch
-                              }${topCount === 0 || isPortraitOrSquare ? ` ${styles.engraveBandStacked}` : ""}`}
+                              }${isStackedBand ? ` ${styles.engraveBandStacked}` : ""}`}
+                            style={{
+                              gap: isStackedBand ? "0.9cqw" : "1.2cqw",
+                              transform: verticalNudge !== 0 ? `translateY(${verticalNudge}%)` : undefined,
+                            }}
                           >
                             {config.symbolId !== "none" && (
                               <span
@@ -1133,8 +1944,32 @@ export function ModularFrameBuilder({
                                     : styles.engraveSubEngravedBirch
                                   : ""
                                   }`}
-                                style={{ width: computedSymCqw, height: computedSymCqw }}
+                                style={{
+                                  ...(symbolInk ?? {}),
+                                  width: computedSymWCqw,
+                                  height: computedSymHCqw,
+                                  marginBottom: isStackedBand && symbolGap !== 0 ? `${symbolGap.toFixed(1)}cqw` : undefined,
+                                  marginRight: !isStackedBand && symbolGap !== 0 ? `${symbolGap.toFixed(1)}cqw` : undefined,
+                                  // Appliqué sits ON the wood, so it is not a
+                                  // burn: the symbol takes the wood face colour
+                                  // and the same sidewall and cast shadow the
+                                  // raised name uses, expressed as drop-shadow
+                                  // filters because text-shadow only applies to
+                                  // glyphs and this is an SVG.
+                                  ...(symbolIsRaised
+                                    ? {
+                                        color: activeRaisedFinish.faceColor,
+                                        opacity: 1,
+                                        filter: buildRaised3DDropShadow(
+                                          activeRaisedFinish,
+                                          activeRaisedShadow
+                                        ),
+                                      }
+                                    : { opacity: burnOpacity, filter: burnFilter }),
+                                }}
                                 aria-hidden="true"
+                                {...arrange.symbolProps()}
+                                data-ink={symbolInk ? "true" : undefined}
                               >
                                 <EngravingSymbolSvg id={config.symbolId} />
                               </span>
@@ -1144,12 +1979,14 @@ export function ModularFrameBuilder({
                                 text={displayName}
                                 finish={activeRaisedFinish}
                                 shadowConfig={activeRaisedShadow}
+                                strokeThicknessPx={strokeThickness}
                                 className={styles.engraveName}
                                 textStyle={{
                                   fontFamily: activeFont.familyCss,
                                   fontWeight: activeFont.weight,
-                                  textTransform: activeFont.uppercase ? "uppercase" : "none",
-                                  letterSpacing: activeFont.letterSpacing,
+                                  textTransform: effectiveTransform,
+                                  letterSpacing: effectiveLetterSpacing,
+                                  lineHeight: effectiveLineHeight,
                                   fontSize: computedNameCqw,
                                 }}
                               />
@@ -1159,8 +1996,12 @@ export function ModularFrameBuilder({
                                 style={{
                                   fontFamily: activeFont.familyCss,
                                   fontWeight: activeFont.weight,
-                                  textTransform: activeFont.uppercase ? "uppercase" : "none",
-                                  letterSpacing: activeFont.letterSpacing,
+                                  textTransform: effectiveTransform,
+                                  letterSpacing: effectiveLetterSpacing,
+                                  lineHeight: effectiveLineHeight,
+                                  opacity: burnOpacity,
+                                  filter: burnFilter,
+                                  ...engravedStrokeStyle,
                                   fontSize: computedNameCqw,
                                 }}
                               >
@@ -1175,6 +2016,7 @@ export function ModularFrameBuilder({
                                     : styles.engraveSubEngravedBirch
                                   : ""
                                   }`}
+                                style={{ opacity: burnOpacity }}
                                 aria-hidden="true"
                               />
                             )}
@@ -1190,6 +2032,11 @@ export function ModularFrameBuilder({
                                   fontFamily:
                                     activeFont.group === "serif" ? activeFont.familyCss : "var(--sans)",
                                   fontSize: computedSubCqw,
+                                  letterSpacing: effectiveSubLetterSpacing,
+                                  marginTop: isStackedBand && subGap !== 0 ? `${subGap.toFixed(1)}cqw` : undefined,
+                                  marginLeft: !isStackedBand && subGap !== 0 ? `${subGap.toFixed(1)}cqw` : undefined,
+                                  opacity: burnOpacity,
+                                  filter: burnFilter,
                                 }}
                               >
                                 {subLine}
@@ -1201,8 +2048,18 @@ export function ModularFrameBuilder({
                         {/* BOTTOM HORIZONTAL SLOTTED COLLAR */}
                         {config.showCollar && (
                           <div className={styles.collarRow}>
+                            {pieceDelete("the collar strap", "showCollar")}
                             <div className={styles.collarWrap}>
                               <span className={styles.collarSlotLeft} aria-hidden="true" />
+                              {/* Flush on wood: raking directional shadow cast by the proud collar */}
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={collarSrc}
+                                alt=""
+                                aria-hidden="true"
+                                className={styles.collarCastShadow}
+                                draggable={false}
+                              />
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={collarSrc}
@@ -1212,6 +2069,7 @@ export function ModularFrameBuilder({
                                     : "Mounted woven pet collar"
                                 }
                                 className={styles.collarImg}
+                                draggable={false}
                               />
                               <span className={styles.collarSlotRight} aria-hidden="true" />
                             </div>
@@ -1220,6 +2078,7 @@ export function ModularFrameBuilder({
                       </div>
                     </div>
                   </div>
+                </div>
                 </div>
               </div>
               </div>
@@ -1238,18 +2097,72 @@ export function ModularFrameBuilder({
                 onPlayingChange={setWrapPlaying}
               />
 
-              <button
-                type="button"
-                aria-pressed={showScaleProps}
-                className={`${styles.stageScaleBtn}${
-                  showScaleProps ? ` ${styles.stageScaleBtnActive}` : ""
-                }`}
-                onClick={() => setShowScaleProps((v) => !v)}
-                title="Toggle real-scale 5.5″ pen and 3.37″ credit card"
-              >
-                {showScaleProps ? "Hide Pen & Card" : "Show Pen & Card"}
-              </button>
+              <div className={styles.stageDepthControls} role="group" aria-label="3D wood depth and studio lighting">
+                <button
+                  type="button"
+                  className={`${styles.stageMiniBtn}${depthMode === "lit" ? ` ${styles.stageMiniBtnActive}` : ""}`}
+                  onClick={() => setDepthMode((m) => (m === "lit" ? "flat" : "lit"))}
+                  title="Toggle real millimeter 3D parallax depth and laser-cut wood shadows"
+                >
+                  {depthMode === "lit" ? "3D Depth: On" : "3D Depth: Flat"}
+                </button>
+                {depthMode === "lit" && (
+                  <button
+                    type="button"
+                    className={styles.stageMiniBtn}
+                    onClick={() =>
+                      setLightDir((d) => (d === "right" ? "left" : d === "left" ? "top" : "right"))
+                    }
+                    title="Cycle studio raking light angle"
+                  >
+                    Light: {lightDir === "right" ? "Right" : lightDir === "left" ? "Left" : "Top"}
+                  </button>
+                )}
+              </div>
+
+              <div className={styles.stageBottomRight}>
+                <button
+                  type="button"
+                  aria-pressed={showScaleProps}
+                  className={`${styles.stageScaleBtn}${
+                    showScaleProps ? ` ${styles.stageScaleBtnActive}` : ""
+                  }`}
+                  onClick={() => setShowScaleProps((v) => !v)}
+                  title="Show or hide measurements, 5.5″ pen, and 3.37″ credit card"
+                >
+                  {showScaleProps ? "Hide Scale & Rulers" : "Show Scale & Rulers"}
+                </button>
+              </div>
             </div>
+          )}
+
+          {viewMode === "builder" && restorable.length > 0 && autoRemoved.length === 0 && (
+            <p className={styles.arrangeWarn} role="status">
+              {`This size has room for the ${restorable
+                .map((k) =>
+                  k === "showCollar" ? "collar" : k === "showPhoto" ? "photo" : "fur vial"
+                )
+                .join(" and the ")} again. `}
+              <button type="button" className={styles.restoreBtn} onClick={restoreRemoved}>
+                Put it back
+              </button>
+            </p>
+          )}
+
+          {viewMode === "builder" && autoRemoved.length > 0 && (
+            <p className={styles.arrangeWarn} role="status">
+              {`There is not room on a ${dimensions?.widthIn ?? ""}″ × ${
+                dimensions?.heightIn ?? ""
+              }″ for the ${autoRemoved.join(" or the ")} alongside everything else, so ${
+                autoRemoved.length > 1 ? "they were" : "it was"
+              } taken off. A larger size fits more.`}
+            </p>
+          )}
+
+          {viewMode === "builder" && arrange.warning && (
+            <p className={styles.arrangeWarn} role="status">
+              {arrange.warning}
+            </p>
           )}
 
           {/* Exact Selected Physical Dimensions Bar */}
@@ -1265,6 +2178,20 @@ export function ModularFrameBuilder({
               {config.showText && estNameHeightIn && estNameHeightMm && (
                 <span className={styles.measureBadge}>
                   Name ≈ {estNameHeightIn}″ ({estNameHeightMm} mm) tall
+                </span>
+              )}
+              {(config.showClay || config.showVial || config.showPhoto) && (
+                <span
+                  className={`${styles.measureBadge}${interiorFit.fits ? "" : ` ${styles.measureBadgeWarn}`}`}
+                  title={
+                    interiorFit.fits
+                      ? "The inserts fit the opening at their true physical size."
+                      : "The inserts are wider than the opening. Shown compressed — this will not assemble."
+                  }
+                >
+                  {interiorFit.fits
+                    ? `Contents ${interiorFit.requiredWidthIn}″ in a ${interiorFit.openingWidthIn}″ opening · ${interiorFit.slackIn}″ to spare`
+                    : `Won't fit — contents ${interiorFit.requiredWidthIn}″ vs ${interiorFit.openingWidthIn}″ opening · over by ${interiorFit.overflowIn}″`}
                 </span>
               )}
             </div>
@@ -1284,7 +2211,12 @@ export function ModularFrameBuilder({
               <div className={styles.controlRow}>
                 <div className={styles.controlHead}>
                   <span className={styles.controlLabel}>Add or remove elements</span>
-                  <span className={styles.controlHint}>Layout adjusts automatically</span>
+                  <span className={styles.controlHint}>
+                    {arrange.isCustom
+                      ? "Your own layout — drag to adjust, or Auto Layout to reset"
+                      : "Layout adjusts automatically · drag any piece to place it yourself"}
+                  </span>
+
                 </div>
                 <div className={styles.chipRow}>
                   {caps.clay && (
@@ -1396,7 +2328,9 @@ export function ModularFrameBuilder({
             <div className={styles.controlRow}>
               <div className={styles.controlHead}>
                 <span className={styles.controlLabel}>Frame wood (outer molding)</span>
-                <span className={styles.controlHint}>{activeFrameWood.label}</span>
+                <span className={styles.controlHint}>
+                  {activeFrameWood.label} · {activeFrameWood.profile}
+                </span>
               </div>
               <div className={styles.swatchRow} role="group" aria-label="Choose outer frame wood">
                 {FRAME_WOODS.map((fw) => (
@@ -1472,11 +2406,16 @@ export function ModularFrameBuilder({
               </div>
             </div>
 
-            {/* 3C. Paw / Collar Insert Options */}
-            {(config.showClay || config.showCollar) && (
+            {/* 3C. Paw / Fur / Collar Insert Options */}
+            {(config.showClay || config.showVial || config.showCollar) && (
               <div className={styles.controlRow}>
                 <div className={styles.controlHead}>
                   <span className={styles.controlLabel}>Insert style options</span>
+                  {config.showVial && (
+                    <span className={styles.controlHint}>
+                      Fur: {isTwineFurBox ? "Stepped Twine Shadow Box" : "Corked Glass Vial"}
+                    </span>
+                  )}
                 </div>
                 <div className={styles.chipRow}>
                   {config.showClay && (
@@ -1490,6 +2429,29 @@ export function ModularFrameBuilder({
                     >
                       Paw: {config.pawMode === "clay" ? "Clay Disc" : "Engraved Ink"}
                     </button>
+                  )}
+
+                  {config.showVial && (
+                    <>
+                      <button
+                        type="button"
+                        aria-pressed={!isTwineFurBox}
+                        className={`${styles.pillBtn}${!isTwineFurBox ? ` ${styles.pillBtnActive}` : ""}`}
+                        onClick={() => update({ furStyle: "vial" })}
+                        title="Corked glass fur vial in a laser-cut bottle pocket"
+                      >
+                        Fur: Glass Vial
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={isTwineFurBox}
+                        className={`${styles.pillBtn}${isTwineFurBox ? ` ${styles.pillBtnActive}` : ""}`}
+                        onClick={() => update({ furStyle: "twine-box" })}
+                        title="3-stepped recessed wood shadow box with twine-tied fur lock"
+                      >
+                        Fur: Twine Shadow Box
+                      </button>
+                    </>
                   )}
 
                   {config.showCollar && (
@@ -1510,9 +2472,148 @@ export function ModularFrameBuilder({
               </div>
             )}
 
-            {/* 4. Lettering Style (Engraved vs Raised 3D Wood), Sizes, Symbols & Fonts */}
+            {/* 4. Symbols, Lettering Style (Engraved vs Raised 3D Wood), Sizes & Fonts */}
             {config.showText && (
               <div className={styles.engraveDividerSection}>
+                {/* Engraving Symbol Grid */}
+                <div className={styles.controlRow}>
+                  <EngravingSymbolPicker
+                    value={config.symbolId}
+                    onChange={(id) => update({ symbolId: id })}
+                    symbolScale={config.symbolScale}
+                    onSymbolScaleChange={(v) => update({ symbolScale: v })}
+                    variant="frame"
+                  />
+                </div>
+
+                {/* Serif, Sans-Serif, Cursive & Boutique Font Selector */}
+                <div className={styles.fontRows}>
+                  {(
+                    [
+                      { id: "serif", label: "Serif", cursiveStyle: false },
+                      { id: "sans", label: "Sans-serif", cursiveStyle: false },
+                      { id: "cursive", label: "Cursive & script", cursiveStyle: true },
+                      { id: "boutique", label: "Boutique & display", cursiveStyle: false },
+                    ] as const
+                  ).map((grp) => {
+                    const raised = config.letteringStyle === "raised";
+                    const groupFonts = ENGRAVING_FONTS.filter(
+                      (f) => f.group === grp.id && (!raised || isRaisedSafeFont(f.id))
+                    );
+                    // A group can empty out entirely under raised lettering —
+                    // every joined script does — and an empty heading reads as
+                    // a bug rather than a constraint.
+                    if (groupFonts.length === 0) return null;
+                    return (
+                      <div key={grp.id} className={styles.fontRow}>
+                        <span className={styles.controlLabel}>
+                          {grp.label} ({groupFonts.length})
+                        </span>
+                        <div
+                          className={styles.fontPills}
+                          role="group"
+                          aria-label={`${grp.label} engraving fonts`}
+                        >
+                          {groupFonts.map((f) => {
+                            const active = config.fontId === f.id;
+                            return (
+                              <button
+                                key={f.id}
+                                type="button"
+                                className={`${styles.fontPill}${
+                                  grp.cursiveStyle ? ` ${styles.fontPillCursive}` : ""
+                                }${active ? ` ${styles.fontPillActive}` : ""}`}
+                                style={{ fontFamily: f.familyCss }}
+                                aria-pressed={active}
+                                onClick={() => update({ fontId: f.id })}
+                              >
+                                {f.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Fur vial size. Only the sizes cork vials are actually sold
+                    in, filtered to those that fit this frame's recess. */}
+                {config.showVial && vialOptions.length > 0 && (
+                  <div className={styles.controlRow} id="lp-vial-size">
+                    <div className={styles.controlHead}>
+                      <span className={styles.controlLabel}>Fur vial size</span>
+                      <span className={styles.controlHint}>
+                        Pocket cut {vialPocket.widthMm} × {vialPocket.heightMm} mm
+                      </span>
+                    </div>
+                    <div className={styles.chipRow} role="group" aria-label="Choose fur vial size">
+                      {vialOptions.map((v) => {
+                        const active = activeVial.id === v.id;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            aria-pressed={active}
+                            className={`${styles.pillBtn}${active ? ` ${styles.pillBtnActive}` : ""}`}
+                            onClick={() => update({ vialSizeId: v.id })}
+                            title={v.note}
+                          >
+                            {v.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className={styles.controlHint}>{activeVial.note}</span>
+                  </div>
+                )}
+
+                {/* Symbol: engraved, or cut from 1/8" stock and glued proud.
+                    Offered only where the art can survive being a physical
+                    piece of wood — breed silhouettes cannot. */}
+                {config.symbolId !== "none" && isRaisedSafeSymbol(config.symbolId) && (
+                  <div className={styles.controlRow}>
+                    <div className={styles.controlHead}>
+                      <span className={styles.controlLabel}>Symbol style</span>
+                      <span className={styles.controlHint}>
+                        {symbolIsRaised
+                          ? "1/8″ laser-cut wood, glued proud"
+                          : "Burned into the backer"}
+                      </span>
+                    </div>
+                    <div className={styles.chipRow} role="group" aria-label="Choose symbol style">
+                      <button
+                        type="button"
+                        aria-pressed={!symbolIsRaised}
+                        className={`${styles.pillBtn}${!symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                        onClick={() => update({ symbolStyle: "engraved" })}
+                      >
+                        Engraved
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={symbolIsRaised}
+                        className={`${styles.pillBtn}${symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                        onClick={() =>
+                          update({
+                            symbolStyle: "raised",
+                            // Match the name's wood when it is already appliqué,
+                            // otherwise pick one that reads against the backer.
+                            raisedFinish:
+                              config.letteringStyle === "raised"
+                                ? config.raisedFinish
+                                : isDarkBacker
+                                  ? "birch"
+                                  : "walnut",
+                          })
+                        }
+                      >
+                        Raised 3D Wood
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Laser Engraved vs Raised 3D Wood Appliqué Toggle */}
                 <div className={styles.controlRow}>
                   <div className={styles.controlHead}>
@@ -1538,8 +2639,23 @@ export function ModularFrameBuilder({
                         const suggestedFinish: RaisedLetterFinishId = isDarkBacker
                           ? "birch"
                           : "walnut";
+                        // Switching to appliqué while a script is selected would
+                        // leave a font chosen that the picker no longer shows and
+                        // the workshop cannot cut. Move to the nearest face that
+                        // survives 1/8" stock, keeping the same group where one
+                        // qualifies so the change is as small as possible.
+                        const group = ENGRAVING_FONTS.find(
+                          (f) => f.id === config.fontId
+                        )?.group;
+                        const fallback =
+                          ENGRAVING_FONTS.find(
+                            (f) => f.group === group && isRaisedSafeFont(f.id)
+                          ) ?? ENGRAVING_FONTS.find((f) => isRaisedSafeFont(f.id));
                         update({
                           letteringStyle: "raised",
+                          fontId: isRaisedSafeFont(config.fontId)
+                            ? config.fontId
+                            : fallback?.id ?? config.fontId,
                           raisedFinish:
                             config.letteringStyle === "raised"
                               ? config.raisedFinish
@@ -1614,7 +2730,7 @@ export function ModularFrameBuilder({
                     <input
                       type="range"
                       min={65}
-                      max={155}
+                      max={170}
                       step={5}
                       value={config.nameScale}
                       onChange={(e) => update({ nameScale: Number(e.target.value) })}
@@ -1639,132 +2755,160 @@ export function ModularFrameBuilder({
                   <label className={styles.sizeControl}>
                     <span className={styles.sizeTop}>
                       <span className={styles.controlLabel}>Symbol size</span>
-                      <span className={styles.sizeVal}>{config.symbolScale}%</span>
+                      <span className={styles.sizeVal}>
+                        {config.symbolScale}%
+                        {config.symbolId !== "none"
+                          ? ` · ${symbolSizeMmFor(config.symbolId, config.symbolScale)} mm`
+                          : ""}
+                      </span>
                     </span>
                     <input
                       type="range"
-                      min={55}
-                      max={180}
+                      min={50}
+                      max={400}
                       step={5}
                       value={config.symbolScale}
                       disabled={config.symbolId === "none"}
                       onChange={(e) => update({ symbolScale: Number(e.target.value) })}
                     />
+                    {config.symbolId !== "none" &&
+                      (() => {
+                        const note = symbolLegibilityNote(
+                          config.symbolId,
+                          symbolSizeMmFor(config.symbolId, config.symbolScale)
+                        );
+                        return note ? <span className={styles.sizeNote}>{note}</span> : null;
+                      })()}
                   </label>
-                </div>
 
-                {/* Engraving Symbol Grid */}
-                <div className={styles.controlRow}>
-                  <div className={styles.controlHead}>
-                    <span className={styles.controlLabel}>
-                      {`Engraving symbol (${ENGRAVING_SYMBOLS.length} options)`}
+                  <label className={styles.sizeControl}>
+                    <span className={styles.sizeTop}>
+                      <span className={styles.controlLabel}>Symbol spacing</span>
+                      <span className={styles.sizeVal}>
+                        {symbolGap === 0
+                          ? "Auto"
+                          : `${symbolGap > 0 ? "+" : ""}${symbolGap.toFixed(1)}`}
+                      </span>
                     </span>
-                    <span className={styles.symbolSelected}>{activeSymbolMeta.label}</span>
-                  </div>
-                  <div
-                    className={styles.symbolGrid}
-                    role="group"
-                    aria-label="Choose engraving symbol"
-                  >
-                    {ENGRAVING_SYMBOLS.map((sym) => {
-                      const active = config.symbolId === sym.id;
-                      return (
-                        <button
-                          key={sym.id}
-                          type="button"
-                          className={`${styles.symbolBtn}${active ? ` ${styles.symbolBtnActive}` : ""
-                            }`}
-                          aria-pressed={active}
-                          title={sym.label}
-                          aria-label={sym.label}
-                          onClick={() => update({ symbolId: sym.id })}
-                        >
-                          {sym.id === "none" ? (
-                            <span className={styles.symbolNoneText}>OFF</span>
-                          ) : (
-                            <EngravingSymbolSvg id={sym.id} className={styles.symbolBtnSvg} />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                    <input
+                      type="range"
+                      min={-50}
+                      max={100}
+                      step={5}
+                      value={Math.round(symbolGap * 10)}
+                      disabled={config.symbolId === "none"}
+                      onChange={(e) => update({ symbolGap: Number(e.target.value) / 10 })}
+                    />
+                  </label>
 
-                {/* Serif, Sans-Serif & Cursive Font Selector */}
-                <div className={styles.fontRows}>
-                  <div className={styles.fontRow}>
-                    <span className={styles.controlLabel}>Serif (8)</span>
-                    <div className={styles.fontPills} role="group" aria-label="Serif engraving fonts">
-                      {ENGRAVING_FONTS.filter((f) => f.group === "serif").map((f) => {
-                        const active = config.fontId === f.id;
-                        return (
-                          <button
-                            key={f.id}
-                            type="button"
-                            className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""
-                              }`}
-                            style={{ fontFamily: f.familyCss }}
-                            aria-pressed={active}
-                            onClick={() => update({ fontId: f.id })}
-                          >
-                            {f.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <label className={styles.sizeControl}>
+                    <span className={styles.sizeTop}>
+                      <span className={styles.controlLabel}>Name line height</span>
+                      <span className={styles.sizeVal}>{lineGapScale}%</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={60}
+                      max={160}
+                      step={5}
+                      value={lineGapScale}
+                      onChange={(e) => update({ lineGapScale: Number(e.target.value) })}
+                    />
+                  </label>
 
-                  <div className={styles.fontRow}>
-                    <span className={styles.controlLabel}>Sans-serif (8)</span>
-                    <div
-                      className={styles.fontPills}
-                      role="group"
-                      aria-label="Sans-serif engraving fonts"
-                    >
-                      {ENGRAVING_FONTS.filter((f) => f.group === "sans").map((f) => {
-                        const active = config.fontId === f.id;
-                        return (
-                          <button
-                            key={f.id}
-                            type="button"
-                            className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""
-                              }`}
-                            style={{ fontFamily: f.familyCss }}
-                            aria-pressed={active}
-                            onClick={() => update({ fontId: f.id })}
-                          >
-                            {f.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <label className={styles.sizeControl}>
+                    <span className={styles.sizeTop}>
+                      <span className={styles.controlLabel}>Dates &amp; line spacing</span>
+                      <span className={styles.sizeVal}>
+                        {subGap === 0 ? "Auto" : `${subGap > 0 ? "+" : ""}${subGap.toFixed(1)}`}
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-40}
+                      max={100}
+                      step={5}
+                      value={Math.round(subGap * 10)}
+                      onChange={(e) => update({ subGap: Number(e.target.value) / 10 })}
+                    />
+                  </label>
 
-                  <div className={styles.fontRow}>
-                    <span className={styles.controlLabel}>Cursive &amp; script (8)</span>
-                    <div
-                      className={styles.fontPills}
-                      role="group"
-                      aria-label="Cursive engraving fonts"
-                    >
-                      {ENGRAVING_FONTS.filter((f) => f.group === "cursive").map((f) => {
-                        const active = config.fontId === f.id;
-                        return (
-                          <button
-                            key={f.id}
-                            type="button"
-                            className={`${styles.fontPill} ${styles.fontPillCursive}${active ? ` ${styles.fontPillActive}` : ""
-                              }`}
-                            style={{ fontFamily: f.familyCss }}
-                            aria-pressed={active}
-                            onClick={() => update({ fontId: f.id })}
-                          >
-                            {f.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <label className={styles.sizeControl}>
+                    <span className={styles.sizeTop}>
+                      <span className={styles.controlLabel}>Name letter spacing</span>
+                      <span className={styles.sizeVal}>
+                        {letterSpacingOffset === 0
+                          ? "Auto"
+                          : `${letterSpacingOffset > 0 ? "+" : ""}${letterSpacingOffset.toFixed(2)}em`}
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-4}
+                      max={24}
+                      step={1}
+                      value={Math.round(letterSpacingOffset * 100)}
+                      onChange={(e) =>
+                        update({ letterSpacingOffset: Number(e.target.value) / 100 })
+                      }
+                    />
+                  </label>
+
+                  <label className={styles.sizeControl}>
+                    <span className={styles.sizeTop}>
+                      <span className={styles.controlLabel}>Dates letter spacing</span>
+                      <span className={styles.sizeVal}>
+                        {subLetterSpacingOffset === 0
+                          ? "Auto"
+                          : `${subLetterSpacingOffset > 0 ? "+" : ""}${subLetterSpacingOffset.toFixed(2)}em`}
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-4}
+                      max={24}
+                      step={1}
+                      value={Math.round(subLetterSpacingOffset * 100)}
+                      onChange={(e) =>
+                        update({ subLetterSpacingOffset: Number(e.target.value) / 100 })
+                      }
+                    />
+                  </label>
+
+                  <label className={styles.sizeControl}>
+                    <span className={styles.sizeTop}>
+                      <span className={styles.controlLabel}>Vertical nudge</span>
+                      <span className={styles.sizeVal}>
+                        {verticalNudge === 0
+                          ? "Center"
+                          : `${verticalNudge > 0 ? "+" : ""}${verticalNudge}%`}
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-15}
+                      max={15}
+                      step={1}
+                      value={verticalNudge}
+                      onChange={(e) => update({ verticalNudge: Number(e.target.value) })}
+                    />
+                  </label>
+
+                  <label className={styles.sizeControl}>
+                    <span className={styles.sizeTop}>
+                      <span className={styles.controlLabel}>Burn darkness</span>
+                      <span className={styles.sizeVal}>{burnDarkness}%</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={55}
+                      max={135}
+                      step={5}
+                      value={burnDarkness}
+                      disabled={isRaised}
+                      onChange={(e) => update({ burnDarkness: Number(e.target.value) })}
+                    />
+                  </label>
                 </div>
               </div>
             )}
@@ -1854,18 +2998,61 @@ export function ModularFrameBuilder({
               </div>
             </div>
 
+            {photoNote && <p className="lp-crop-note">{photoNote}</p>}
+            {cropping && (
+              <PhotoCropper
+                file={cropping}
+                aspect={1}
+                onDone={applyPhoto}
+                onCancel={() => applyPhoto(cropping)}
+              />
+            )}
+
+            <div className={styles.controlRow}>
+              <div className={styles.controlHead}>
+                <span className={styles.controlLabel}>Depth</span>
+                <span className={styles.controlHint}>Hover the preview to tilt it</span>
+              </div>
+              <div className={styles.chipRow}>
+                {([
+                  ["flat", "Flat"],
+                  ["parallax", "Real heights"],
+                  ["lit", "Heights + light"],
+                ] as const).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={depthMode === mode}
+                    className={`${styles.toggleChip}${depthMode === mode ? ` ${styles.toggleChipActive}` : ""}`}
+                    onClick={() => setDepthMode(mode)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* 6. Utility Row: Upload Your Pet Photo, Swap L/R, Reset */}
             <div className={styles.actionRow}>
               <label className={styles.uploadLabel}>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   onChange={handlePhotoUpload}
                   className={styles.hiddenInput}
                 />
                 {uploadedPhotoUrl ? "Change pet photo" : "Try your pet's photo"}
               </label>
+              {config.showPhoto && photoAdvice && (
+                <span className={styles.uploadHint}>
+                  Photo window is {photoAdvice.wMm} × {photoAdvice.hMm} mm, so the
+                  image needs at least {photoAdvice.minW} × {photoAdvice.minH} px
+                  ({MIN_LONG_SIDE_PX} px on the long side is the minimum we accept).{" "}
+                  {photoAdvice.comfortable} px or more leaves room to crop. JPEG, PNG
+                  or HEIC up to 12 MB — anything larger is resized for you.
+                </span>
+              )}
 
               {topCount >= 2 && (
                 <button

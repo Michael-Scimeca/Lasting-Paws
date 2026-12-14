@@ -63,7 +63,7 @@ export interface WrapStyleMeta {
   category: WrapStyleCategory;
   tagline: string;
   recommendedPaper: WrapPaperId;
-  stages: [string, string, string];
+  stages: string[];
 }
 
 export const WRAP_STYLE_CATALOG: WrapStyleMeta[] = [
@@ -72,45 +72,45 @@ export const WRAP_STYLE_CATALOG: WrapStyleMeta[] = [
     num: "R1",
     name: "Workshop Reference · Clear Matte Tape",
     category: "Workshop Reference",
-    tagline: "Exact 1:1 match to your reference: 3×3 pre-creased sheet on warm wood bench folds into crisp trapezoids locked with frosted tape.",
+    tagline: "Exact 1:1 match to your reference: 3×3 pre-creased sheet folds into crisp trapezoids locked with frosted tape, then flips 180° for the front presentation label.",
     recommendedPaper: "charcoal-woodgrain",
-    stages: ["3×3 wings fold", "Trapezoids meet", "Matte tape seal"],
+    stages: ["3×3 wings fold", "Frosted tape", "180° flip", "Front label"],
   },
   {
     id: "ref-gold-wax-seal",
     num: "R2",
     name: "Workshop Reference · Molten Wax Paw Seal",
     category: "Workshop Reference",
-    tagline: "Same 3×3 pre-creased sheet on rustic wood bench folding into tapered trapezoids, locked with an antique-gold wax paw seal.",
+    tagline: "3×3 pre-creased sheet folds into tapered trapezoids, stamps with Official Seal #07 antique-gold wax, flips 180°, and presses on the personalized cotton-paper label.",
     recommendedPaper: "charcoal-woodgrain",
-    stages: ["Side wings fold", "Trapezoids close", "Gold wax paw"],
+    stages: ["Side wings fold", "Seal #07 wax", "180° flip", "Front label"],
   },
   {
     id: "ref-simultaneous-bloom",
     num: "R3",
     name: "Workshop Reference · Synchronized 4-Side Fold",
     category: "Workshop Reference",
-    tagline: "Left & right wings rise together off the wood planks, followed by top & bottom trapezoids closing in tandem with a gold seal strip.",
+    tagline: "Left & right wings rise together off the wood planks, followed by top & bottom trapezoids sealed with a gold strip, flipped 180°, and labeled on the front.",
     recommendedPaper: "charcoal-gold",
-    stages: ["Mirror side lift", "Twin trapezoids", "Gold seal strip"],
+    stages: ["Mirror side lift", "Gold seal strip", "180° flip", "Front label"],
   },
   {
     id: "ref-top-bottom-first",
     num: "R4",
     name: "Workshop Reference · Vertical-First Envelope",
     category: "Workshop Reference",
-    tagline: "Top & bottom panels fold off the wood bench first, then left & right tapered trapezoids close to a vertical center seam with tape & tag.",
+    tagline: "Top & bottom panels fold off the wood bench first, then left & right tapered trapezoids lock with tape, flip 180°, and receive the archival front label.",
     recommendedPaper: "charcoal-woodgrain",
-    stages: ["Ends fold first", "Side trapezoids", "Tape & name tag"],
+    stages: ["Ends fold first", "Center tape", "180° flip", "Front label"],
   },
   {
     id: "ref-double-tape-parcel",
     num: "R5",
     name: "Workshop Reference · Three-Point Archival Tape",
     category: "Workshop Reference",
-    tagline: "Full 3×3 pre-creased wrap finished with three translucent matte archival tape strips across the center seam and diagonal gussets.",
+    tagline: "Full 3×3 pre-creased wrap locked with three matte archival tape strips, then flipped 180° onto its seamless face with the personalized Lasting Paws label.",
     recommendedPaper: "charcoal-woodgrain",
-    stages: ["Side wings fold", "Trapezoid overlap", "3-point tape"],
+    stages: ["Side wings fold", "3-point tape", "180° flip", "Front label"],
   },
   {
     id: "ref-ribbon-over-trapezoid",
@@ -416,6 +416,7 @@ export interface WrapRenderAssets {
   paperColor: string;
   paperDark: boolean;
   benchImg?: HTMLImageElement | null;
+  labelImg?: HTMLImageElement | null;
   walnutImg: HTMLImageElement | null;
   birchImg: HTMLImageElement | null;
   clayImg: HTMLImageElement | null;
@@ -550,6 +551,119 @@ function drawPolyPaper(
   }
 }
 
+let cachedEngineSealImg: HTMLImageElement | null = null;
+function getEngineSealImg(): HTMLImageElement | null {
+  if (typeof window === "undefined") return null;
+  if (!cachedEngineSealImg) {
+    const img = new Image();
+    img.src = "/images/wax-seals/seal-07.svg";
+    cachedEngineSealImg = img;
+  }
+  return cachedEngineSealImg.complete && cachedEngineSealImg.naturalWidth > 0
+    ? cachedEngineSealImg
+    : null;
+}
+
+let cachedEngineLabelImg: HTMLImageElement | null = null;
+function getEngineLabelImg(): HTMLImageElement | null {
+  if (typeof window === "undefined") return null;
+  if (!cachedEngineLabelImg) {
+    const img = new Image();
+    img.src = "/images/wrap-papers/parcel-label-cream.jpg";
+    cachedEngineLabelImg = img;
+  }
+  return cachedEngineLabelImg.complete && cachedEngineLabelImg.naturalWidth > 0
+    ? cachedEngineLabelImg
+    : null;
+}
+
+/**
+ * Draws the Nano Banana archival cotton-paper & antique-gold presentation label
+ * printed in the official Lasting Paws Barlow Condensed 900 logo/headline font.
+ */
+function drawNanoBananaParcelLabel(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  bw: number,
+  petName: string,
+  progress: number,
+  labelImg: HTMLImageElement | null
+) {
+  if (progress <= 0.01) return;
+  const e = easeOut(progress);
+  const lw = bw * 0.72;
+  const lh = lw * (634 / 1024);
+  const sc = 0.86 + 0.14 * e;
+  const liftY = -(1 - e) * 18;
+
+  ctx.save();
+  ctx.translate(cx, cy + liftY);
+  ctx.scale(sc, sc);
+  ctx.globalAlpha = clamp01(progress * 2.2);
+
+  // Soft archival paper cast shadow onto wrapping paper
+  ctx.shadowColor = `rgba(8, 5, 2, ${(0.42 * e).toFixed(3)})`;
+  ctx.shadowBlur = 10 + (1 - e) * 14;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 3 + (1 - e) * 10;
+
+  if (labelImg && labelImg.complete && labelImg.naturalWidth > 0) {
+    ctx.drawImage(labelImg, -lw / 2, -lh / 2, lw, lh);
+  } else {
+    ctx.fillStyle = "#F3ECE0";
+    ctx.fillRect(-lw / 2, -lh / 2, lw, lh);
+    ctx.shadowColor = "transparent";
+    ctx.strokeStyle = "#B8924A";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-lw / 2 + 5, -lh / 2 + 5, lw - 10, lh - 10);
+  }
+
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+
+  const displayFamily =
+    typeof window !== "undefined"
+      ? getComputedStyle(document.documentElement)
+          .getPropertyValue("--font-barlow-condensed")
+          .trim() || '"Barlow Condensed", sans-serif'
+      : '"Barlow Condensed", sans-serif';
+
+  const heroName = (petName.trim() || "Cody").toUpperCase();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // Eyebrow below debossed gold paw
+  ctx.fillStyle = "#8C6D34";
+  ctx.font = `800 ${Math.max(4.5, lw * 0.042).toFixed(1)}px ${displayFamily}`;
+  ctx.fillText("IN LOVING MEMORY OF", 0, -lh * 0.12);
+
+  // Bold Barlow Condensed 900 hero name matching Lasting Paws logo & headlines
+  let namePx = Math.max(10, lw * (heroName.length > 10 ? 0.15 : 0.21));
+  ctx.fillStyle = "#1F2321";
+  while (namePx > 8) {
+    ctx.font = `900 ${namePx.toFixed(1)}px ${displayFamily}`;
+    if (ctx.measureText(heroName).width <= lw * 0.78) break;
+    namePx -= 1;
+  }
+  ctx.fillText(heroName, 0, lh * 0.09);
+
+  // Fine gold rule
+  ctx.strokeStyle = "rgba(184, 146, 74, 0.55)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-lw * 0.16, lh * 0.24);
+  ctx.lineTo(lw * 0.16, lh * 0.24);
+  ctx.stroke();
+
+  // Footer
+  ctx.fillStyle = "#6E5D49";
+  ctx.font = `800 ${Math.max(4.2, lw * 0.036).toFixed(1)}px ${displayFamily}`;
+  ctx.fillText("LASTING PAWS · SCHAUMBURG, IL", 0, lh * 0.33);
+
+  ctx.restore();
+}
+
 function drawWaxPawSeal(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -561,6 +675,17 @@ function drawWaxPawSeal(
 ) {
   if (progress <= 0.01) return;
   const sc = 0.25 + 0.75 * easeBack(progress);
+  const officialImg = colorMain === "#1F2321" ? null : getEngineSealImg();
+  if (officialImg) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = clamp01(progress * 2.2);
+    const sz = r * 2.45;
+    ctx.drawImage(officialImg, -sz / 2, -sz / 2, sz, sz);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(sc, sc);
@@ -2324,68 +2449,160 @@ function renderWorkshopReferenceStyle(
     }
   };
 
+  // Helper: smoothly flips the wrapped & sealed parcel 180° onto its clean front face and applies the Nano Banana label
+  const runFlipAndLabel = (
+    flipP: number,
+    labelP: number,
+    drawBackSide: () => void
+  ) => {
+    const eFlip = easeInOut(flipP);
+    if (eFlip <= 0.001) {
+      drawBackSide();
+      return;
+    }
+    const cosF = Math.cos(eFlip * Math.PI);
+    const sinF = Math.sin(eFlip * Math.PI);
+    const scaleX = Math.max(0.035, Math.abs(cosF));
+    const liftScale = 1 + sinF * 0.085;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scaleX * liftScale, liftScale);
+    ctx.translate(-cx, -cy);
+
+    if (eFlip < 0.5) {
+      drawBackSide();
+      ctx.fillStyle = `rgba(10, 6, 3, ${(sinF * 0.26).toFixed(3)})`;
+      ctx.fillRect(x - 1, y - 1, bw + 2, bh + 2);
+    } else {
+      ctx.save();
+      ctx.shadowColor = `rgba(8, 5, 2, ${(0.48 + sinF * 0.22).toFixed(3)})`;
+      ctx.shadowBlur = 14 + sinF * 20;
+      ctx.shadowOffsetX = 4 + sinF * 10;
+      ctx.shadowOffsetY = 6 + sinF * 16;
+      ctx.fillStyle = assets.paperColor;
+      ctx.fillRect(x, y, bw, bh);
+      ctx.restore();
+
+      drawPolyPaper(
+        ctx,
+        [
+          [x, y],
+          [x + bw, y],
+          [x + bw, y + bh],
+          [x, y + bh],
+        ],
+        assets.paperImg,
+        assets.paperColor,
+        w,
+        h,
+        {
+          shade: sinF * 0.16,
+          edgeGlow: 0.24,
+          border: { color: "rgba(255, 244, 224, 0.15)", width: 1 },
+        }
+      );
+
+      if (labelP > 0.01) {
+        drawNanoBananaParcelLabel(
+          ctx,
+          cx,
+          cy,
+          bw,
+          petName,
+          labelP,
+          assets.labelImg ?? getEngineLabelImg()
+        );
+      }
+    }
+    ctx.restore();
+  };
+
   switch (styleId) {
     case "ref-exact-scotch-tape": {
-      const fL = easeInOut(seg(p, 0.0, 0.3));
-      const fR = easeInOut(seg(p, 0.14, 0.44));
-      const fT = easeInOut(seg(p, 0.42, 0.68));
-      const fB = easeInOut(seg(p, 0.62, 0.88));
-      const tape = seg(p, 0.86, 1.0);
-      runPhotoRefSequence(fL, fR, fT, fB);
-      drawScotchTapeStrip(ctx, cx, y + bh * 0.47, bw * 0.24, Math.max(12, bh * 0.075), tape, 0);
+      const fp = seg(p, 0.0, 0.58);
+      const fL = easeInOut(seg(fp, 0.0, 0.34));
+      const fR = easeInOut(seg(fp, 0.16, 0.5));
+      const fT = easeInOut(seg(fp, 0.48, 0.78));
+      const fB = easeInOut(seg(fp, 0.7, 1.0));
+      const tape = seg(p, 0.56, 0.7);
+      const flip = seg(p, 0.72, 0.88);
+      const label = seg(p, 0.88, 1.0);
+      runFlipAndLabel(flip, label, () => {
+        runPhotoRefSequence(fL, fR, fT, fB);
+        drawScotchTapeStrip(ctx, cx, y + bh * 0.47, bw * 0.24, Math.max(12, bh * 0.075), tape, 0);
+      });
       break;
     }
 
     case "ref-gold-wax-seal": {
-      const fL = easeInOut(seg(p, 0.0, 0.28));
-      const fR = easeInOut(seg(p, 0.14, 0.42));
-      const fT = easeInOut(seg(p, 0.4, 0.65));
-      const fB = easeInOut(seg(p, 0.58, 0.84));
-      const seal = seg(p, 0.82, 1.0);
-      runPhotoRefSequence(fL, fR, fT, fB);
-      drawWaxPawSeal(ctx, cx, y + bh * 0.47, Math.max(13, bw * 0.12), seal);
+      const fp = seg(p, 0.0, 0.58);
+      const fL = easeInOut(seg(fp, 0.0, 0.34));
+      const fR = easeInOut(seg(fp, 0.16, 0.5));
+      const fT = easeInOut(seg(fp, 0.48, 0.78));
+      const fB = easeInOut(seg(fp, 0.7, 1.0));
+      const seal = seg(p, 0.56, 0.7);
+      const flip = seg(p, 0.72, 0.88);
+      const label = seg(p, 0.88, 1.0);
+      runFlipAndLabel(flip, label, () => {
+        runPhotoRefSequence(fL, fR, fT, fB);
+        drawWaxPawSeal(ctx, cx, y + bh * 0.47, Math.max(13, bw * 0.125), seal);
+      });
       break;
     }
 
     case "ref-simultaneous-bloom": {
-      const fSides = easeInOut(seg(p, 0.0, 0.44));
-      const fEnds = easeInOut(seg(p, 0.36, 0.82));
-      const sealStrip = easeOut(seg(p, 0.8, 1.0));
-      runPhotoRefSequence(fSides, fSides, fEnds, fEnds);
-      if (sealStrip > 0) {
-        const sw = Math.max(12, bw * 0.1);
-        const sh = bh * 0.24 * sealStrip;
-        drawRibbonBand(ctx, cx - sw / 2, cy - sh / 2, sw, sh, "#B8924A", "#E6C782", "#7C5E24", false);
-      }
+      const fp = seg(p, 0.0, 0.58);
+      const fSides = easeInOut(seg(fp, 0.0, 0.54));
+      const fEnds = easeInOut(seg(fp, 0.44, 1.0));
+      const sealStrip = easeOut(seg(p, 0.56, 0.7));
+      const flip = seg(p, 0.72, 0.88);
+      const label = seg(p, 0.88, 1.0);
+      runFlipAndLabel(flip, label, () => {
+        runPhotoRefSequence(fSides, fSides, fEnds, fEnds);
+        if (sealStrip > 0) {
+          const sw = Math.max(12, bw * 0.1);
+          const sh = bh * 0.24 * sealStrip;
+          drawRibbonBand(ctx, cx - sw / 2, cy - sh / 2, sw, sh, "#B8924A", "#E6C782", "#7C5E24", false);
+        }
+      });
       break;
     }
 
     case "ref-top-bottom-first": {
-      const fT = easeInOut(seg(p, 0.0, 0.28));
-      const fB = easeInOut(seg(p, 0.14, 0.42));
-      const fL = easeInOut(seg(p, 0.4, 0.66));
-      const fR = easeInOut(seg(p, 0.56, 0.84));
-      const tape = seg(p, 0.82, 0.94);
-      const tag = seg(p, 0.86, 1.0);
-      runPhotoRefSequence(fL, fR, fT, fB, true);
-      drawScotchTapeStrip(ctx, cx, cy, bh * 0.19, Math.max(11, bw * 0.085), tape, Math.PI / 2);
-      drawGiftTag(ctx, cx + bw * 0.05, cy + bh * 0.18, petName, tag, -0.14, 0.84);
+      const fp = seg(p, 0.0, 0.58);
+      const fT = easeInOut(seg(fp, 0.0, 0.34));
+      const fB = easeInOut(seg(fp, 0.16, 0.5));
+      const fL = easeInOut(seg(fp, 0.46, 0.78));
+      const fR = easeInOut(seg(fp, 0.66, 1.0));
+      const tape = seg(p, 0.56, 0.7);
+      const flip = seg(p, 0.72, 0.88);
+      const label = seg(p, 0.88, 1.0);
+      runFlipAndLabel(flip, label, () => {
+        runPhotoRefSequence(fL, fR, fT, fB, true);
+        drawScotchTapeStrip(ctx, cx, cy, bh * 0.19, Math.max(11, bw * 0.085), tape, Math.PI / 2);
+      });
       break;
     }
 
     case "ref-double-tape-parcel": {
-      const fL = easeInOut(seg(p, 0.0, 0.28));
-      const fR = easeInOut(seg(p, 0.12, 0.4));
-      const fT = easeInOut(seg(p, 0.38, 0.62));
-      const fB = easeInOut(seg(p, 0.54, 0.78));
-      const t1 = seg(p, 0.78, 0.88);
-      const t2 = seg(p, 0.84, 0.94);
-      const t3 = seg(p, 0.9, 1.0);
-      runPhotoRefSequence(fL, fR, fT, fB);
-      const th = Math.max(11, bh * 0.068);
-      drawScotchTapeStrip(ctx, cx, y + bh * 0.47, bw * 0.24, th, t1, 0);
-      drawScotchTapeStrip(ctx, x + bw * 0.15, y + bh * 0.32, bw * 0.16, th * 0.88, t2, -0.32);
-      drawScotchTapeStrip(ctx, x + bw * 0.85, y + bh * 0.32, bw * 0.16, th * 0.88, t3, 0.32);
+      const fp = seg(p, 0.0, 0.56);
+      const fL = easeInOut(seg(fp, 0.0, 0.34));
+      const fR = easeInOut(seg(fp, 0.16, 0.5));
+      const fT = easeInOut(seg(fp, 0.48, 0.78));
+      const fB = easeInOut(seg(fp, 0.7, 1.0));
+      const t1 = seg(p, 0.54, 0.62);
+      const t2 = seg(p, 0.6, 0.67);
+      const t3 = seg(p, 0.65, 0.71);
+      const flip = seg(p, 0.73, 0.88);
+      const label = seg(p, 0.88, 1.0);
+      runFlipAndLabel(flip, label, () => {
+        runPhotoRefSequence(fL, fR, fT, fB);
+        const th = Math.max(11, bh * 0.068);
+        drawScotchTapeStrip(ctx, cx, y + bh * 0.47, bw * 0.24, th, t1, 0);
+        drawScotchTapeStrip(ctx, x + bw * 0.15, y + bh * 0.32, bw * 0.16, th * 0.88, t2, -0.32);
+        drawScotchTapeStrip(ctx, x + bw * 0.85, y + bh * 0.32, bw * 0.16, th * 0.88, t3, 0.32);
+      });
       break;
     }
 

@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { WRAP_PAPERS, type WrapPaperId } from "@/data/wrap-papers";
+import { WAX_SEAL_OPTIONS, OFFICIAL_WAX_SEAL_ID } from "@/data/wax-seals";
 import { drawKeepsakeFrameOnly, type WrapRenderAssets } from "@/lib/wrap-styles-engine";
 import styles from "./wrap-paper-3d.module.css";
 
 type FoldPattern = "workshop-ref" | "sync-4" | "vertical-first" | "diamond";
 type SealFinish = "matte-tape" | "wax-paw" | "satin-ribbon" | "jute-twine";
 type CameraPreset = "overhead" | "studio" | "low";
+type LabelMode = "pet" | "person";
 
 interface WrapPaper3DStudioProps {
   petName: string;
@@ -128,6 +130,93 @@ function buildKeepsakeCanvasTexture(
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Composites personalized pet or recipient typography cleanly onto the Nano Banana
+ * archival cotton-paper & antique-gold double-hairline presentation label.
+ */
+function buildParcelLabelTexture(
+  labelBg: HTMLImageElement | null,
+  mode: LabelMode,
+  petName: string,
+  personName: string
+): THREE.CanvasTexture {
+  const cw = 1024;
+  const ch = 634;
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d")!;
+
+  if (labelBg && labelBg.complete && labelBg.naturalWidth > 0) {
+    ctx.drawImage(labelBg, 0, 0, cw, ch);
+  } else {
+    ctx.fillStyle = "#F3ECE0";
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = "#B8924A";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(32, 32, cw - 64, ch - 64);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(46, 46, cw - 92, ch - 92);
+  }
+
+  const primaryText = (
+    mode === "person"
+      ? personName.trim() || "Sarah Mitchell"
+      : petName.trim() || "Cody"
+  ).toUpperCase();
+  const eyebrow = mode === "person" ? "HANDCRAFTED FOR" : "IN LOVING MEMORY OF";
+  const subNote =
+    mode === "person" && petName.trim()
+      ? `IN MEMORY OF ${petName.trim().toUpperCase()}  ·  LASTING PAWS`
+      : "LASTING PAWS  ·  SCHAUMBURG, IL";
+
+  // Resolve the actual next/font/google Barlow Condensed family used for the Lasting Paws logo & headlines
+  const displayFamily =
+    typeof window !== "undefined"
+      ? getComputedStyle(document.documentElement)
+          .getPropertyValue("--font-barlow-condensed")
+          .trim() || '"Barlow Condensed", sans-serif'
+      : '"Barlow Condensed", sans-serif';
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // Subtle eyebrow beneath the Nano Banana debossed gold paw mark
+  ctx.fillStyle = "#8C6D34";
+  ctx.font = `800 24px ${displayFamily}`;
+  ctx.fillText(eyebrow.split("").join(" "), cw / 2, ch * 0.36);
+
+  // Main personalized hero name in bold Lasting Paws logo/headline Barlow Condensed 900
+  const maxTextW = cw * 0.78;
+  let fontSize = primaryText.length > 14 ? 96 : primaryText.length > 9 ? 118 : 146;
+  ctx.fillStyle = "#1F2321";
+  while (fontSize > 48) {
+    ctx.font = `900 ${fontSize}px ${displayFamily}`;
+    if (ctx.measureText(primaryText).width <= maxTextW) break;
+    fontSize -= 4;
+  }
+  ctx.fillText(primaryText, cw / 2, ch * 0.56);
+
+  // Thin antique-gold separator rule
+  ctx.strokeStyle = "rgba(184, 146, 74, 0.58)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cw * 0.34, ch * 0.72);
+  ctx.lineTo(cw * 0.66, ch * 0.72);
+  ctx.stroke();
+
+  // Workshop footer mark
+  ctx.fillStyle = "#6E5D49";
+  ctx.font = `800 22px ${displayFamily}`;
+  ctx.fillText(subNote.split("").join(" "), cw / 2, ch * 0.81);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -307,7 +396,13 @@ export function WrapPaper3DStudio({
 }: WrapPaper3DStudioProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [pattern, setPattern] = useState<FoldPattern>("workshop-ref");
-  const [finish, setFinish] = useState<SealFinish>("matte-tape");
+  const [finish, setFinish] = useState<SealFinish>("wax-paw");
+  const [labelMode, setLabelMode] = useState<LabelMode>("pet");
+  const [personName, setPersonName] = useState<string>("Sarah Mitchell");
+  /** Which of the ten designed seals is pressed into the wax. Defaults to the
+      official brand seal, so the studio opens exactly as it did before. */
+  const [sealId, setSealId] = useState<string>(OFFICIAL_WAX_SEAL_ID);
+  const sealIdRef = useRef<string>(OFFICIAL_WAX_SEAL_ID);
   const [paperId, setPaperId] = useState<WrapPaperId>(
     selectedPaper === "auto" ? "charcoal-woodgrain" : selectedPaper
   );
@@ -318,6 +413,8 @@ export function WrapPaper3DStudio({
   const [fiberBump, setFiberBump] = useState<number>(0.022);
   const [lightAngle, setLightAngle] = useState<number>(38);
   const [lightIntensity, setLightIntensity] = useState<number>(2.1);
+  const [webglError, setWebglError] = useState<string | null>(null);
+  const [webglRetry, setWebglRetry] = useState<number>(0);
 
   const stateRef = useRef({
     pattern,
@@ -358,7 +455,9 @@ export function WrapPaper3DStudio({
     frameFaceMat: THREE.MeshStandardMaterial;
     redrawScene: () => void;
     loadPaperTexture: (id: WrapPaperId) => void;
+    loadSealTexture: (id: string) => void;
     refreshKeepsakeFace: (name: string) => void;
+    refreshParcelLabel: (mode: LabelMode, pet: string, person: string) => void;
   } | null>(null);
 
   // Apply camera preset smoothly
@@ -380,20 +479,52 @@ export function WrapPaper3DStudio({
     const container = mountRef.current;
     if (!container) return;
 
+    let disposed = false;
     const width = container.clientWidth || 840;
     const height = container.clientHeight || 520;
+    let redrawScene: () => void = () => {};
 
-    // 1. WebGL Renderer with soft shadows + filmic tone mapping
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    // 1. WebGL Renderer with soft shadows + filmic tone mapping (safe fallback if WebGL is unavailable)
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+      setWebglError(null);
+    } catch (err) {
+      setWebglError(
+        err instanceof Error
+          ? err.message
+          : "WebGL 3D context could not be created in this browser."
+      );
+      return;
+    }
+
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      if (!disposed) {
+        setWebglError("WebGL context was temporarily lost — click Retry to restore the 3D view.");
+      }
+    };
+    const onContextRestored = () => {
+      if (!disposed) {
+        setWebglError(null);
+        redrawScene();
+      }
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
 
     // 2. Scene & Camera
     const scene = new THREE.Scene();
@@ -491,7 +622,16 @@ export function WrapPaper3DStudio({
       paperTexCache[id] = tex;
     };
 
-    // Center base sheet lying directly under the keepsake frame
+    // Unified parcel pivot so the entire wrapped + wax-sealed parcel can lift and flip 180° cleanly
+    const parcelPivot = new THREE.Group();
+    parcelPivot.position.set(0, D / 2 + 0.005, 0);
+    scene.add(parcelPivot);
+
+    const parcelInner = new THREE.Group();
+    parcelInner.position.set(0, -(D / 2 + 0.005), 0);
+    parcelPivot.add(parcelInner);
+
+    // Center base sheet lying directly under the keepsake frame (becomes seamless top face after 180° flip)
     const centerSheetGeom = new THREE.PlaneGeometry(W + 0.02, H + 0.02);
     const cUv = centerSheetGeom.getAttribute("uv") as THREE.BufferAttribute;
     for (let k = 0; k < cUv.count; k++) {
@@ -504,8 +644,9 @@ export function WrapPaper3DStudio({
     const centerSheet = new THREE.Mesh(centerSheetGeom, paperMat);
     centerSheet.rotation.x = -Math.PI / 2;
     centerSheet.position.y = 0.004;
+    centerSheet.castShadow = true;
     centerSheet.receiveShadow = true;
-    scene.add(centerSheet);
+    parcelInner.add(centerSheet);
 
     // 7. Real 3D Keepsake Frame resting on the sheet
     const walnutSideMat = new THREE.MeshStandardMaterial({
@@ -529,7 +670,7 @@ export function WrapPaper3DStudio({
     frameMesh.position.set(0, 0.005 + D / 2, 0);
     frameMesh.castShadow = true;
     frameMesh.receiveShadow = true;
-    scene.add(frameMesh);
+    parcelInner.add(frameMesh);
 
     // Load keepsake frame textures and build live face canvas texture
     const keepsakeImgs = {
@@ -565,14 +706,13 @@ export function WrapPaper3DStudio({
     loadImg("/images/frame-builder/insert-fur-vial.png", (im) => (keepsakeImgs.vial = im));
     loadImg("/images/frame-builder/sample-pet-portrait.jpg", (im) => (keepsakeImgs.portrait = im));
     loadImg("/images/frame-builder/insert-collar-leather.png", (im) => (keepsakeImgs.collar = im));
-    refreshKeepsakeFace(petName);
 
     // 8. Four Subdivided Flexible 3D Paper Wings
     const wingLeft = createWingGrid(18, 14, paperMat);
     const wingRight = createWingGrid(18, 14, paperMat);
     const wingTop = createWingGrid(18, 14, paperMat);
     const wingBottom = createWingGrid(18, 14, paperMat);
-    scene.add(wingLeft.mesh, wingRight.mesh, wingTop.mesh, wingBottom.mesh);
+    parcelInner.add(wingLeft.mesh, wingRight.mesh, wingTop.mesh, wingBottom.mesh);
 
     // 9. Real 3D Finishes (Matte Tape, Gold Wax Paw Seal, Satin Ribbon & Bow, Jute Twine)
     const tapeMat = new THREE.MeshPhysicalMaterial({
@@ -590,39 +730,149 @@ export function WrapPaper3DStudio({
     tapeMesh.rotation.x = -Math.PI / 2;
     tapeMesh.position.set(0, D + 0.055, -0.05);
     tapeMesh.visible = false;
-    scene.add(tapeMesh);
+    parcelInner.add(tapeMesh);
 
-    // Gold Wax Paw Seal group
+    // Gold Wax Paw Seal group — uses Official Seal #07 (Topographic Wood-Ring Paw) SVG + Bump Map
     const waxGroup = new THREE.Group();
     const waxMat = new THREE.MeshStandardMaterial({
-      color: "#C49A4B",
-      roughness: 0.34,
-      metalness: 0.52,
+      color: "#B98838",
+      roughness: 0.32,
+      metalness: 0.54,
     });
-    const waxDeepMat = new THREE.MeshStandardMaterial({
-      color: "#7C5A1E",
-      roughness: 0.5,
-      metalness: 0.38,
-    });
-    const waxDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.055, 32), waxMat);
+    const waxDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.51, 0.056, 48), waxMat);
     waxDisc.castShadow = true;
     waxDisc.receiveShadow = true;
     waxGroup.add(waxDisc);
-    const waxRim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 12, 32), waxMat);
+    const waxRim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.044, 14, 48), waxMat);
     waxRim.rotation.x = Math.PI / 2;
     waxRim.position.y = 0.028;
     waxGroup.add(waxRim);
-    const pawPad = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.03, 18), waxDeepMat);
-    pawPad.position.set(0, 0.025, 0.06);
-    waxGroup.add(pawPad);
-    for (const [tx, tz] of [[-0.12, -0.05], [-0.045, -0.12], [0.045, -0.12], [0.12, -0.05]]) {
-      const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.03, 14), waxDeepMat);
-      toe.position.set(tx, 0.025, tz);
-      waxGroup.add(toe);
-    }
+
+    const sealTopMat = new THREE.MeshStandardMaterial({
+      color: "#FFFFFF",
+      roughness: 0.3,
+      metalness: 0.46,
+      transparent: true,
+      alphaTest: 0.08,
+    });
+    const sealTopPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), sealTopMat);
+    sealTopPlane.rotation.x = -Math.PI / 2;
+    sealTopPlane.position.y = 0.038;
+    waxGroup.add(sealTopPlane);
+
+    /**
+     * Each seal ships as a colour SVG (what you see) and a die SVG (the relief
+     * the press would leave, used as the bump map). Swapping seals only replaces
+     * these two textures, so the wax geometry and lighting never rebuild.
+     *
+     * A seal id that is not in the catalogue falls back to the official seal
+     * rather than leaving the disc blank.
+     */
+    const loadSealTexture = (id: string) => {
+      const meta =
+        WAX_SEAL_OPTIONS.find((o) => o.id === id) ??
+        WAX_SEAL_OPTIONS.find((o) => o.id === OFFICIAL_WAX_SEAL_ID) ??
+        WAX_SEAL_OPTIONS[0];
+      if (!meta) return;
+
+      const rasterizeSvgToCanvasTex = (src: string, isColor: boolean, onReady: (tex: THREE.CanvasTexture) => void) => {
+        const img = new Image();
+        img.onload = () => {
+          if (disposed) return;
+          const c = document.createElement("canvas");
+          c.width = 512;
+          c.height = 512;
+          const ctx = c.getContext("2d");
+          if (!ctx) return;
+          ctx.clearRect(0, 0, 512, 512);
+          ctx.drawImage(img, 0, 0, 512, 512);
+          const tex = new THREE.CanvasTexture(c);
+          if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+          tex.needsUpdate = true;
+          onReady(tex);
+        };
+        img.src = src;
+      };
+
+      rasterizeSvgToCanvasTex(meta.svgColorSrc, true, (tex) => {
+        sealTopMat.map?.dispose();
+        sealTopMat.map = tex;
+        sealTopMat.needsUpdate = true;
+        redrawScene();
+      });
+
+      rasterizeSvgToCanvasTex(meta.svgDieSrc, false, (bTex) => {
+        sealTopMat.bumpMap?.dispose();
+        sealTopMat.bumpMap = bTex;
+        sealTopMat.bumpScale = 0.035;
+        sealTopMat.needsUpdate = true;
+        redrawScene();
+      });
+    };
+
     waxGroup.position.set(0, D + 0.065, -0.05);
     waxGroup.visible = false;
-    scene.add(waxGroup);
+    parcelInner.add(waxGroup);
+
+    // 9B. Archival Nano Banana Cotton-Paper Front Presentation Label (mounts on smooth flipped front face!)
+    const labelEdgeMat = new THREE.MeshStandardMaterial({
+      color: "#E7DEC9",
+      roughness: 0.9,
+      metalness: 0.0,
+    });
+    const labelFaceMat = new THREE.MeshPhysicalMaterial({
+      color: "#FFFFFF",
+      roughness: 0.84,
+      metalness: 0.04,
+      bumpMap: fiberBumpTex,
+      bumpScale: 0.008,
+    });
+    const labelW = 2.18;
+    const labelH = 1.35;
+    const labelMesh = new THREE.Mesh(new THREE.BoxGeometry(labelW, 0.016, labelH), [
+      labelEdgeMat,
+      labelEdgeMat,
+      labelFaceMat, // +Y face (rotated so after 180° Z flip it faces straight +Y upright!)
+      labelEdgeMat,
+      labelEdgeMat,
+      labelEdgeMat,
+    ]);
+    // Rotate 180° around Z so when parcelPivot flips 180° around Z, the label faces straight UP & reads upright!
+    labelMesh.rotation.set(0, 0, Math.PI);
+    labelMesh.castShadow = true;
+    labelMesh.receiveShadow = true;
+    labelMesh.visible = false;
+    parcelInner.add(labelMesh);
+
+    let labelBgImg: HTMLImageElement | null = null;
+    let curLabelMode: LabelMode = labelMode;
+    let curLabelPet = petName;
+    let curLabelPerson = personName;
+    const refreshParcelLabel = (mode: LabelMode, pet: string, person: string) => {
+      curLabelMode = mode;
+      curLabelPet = pet;
+      curLabelPerson = person;
+      if (disposed) return;
+      const prev = labelFaceMat.map;
+      const next = buildParcelLabelTexture(labelBgImg, mode, pet, person);
+      labelFaceMat.map = next;
+      labelFaceMat.needsUpdate = true;
+      if (prev) prev.dispose();
+      redrawScene();
+    };
+    const labelImgLoader = new Image();
+    labelImgLoader.crossOrigin = "anonymous";
+    labelImgLoader.onload = () => {
+      if (disposed) return;
+      labelBgImg = labelImgLoader;
+      refreshParcelLabel(curLabelMode, curLabelPet, curLabelPerson);
+    };
+    labelImgLoader.src = "/images/wrap-papers/parcel-label-cream.jpg";
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!disposed) refreshParcelLabel(curLabelMode, curLabelPet, curLabelPerson);
+      });
+    }
 
     // Satin Ribbon + 3D Bow group
     const ribbonGroup = new THREE.Group();
@@ -654,7 +904,7 @@ export function WrapPaper3DStudio({
       ribbonGroup.add(loop);
     }
     ribbonGroup.visible = false;
-    scene.add(ribbonGroup);
+    parcelInner.add(ribbonGroup);
 
     // Jute Twine group
     const juteGroup = new THREE.Group();
@@ -675,9 +925,10 @@ export function WrapPaper3DStudio({
     knot.castShadow = true;
     juteGroup.add(knot);
     juteGroup.visible = false;
-    scene.add(juteGroup);
+    parcelInner.add(juteGroup);
 
-    const redrawScene = () => {
+    redrawScene = () => {
+      if (disposed) return;
       const st = stateRef.current;
       const p = st.progress;
 
@@ -701,37 +952,41 @@ export function WrapPaper3DStudio({
       );
       camera.lookAt(0, 0.1, 0);
 
-      // Compute fold progress per flap depending on chosen pattern
+      // 4-Stage Choreography:
+      // 0%–58%  : Paper folds cleanly over walnut keepsake frame
+      // 56%–70% : Official Seal #07 gold wax stamp presses onto the back seam
+      // 72%–88% : Entire wrapped + sealed parcel lifts & flips 180° onto its seamless front face
+      // 88%–100%: Archival Nano Banana cotton-paper label descends onto the front with pet/person name
+      const fp = seg(p, 0.0, 0.58);
+      const finishP = seg(p, 0.56, 0.7);
+      const flipP = seg(p, 0.72, 0.88);
+      const labelP = seg(p, 0.88, 1.0);
+
       let fL = 0, fR = 0, fT = 0, fB = 0;
-      let finishP = 0;
       const isDiamond = st.pattern === "diamond";
       const isVertFirst = st.pattern === "vertical-first";
 
       if (st.pattern === "sync-4") {
-        fL = easeInOut(seg(p, 0.0, 0.44));
+        fL = easeInOut(seg(fp, 0.0, 0.54));
         fR = fL;
-        fT = easeInOut(seg(p, 0.36, 0.82));
+        fT = easeInOut(seg(fp, 0.44, 1.0));
         fB = fT;
-        finishP = seg(p, 0.8, 1.0);
       } else if (isVertFirst) {
-        fT = easeInOut(seg(p, 0.0, 0.28));
-        fB = easeInOut(seg(p, 0.14, 0.42));
-        fL = easeInOut(seg(p, 0.4, 0.66));
-        fR = easeInOut(seg(p, 0.56, 0.84));
-        finishP = seg(p, 0.82, 1.0);
+        fT = easeInOut(seg(fp, 0.0, 0.34));
+        fB = easeInOut(seg(fp, 0.16, 0.5));
+        fL = easeInOut(seg(fp, 0.46, 0.78));
+        fR = easeInOut(seg(fp, 0.66, 1.0));
       } else if (isDiamond) {
-        fB = easeInOut(seg(p, 0.0, 0.28));
-        fL = easeInOut(seg(p, 0.2, 0.48));
-        fR = easeInOut(seg(p, 0.36, 0.64));
-        fT = easeInOut(seg(p, 0.56, 0.84));
-        finishP = seg(p, 0.82, 1.0);
+        fB = easeInOut(seg(fp, 0.0, 0.34));
+        fL = easeInOut(seg(fp, 0.24, 0.58));
+        fR = easeInOut(seg(fp, 0.42, 0.76));
+        fT = easeInOut(seg(fp, 0.66, 1.0));
       } else {
         // Default Workshop Reference (Photo 1 -> Photo 2 exact sequence!)
-        fL = easeInOut(seg(p, 0.0, 0.3));
-        fR = easeInOut(seg(p, 0.14, 0.44));
-        fT = easeInOut(seg(p, 0.42, 0.68));
-        fB = easeInOut(seg(p, 0.62, 0.88));
-        finishP = seg(p, 0.86, 1.0);
+        fL = easeInOut(seg(fp, 0.0, 0.34));
+        fR = easeInOut(seg(fp, 0.16, 0.5));
+        fT = easeInOut(seg(fp, 0.48, 0.78));
+        fB = easeInOut(seg(fp, 0.7, 1.0));
       }
 
       const miterTuck = isVertFirst
@@ -818,6 +1073,22 @@ export function WrapPaper3DStudio({
         juteGroup.scale.set(eFin, 1, 1);
       }
 
+      // Stage 3: Smooth 180° flip of the entire wrapped & wax-sealed parcel onto its clean front face
+      const eFlip = easeInOut(flipP);
+      parcelPivot.rotation.z = eFlip * Math.PI;
+      parcelPivot.position.y =
+        D / 2 + 0.005 + Math.sin(eFlip * Math.PI) * 1.92 + eFlip * 0.068;
+
+      // Stage 4: Press the Nano Banana archival cotton-paper presentation label onto the flipped front face
+      const eLabel = easeOut(labelP);
+      labelMesh.visible = eLabel > 0.01;
+      if (labelMesh.visible) {
+        const sc = 0.86 + 0.14 * eLabel;
+        labelMesh.scale.set(sc, 1, sc);
+        // Local -Y becomes world +Y after parcelPivot.rotation.z = Math.PI
+        labelMesh.position.set(0, -0.012 - (1 - eLabel) * 0.65, 0);
+      }
+
       renderer.render(scene, camera);
     };
 
@@ -830,10 +1101,15 @@ export function WrapPaper3DStudio({
       frameFaceMat,
       redrawScene,
       loadPaperTexture,
+      loadSealTexture,
       refreshKeepsakeFace,
+      refreshParcelLabel,
     };
 
     loadPaperTexture(stateRef.current.paperId);
+    loadSealTexture(sealIdRef.current);
+    refreshKeepsakeFace(petName);
+    refreshParcelLabel(curLabelMode, curLabelPet, curLabelPerson);
     redrawScene();
 
     // Pointer drag to orbit/tilt camera smoothly
@@ -903,16 +1179,26 @@ export function WrapPaper3DStudio({
     rafId = requestAnimationFrame(loop);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafId);
       ro.disconnect();
       dom.removeEventListener("pointerdown", onPointerDown);
       dom.removeEventListener("pointermove", onPointerMove);
       dom.removeEventListener("pointerup", onPointerUp);
+      dom.removeEventListener("webglcontextlost", onContextLost);
+      dom.removeEventListener("webglcontextrestored", onContextRestored);
+      sealTopMat.map?.dispose();
+      sealTopMat.bumpMap?.dispose();
+      labelFaceMat.map?.dispose();
       renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {}
+      if (dom.parentNode === container) container.removeChild(dom);
       threeRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [webglRetry]);
 
   // Re-render live when sliders/toggles change
   useEffect(() => {
@@ -924,10 +1210,19 @@ export function WrapPaper3DStudio({
   }, [paperId]);
 
   useEffect(() => {
+    sealIdRef.current = sealId;
+    threeRef.current?.loadSealTexture(sealId);
+  }, [sealId]);
+
+  useEffect(() => {
     threeRef.current?.refreshKeepsakeFace(petName);
   }, [petName]);
 
-  const startAnim = (from: number, to: number, dur = 3200) => {
+  useEffect(() => {
+    threeRef.current?.refreshParcelLabel(labelMode, petName, personName);
+  }, [labelMode, petName, personName]);
+
+  const startAnim = (from: number, to: number, dur = 4400) => {
     animRef.current = { playing: true, from, to, start: performance.now(), dur };
     setIsPlaying(true);
   };
@@ -971,7 +1266,42 @@ export function WrapPaper3DStudio({
 
       <div className={styles.layout}>
         <div className={styles.stageCol}>
-          <div ref={mountRef} className={styles.stageCanvas} />
+          {webglError ? (
+            <div
+              className={styles.stageCanvas}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 12,
+                padding: 28,
+                textAlign: "center",
+                background: "#1c1f1e",
+                color: "var(--on-bg-soft)",
+              }}
+            >
+              <strong style={{ color: "var(--on-bg)", fontFamily: "var(--display)", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                3D WebGL Preview Unavailable
+              </strong>
+              <span style={{ maxWidth: 420, fontSize: "0.86rem", lineHeight: 1.5 }}>
+                Your browser paused WebGL hardware acceleration for this tab. All 38 interactive 2D
+                HTML5 Canvas fold animations below still work normally.
+              </span>
+              <button
+                type="button"
+                className={styles.playBtn}
+                onClick={() => {
+                  setWebglError(null);
+                  setWebglRetry((n) => n + 1);
+                }}
+              >
+                Retry 3D Studio
+              </button>
+            </div>
+          ) : (
+            <div ref={mountRef} className={styles.stageCanvas} />
+          )}
           <div className={styles.playbackBar}>
             <button
               type="button"
@@ -990,17 +1320,23 @@ export function WrapPaper3DStudio({
             >
               Unwrap
             </button>
-            {[0, 0.25, 0.55, 1].map((pt) => (
+            {[
+              { pt: 0, label: "0%" },
+              { pt: 0.35, label: "Fold" },
+              { pt: 0.71, label: "Wax Seal" },
+              { pt: 0.81, label: "Flip" },
+              { pt: 1, label: "100% Label" },
+            ].map((item) => (
               <button
-                key={pt}
+                key={item.pt}
                 type="button"
                 className={styles.secBtn}
                 onClick={() => {
                   stopAnim();
-                  setProgress(pt);
+                  setProgress(item.pt);
                 }}
               >
-                {Math.round(pt * 100)}%
+                {item.label}
               </button>
             ))}
             <input
@@ -1065,6 +1401,79 @@ export function WrapPaper3DStudio({
                 </button>
               ))}
             </div>
+
+            {finish === "wax-paw" && (
+              <div className={styles.sealPicker}>
+                <span className={styles.ctrlSubLabel}>
+                  Seal design · {WAX_SEAL_OPTIONS.find((o) => o.id === sealId)?.name ?? "Official"}
+                </span>
+                <div className={styles.sealRow}>
+                  {WAX_SEAL_OPTIONS.map((o) => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      className={`${styles.sealSwatch}${
+                        sealId === o.id ? ` ${styles.sealSwatchActive}` : ""
+                      }`}
+                      title={`${o.num} · ${o.name} — ${o.bestFor}`}
+                      aria-label={`${o.name}. ${o.subtitle}`}
+                      aria-pressed={sealId === o.id}
+                      onClick={() => setSealId(o.id)}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={o.svgColorSrc} alt="" aria-hidden="true" />
+                      {o.id === OFFICIAL_WAX_SEAL_ID && (
+                        <span className={styles.sealOfficial} title="Official brand seal">
+                          ★
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.ctrlGroup}>
+            <span className={styles.ctrlLabel}>Flipped Front Label (Nano Banana)</span>
+            <div className={styles.chipGrid}>
+              <button
+                type="button"
+                className={`${styles.chip}${labelMode === "pet" ? ` ${styles.chipActive}` : ""}`}
+                onClick={() => {
+                  setLabelMode("pet");
+                  if (progress < 0.92) {
+                    stopAnim();
+                    setProgress(1);
+                  }
+                }}
+              >
+                Pet&rsquo;s Name ({petName.trim() || "Cody"})
+              </button>
+              <button
+                type="button"
+                className={`${styles.chip}${labelMode === "person" ? ` ${styles.chipActive}` : ""}`}
+                onClick={() => {
+                  setLabelMode("person");
+                  if (progress < 0.92) {
+                    stopAnim();
+                    setProgress(1);
+                  }
+                }}
+              >
+                Person&rsquo;s Name
+              </button>
+            </div>
+            {labelMode === "person" && (
+              <input
+                type="text"
+                className={styles.labelTextInput}
+                value={personName}
+                onChange={(e) => setPersonName(e.target.value)}
+                placeholder="Recipient name (e.g. Sarah Mitchell)"
+                aria-label="Recipient name for front parcel label"
+              />
+            )}
           </div>
 
           <div className={styles.ctrlGroup}>

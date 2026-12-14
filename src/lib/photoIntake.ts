@@ -173,3 +173,33 @@ export async function cropToFile(
   );
   return new File([blob], name.replace(/\.[^.]+$/, "") + "-crop.jpg", { type: "image/jpeg" });
 }
+
+/**
+ * What a customer's photo needs to be, for the window it will sit in.
+ *
+ * The frame products take a printed photo behind a through-cut aperture, so the
+ * binding figure is print resolution — 300 DPI — across the real aperture, not
+ * anything about the screen. A 58 x 56 mm window therefore wants about
+ * 685 x 661 px of actual detail.
+ *
+ * The engraved route is less demanding: the Ray5 photo path runs at 254 DPI by
+ * default, so an image sized for print always covers it.
+ *
+ * The existing `MIN_LONG_SIDE_PX` of 800 clears both at every aperture the
+ * catalogue uses, which is why uploads are checked against it — this function
+ * exists to say so before someone picks a file, rather than after it is
+ * rejected.
+ */
+export const PHOTO_PRINT_DPI = 300;
+
+export function photoWindowAdvice(widthMm: number, heightMm: number) {
+  const px = (mm: number) => Math.round((mm / 25.4) * PHOTO_PRINT_DPI);
+  const minW = px(widthMm);
+  const minH = px(heightMm);
+  return {
+    minW,
+    minH,
+    /** Round headroom so there is room to crop and still hit the minimum. */
+    comfortable: Math.max(1600, Math.ceil((Math.max(minW, minH) * 2) / 100) * 100),
+  };
+}

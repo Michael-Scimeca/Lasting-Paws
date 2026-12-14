@@ -12,14 +12,19 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
+function safeRedirectTarget(next?: string): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/admin";
+  return next;
+}
+
 export default async function AdminLoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  if (await isAdmin()) redirect("/admin");
   const { next } = await searchParams;
-  const target = next?.startsWith("/admin") ? next : "/admin";
+  const target = safeRedirectTarget(next);
+  if (await isAdmin()) redirect(target);
 
   if (!adminConfigured()) {
     return (

@@ -36,6 +36,9 @@ export default function LaserBenchPage() {
               <PawLink href="/admin/laser" className="btn btn-sm btn-primary" aria-current="page">
                 Laser Bench
               </PawLink>
+              <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
+                Wrapping Paper (16)
+              </PawLink>
             </nav>
 
             <p className="kicker" style={{ opacity: 0.6 }}>Admin · bench</p>

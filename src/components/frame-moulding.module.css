@@ -1,0 +1,151 @@
+/* Light is fixed at the upper left throughout, which is what makes the four
+   rails read as faces of one solid object rather than four coloured strips. */
+
+.frame {
+  /* All four rails and the inner well are absolutely positioned, so without a size
+     of its own this element collapses to nothing and the board never appears. */
+  position: relative;
+  width: 100%;
+  height: 100%;
+  --moulding: 18px;
+  --wood-1: #7a4f2c;
+  --wood-2: #5e3a1f;
+  --wood-3: #43280f;
+  --wood-hi: #a9764a;
+}
+
+.walnut {
+  --wood-1: #7a4f2c;
+  --wood-2: #5e3a1f;
+  --wood-3: #3c2410;
+  --wood-hi: #a9764a;
+}
+
+.maple {
+  --wood-1: #d9b887;
+  --wood-2: #c0a070;
+  --wood-3: #9b7c50;
+  --wood-hi: #efd8ab;
+}
+
+.charcoal {
+  --wood-1: #44423f;
+  --wood-2: #333130;
+  --wood-3: #222120;
+  --wood-hi: #6a6763;
+}
+
+.oak {
+  --wood-1: #b98f58;
+  --wood-2: #9b7342;
+  --wood-3: #74542f;
+  --wood-hi: #d8b57f;
+}
+
+.cherry {
+  --wood-1: #8a4330;
+  --wood-2: #6d3222;
+  --wood-3: #4e2016;
+  --wood-hi: #b36a4e;
+}
+
+.rail {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* The 45° clips are what give the corners a real mitre joint. */
+.top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--moulding);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--moulding)) 100%, var(--moulding) 100%);
+  background: linear-gradient(
+    to bottom,
+    var(--wood-hi) 0%,
+    var(--wood-1) 22%,
+    var(--wood-2) 48%,
+    var(--wood-1) 62%,
+    var(--wood-3) 88%,
+    var(--wood-2) 100%
+  );
+}
+
+.bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--moulding);
+  clip-path: polygon(var(--moulding) 0, calc(100% - var(--moulding)) 0, 100% 100%, 0 100%);
+  background: linear-gradient(
+    to top,
+    var(--wood-2) 0%,
+    var(--wood-3) 24%,
+    var(--wood-3) 52%,
+    var(--wood-2) 68%,
+    var(--wood-3) 100%
+  );
+}
+
+.left {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--moulding);
+  clip-path: polygon(0 0, 100% var(--moulding), 100% calc(100% - var(--moulding)), 0 100%);
+  background: linear-gradient(
+    to right,
+    var(--wood-1) 0%,
+    var(--wood-2) 26%,
+    var(--wood-3) 54%,
+    var(--wood-2) 70%,
+    var(--wood-3) 100%
+  );
+}
+
+.right {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--moulding);
+  clip-path: polygon(100% 0, 0 var(--moulding), 0 calc(100% - var(--moulding)), 100% 100%);
+  background: linear-gradient(
+    to left,
+    var(--wood-2) 0%,
+    var(--wood-3) 26%,
+    var(--wood-3) 56%,
+    var(--wood-2) 72%,
+    var(--wood-3) 100%
+  );
+}
+
+/* The rabbet: the step where the moulding drops to the board, and the shadow
+   it casts onto the board's edge. Without this the inner edge looks painted on. */
+.rabbet {
+  position: absolute;
+  inset: var(--moulding);
+  pointer-events: none;
+  box-shadow:
+    inset 2px 3px 5px rgba(20, 11, 3, 0.55),
+    inset -1px -1px 3px rgba(255, 234, 204, 0.12);
+  z-index: 2;
+}
+
+.inner {
+  position: absolute;
+  inset: var(--moulding);
+  overflow: hidden;
+}
+
+/* Shallower profile for small pieces, where a deep moulding looks like a box. */
+.flat .top,
+.flat .bottom,
+.flat .left,
+.flat .right {
+  background: linear-gradient(to bottom, var(--wood-1), var(--wood-2));
+}
+
+.flat .rabbet {
+  box-shadow: inset 1px 1px 3px rgba(20, 11, 3, 0.4);
+}

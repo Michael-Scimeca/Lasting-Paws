@@ -1,0 +1,743 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  boardFromMm,
+  MIN_ENGRAVE_CLEARANCE_MM,
+  MIN_WALL_MM,
+  outOfBounds,
+  overlaps,
+  roundMm,
+  type ArrangeId,
+  type LayoutMm,
+} from "@/lib/frameArrange";
+import { innerArea } from "@/lib/keepsakeLayout";
+
+interface Options {
+  widthMm: number;
+  heightMm: number;
+  layout?: LayoutMm;
+  /** Has the customer actually moved anything, as opposed to the layout merely
+   *  having been seeded to hold the pieces still? */
+  touched?: boolean;
+  /**
+   * What each piece actually cuts as, in millimetres.
+   *
+   * The preview's artwork is not the recess: the clay disc carries a drawn rim
+   * it does not cut, and a bottle picture has transparent margin around it.
+   * Judging clearance off those boxes marked arrangements red that cut fine
+   * and let others through, so the real geometry — the same numbers the cut
+   * file receives — decides it. Anything missing falls back to measuring.
+   */
+  cutSizes?: Partial<Record<ArrangeId, { wMm: number; hMm: number }>>;
+  onLayoutChange: (next: LayoutMm | undefined, touched?: boolean) => void;
+}
+
+/**
+ * Makes the preview's pieces draggable.
+ *
+ * Placement is done with `transform`, not by switching the slot to absolute
+ * positioning, and that choice is forced rather than stylistic. The depth
+ * effect puts `transform-style: preserve-3d` on `.interior`, `.topRow` and
+ * `.slot`, and preserve-3d makes an element a containing block for absolutely
+ * positioned descendants. An arranged slot therefore resolved its `left`/`top`
+ * against `.topRow` — a 241 x 189 box — while every millimetre was being
+ * computed against `.interior` at 272 x 348. Pieces that were never touched
+ * jumped, the one being dragged tracked horizontally but barely moved
+ * vertically, and all of them shrank by twice the interior's 5.5% padding.
+ *
+ * A transform is immune to all of that: it is applied after layout, ignores
+ * containing blocks, and leaves the slot in the flex row that sizes it. So the
+ * artwork keeps exactly the dimensions it was designed with, an untouched piece
+ * has an offset of zero and cannot move, and the piece under the cursor follows
+ * it exactly, because the offset is a pure delta rather than a round trip
+ * through two coordinate spaces.
+ *
+ * Millimetres remain the stored truth: the cut file reads those, never pixels.
+ */
+export function useFrameArrange({
+  widthMm,
+  heightMm,
+  layout,
+  touched = false,
+  cutSizes,
+  onLayoutChange,
+}: Options) {
+  const board = useMemo(() => boardFromMm(widthMm, heightMm), [widthMm, heightMm]);
+  const area = useMemo(() => innerArea(board), [board]);
+  const innerW = area.maxX - area.minX;
+  const innerH = area.maxY - area.minY;
+
+  /**
+   * Millimetres, calibrated against the frame itself.
+   *
+   * Every measurement used to be a fraction of the interior element scaled by
+   * the board's usable width, which assumed the interior spans exactly that.
+   * It does not, so a wall the bench would call 8 mm was recorded as 6 and a
+   * piece the customer centred was cut a few millimetres off. The frame's
+   * outer box is the one element whose true width is known.
+   *
+   * This is only safe because the transform no longer converts millimetres to
+   * pixels in JavaScript: it is expressed in `--mfb-in`, the same true-scale
+   * unit the artwork is drawn in, so the scale used to place a piece and the
+   * scale used to measure it cannot drift apart. An earlier attempt kept the
+   * pixel transform and held its scale in state; on the first render after any
+   * change the two disagreed, the correction below chased its own tail, and
+   * pieces bolted across the frame.
+   */
+  const metrics = useCallback(() => {
+    const h = interiorRef.current;
+    if (!h) return null;
+    const frame = h.closest("[data-frame-box]") as HTMLElement | null;
+    if (!frame) return null;
+    const fr = frame.getBoundingClientRect();
+    if (fr.width <= 0 || widthMm <= 0 || heightMm <= 0) return null;
+    const pxPerMm = fr.width / widthMm;
+    if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) return null;
+    return {
+      fr,
+      pxPerMm,
+      /** Centre of a rect in board millimetres, Y counting up from the bottom. */
+      toMm: (r: DOMRect) => ({
+        xMm: (r.left + r.width / 2 - fr.left) / pxPerMm,
+        yMm: heightMm - (r.top + r.height / 2 - fr.top) / pxPerMm,
+      }),
+    };
+  }, [widthMm, heightMm]);
+
+  const interiorRef = useRef<HTMLDivElement | null>(null);
+  const slotRefs = useRef<Partial<Record<ArrangeId, HTMLElement | null>>>({});
+  const drag = useRef<{
+    id: ArrangeId;
+    startX: number;
+    startY: number;
+    fromXMm: number;
+    fromYMm: number;
+  } | null>(null);
+  const [dragging, setDragging] = useState<ArrangeId | null>(null);
+  const natural = useRef<Partial<Record<ArrangeId, { xMm: number; yMm: number }>>>({});
+  const [naturalVersion, setNaturalVersion] = useState(0);
+
+  /**
+   * Alignment guides, as percentages across the interior.
+   *
+   * A guide appears when the piece being dragged lines up with another piece or
+   * with the centre of the board, and lingers briefly after the drag so the
+   * confirmation is still there when the customer lets go. It is paired with a
+   * small snap: at whole-millimetre resolution an exact match by hand is a
+   * fluke, so without the pull the line would almost never show and the one
+   * thing it is meant to confirm would stay just as uncertain as before.
+   */
+  /**
+   * The board an arrangement was composed against.
+   *
+   * Positions are stored in absolute millimetres, which is right for the cut
+   * file and wrong for changing size: a piece 54mm from the left edge is a
+   * quarter of the way across an 8x10 but a fifth of the way across a 10x12, so
+   * holding the millimetre moved every piece and pulled the composition apart —
+   * up to 17% of the frame's width on one switch.
+   *
+   * An arrangement is a composition, not a set of coordinates. On a size change
+   * it is rescaled through the usable area so it keeps its proportions, which
+   * is what "the same layout, on a bigger frame" means to the person who made
+   * it. Anything that no longer fits is marked red by the usual bounds check
+   * rather than being quietly nudged back in.
+   */
+  const lastBoard = useRef<{ w: number; h: number } | null>(null);
+
+  const [guides, setGuides] = useState<{ xPct: number[]; yPct: number[] }>({ xPct: [], yPct: [] });
+  const guideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showGuides = useCallback((next: { xPct: number[]; yPct: number[] }) => {
+    if (guideTimer.current) clearTimeout(guideTimer.current);
+    setGuides(next);
+    guideTimer.current = setTimeout(() => setGuides({ xPct: [], yPct: [] }), 900);
+  }, []);
+  useEffect(() => () => {
+    if (guideTimer.current) clearTimeout(guideTimer.current);
+  }, []);
+
+  /** Within this much, a piece is treated as lined up and pulled into line. */
+  const SNAP_MM = 1.6;
+
+  // The transform is in pixels, so the host's size has to be known at render
+  // and kept current when the window resizes.
+  const [host, setHost] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = interiorRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => {
+      const r = entry.contentRect;
+      setHost((cur) => (cur.w === r.width && cur.h === r.height ? cur : { w: r.width, h: r.height }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  /**
+   * "Custom" means the customer moved something — not merely that positions
+   * exist. Every frame gets seeded positions so the pieces hold still while the
+   * lettering changes around them; only a real drag makes the layout theirs.
+   */
+  const isCustom = touched;
+
+  useEffect(() => {
+    const prev = lastBoard.current;
+    lastBoard.current = { w: widthMm, h: heightMm };
+    if (!prev || (prev.w === widthMm && prev.h === heightMm)) return;
+    if (!layout || Object.keys(layout).length === 0) return;
+
+    const from = innerArea(boardFromMm(prev.w, prev.h));
+    const to = area;
+    const fw = from.maxX - from.minX;
+    const fh = from.maxY - from.minY;
+    if (fw <= 0 || fh <= 0) return;
+    const sx = (to.maxX - to.minX) / fw;
+    const sy = (to.maxY - to.minY) / fh;
+
+    const next: LayoutMm = {};
+    for (const [id, pos] of Object.entries(layout)) {
+      next[id] = {
+        ...pos,
+        xMm: Math.round(to.minX + (pos.xMm - from.minX) * sx),
+        yMm: Math.round(to.minY + (pos.yMm - from.minY) * sy),
+      };
+    }
+    // Resting positions belong to the old board; let them be measured afresh.
+    natural.current = {};
+    onLayoutChange(next, touched);
+  }, [widthMm, heightMm, area, layout, touched, onLayoutChange]);
+
+  /**
+   * The visible artwork inside a slot. A slot is a full-height flex cell, far
+   * taller than the thing drawn in it, so anything about where the piece
+   * actually is — how far it may travel, where its corner sits — measures this.
+   * The remove button is skipped; it is injected as the slot's first child.
+   */
+  /**
+   * The symbol is measured for collisions but is not part of the arrangement.
+   *
+   * It has no stored position and never carries a drag offset, so letting it
+   * into the natural-position bookkeeping left a piece whose on-screen place
+   * could never match its recorded one: every pass saw a change, bumped the
+   * version and rendered again, until React stopped it at "maximum update
+   * depth".
+   */
+  const isPlaceable = (id: ArrangeId) => id !== "symbol";
+
+  const artOf = (el: HTMLElement): HTMLElement =>
+    (el.querySelector(":scope > *:not(button)") as HTMLElement | null) ?? el;
+
+  /** Half an artwork's size, in board millimetres. */
+  const halfSizeMm = useCallback(
+    (el: HTMLElement) => {
+      const m = metrics();
+      if (!m) return { halfW: 0, halfH: 0 };
+      const ar = artOf(el).getBoundingClientRect();
+      return {
+        halfW: ar.width / m.pxPerMm / 2,
+        halfH: ar.height / m.pxPerMm / 2,
+      };
+    },
+    [metrics]
+  );
+
+  /**
+   * Re-measure where the flex row currently rests each piece.
+   *
+   * Called after every render, because almost anything can reflow that row: a
+   * breed symbol appearing, the name growing, a line-height or padding change.
+   * The stored millimetres are authoritative, so when the resting position
+   * shifts the offset is corrected to cancel it out and the piece holds its
+   * place while the rest of the frame moves around it. Without this, choosing a
+   * symbol dragged the paw, the vial and the photo along with it.
+   *
+   * The applied offset is subtracted rather than cleared from the DOM, so no
+   * layout thrash and no flicker.
+   */
+  const remeasureNatural = useCallback(() => {
+    const m = metrics();
+    if (!m) return false;
+
+    let changed = false;
+    (Object.keys(slotRefs.current) as ArrangeId[]).forEach((id) => {
+      if (!isPlaceable(id)) return;
+      const el = slotRefs.current[id];
+      if (!el) return;
+      const ar = artOf(el).getBoundingClientRect();
+      const { xMm: seenX, yMm: seenY } = m.toMm(ar);
+      const pos = layout?.[id];
+      // What is on screen already includes the offset, so take it back out.
+      const natXMm = pos ? seenX - (pos.xMm - (natural.current[id]?.xMm ?? pos.xMm)) : seenX;
+      const natYMm = pos ? seenY - (pos.yMm - (natural.current[id]?.yMm ?? pos.yMm)) : seenY;
+      const prev = natural.current[id];
+      if (!prev || Math.abs(prev.xMm - natXMm) > 0.3 || Math.abs(prev.yMm - natYMm) > 0.3) {
+        natural.current[id] = { xMm: natXMm, yMm: natYMm };
+        changed = true;
+      }
+    });
+    return changed;
+  }, [metrics, layout]);
+
+  useLayoutEffect(() => {
+    if (remeasureNatural()) setNaturalVersion((v) => v + 1);
+  });
+
+  /** Seed every piece at its resting place, i.e. with a zero offset. */
+  const seedFromDom = useCallback((): LayoutMm | null => {
+    const m = metrics();
+    if (!m) return null;
+
+    const seeded: LayoutMm = {};
+    (Object.keys(slotRefs.current) as ArrangeId[]).forEach((id) => {
+      if (!isPlaceable(id)) return;
+      const el = slotRefs.current[id];
+      if (!el) return;
+      const ar = artOf(el).getBoundingClientRect();
+      const { xMm, yMm } = m.toMm(ar);
+      const er = el.getBoundingClientRect();
+      natural.current[id] = { xMm, yMm };
+      seeded[id] = {
+        xMm: Math.round(xMm),
+        yMm: Math.round(yMm),
+        artWPct: er.width > 0 ? (ar.width / er.width) * 100 : 100,
+        artHPct: er.height > 0 ? (ar.height / er.height) * 100 : 100,
+      };
+    });
+    return Object.keys(seeded).length > 0 ? seeded : null;
+  }, [metrics]);
+
+  const beginArrange = useCallback(() => {
+    const seeded = seedFromDom();
+    if (seeded) onLayoutChange(seeded);
+  }, [seedFromDom, onLayoutChange]);
+
+  const reset = useCallback(() => onLayoutChange(undefined, false), [onLayoutChange]);
+
+  /**
+   * Seed once the preview has been measured, so the paw, vial and photo are
+   * pinned from the start rather than riding the flex row whenever the symbol
+   * spacing, name size or line height changes.
+   */
+  useEffect(() => {
+    if (layout || host.w <= 0) return;
+    const seeded = seedFromDom();
+    if (seeded) onLayoutChange(seeded, false);
+  }, [layout, host.w, seedFromDom, onLayoutChange]);
+
+  /**
+   * Which piece is under the pointer?
+   *
+   * Hit-tested against each piece's ARTWORK, because a slot is not reliably the
+   * size of the thing drawn in it: the clay disc renders 100px wide inside an
+   * 84px cell, so its visible rim fell outside its own hit area and grabbing
+   * the paw where you can see it did nothing at all. Later pieces win, matching
+   * what is drawn on top.
+   */
+  const pieceAt = useCallback((clientX: number, clientY: number): ArrangeId | null => {
+    let found: ArrangeId | null = null;
+    (Object.keys(slotRefs.current) as ArrangeId[]).forEach((id) => {
+      const el = slotRefs.current[id];
+      if (!el) return;
+      const r = artOf(el).getBoundingClientRect();
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        found = id;
+      }
+    });
+    return found;
+  }, []);
+
+  const onPointerDown = useCallback(
+    (requested: ArrangeId) => (e: React.PointerEvent) => {
+      // The remove badge sits on top of the piece; clicking it must not drag.
+      if ((e.target as HTMLElement).closest("button")) return;
+      // Prefer whatever artwork is actually under the cursor.
+      const id = pieceAt(e.clientX, e.clientY) ?? requested;
+      const el = slotRefs.current[id];
+      if (!el || !interiorRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      let current = layout;
+      if (!current?.[id]) {
+        const seeded = seedFromDom();
+        if (!seeded) return;
+        current = seeded;
+        onLayoutChange(seeded);
+      }
+      const pos = current[id];
+      if (!pos) return;
+
+      drag.current = {
+        id,
+        startX: e.clientX,
+        startY: e.clientY,
+        fromXMm: pos.xMm,
+        fromYMm: pos.yMm,
+      };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setDragging(id);
+    },
+    [layout, onLayoutChange, pieceAt, seedFromDom]
+  );
+
+  const onPointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      const d = drag.current;
+      const m = metrics();
+      if (!d || !m || !layout) return;
+      const el = slotRefs.current[d.id];
+      if (!el) return;
+
+      // A pure delta from where the drag started: the piece tracks the cursor
+      // exactly, with no conversion back out of a position it was rendered at.
+      const dxMm = (e.clientX - d.startX) / m.pxPerMm;
+      const dyMm = -(e.clientY - d.startY) / m.pxPerMm;
+
+      const raw = roundMm({ xMm: d.fromXMm + dxMm, yMm: d.fromYMm + dyMm });
+
+      // Line up with the other pieces, and with the centre lines of the board.
+      const next = { ...raw };
+      const hitX: number[] = [];
+      const hitY: number[] = [];
+      const candidatesX: number[] = [(area.minX + area.maxX) / 2];
+      const candidatesY: number[] = [(area.minY + area.maxY) / 2];
+      for (const [oid, opos] of Object.entries(layout)) {
+        if (oid === d.id) continue;
+        candidatesX.push(opos.xMm);
+        candidatesY.push(opos.yMm);
+      }
+      for (const cx of candidatesX) {
+        if (Math.abs(raw.xMm - cx) <= SNAP_MM) {
+          next.xMm = Math.round(cx);
+          hitX.push(((next.xMm - area.minX) / innerW) * 100);
+          break;
+        }
+      }
+      for (const cy of candidatesY) {
+        if (Math.abs(raw.yMm - cy) <= SNAP_MM) {
+          next.yMm = Math.round(cy);
+          hitY.push(((area.maxY - next.yMm) / innerH) * 100);
+          break;
+        }
+      }
+      showGuides({ xPct: hitX, yPct: hitY });
+
+      const cur = layout[d.id];
+      if (!cur || (cur.xMm === next.xMm && cur.yMm === next.yMm)) return;
+      onLayoutChange({ ...layout, [d.id]: { ...cur, ...next } }, true);
+    },
+    [area, innerW, innerH, metrics, layout, onLayoutChange, showGuides]
+  );
+
+  const endDrag = useCallback((e: React.PointerEvent) => {
+    if (drag.current) e.currentTarget.releasePointerCapture?.(e.pointerId);
+    drag.current = null;
+    setDragging(null);
+  }, []);
+
+  /** Arrow keys nudge 1 mm, or 5 mm with shift — finer than any drag. */
+  const onKeyDown = useCallback(
+    (id: ArrangeId) => (e: React.KeyboardEvent) => {
+      if (!layout?.[id]) return;
+      const step = e.shiftKey ? 5 : 1;
+      const moves: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, step],
+        ArrowDown: [0, -step],
+      };
+      const m = moves[e.key];
+      if (!m) return;
+      e.preventDefault();
+      const cur = layout[id];
+      onLayoutChange({
+        ...layout,
+        [id]: { ...cur, ...roundMm({ xMm: cur.xMm + m[0], yMm: cur.yMm + m[1] }) },
+      }, true);
+    },
+    [layout, onLayoutChange]
+  );
+
+  /**
+   * Which pieces cannot be made, and the sentence that says why.
+   *
+   * Two failures, both marked the same way. A piece crossing the moulding has
+   * nowhere to be cut; two pieces closer than a hair leave a wall of wood too
+   * thin to survive. Neither is prevented — the drag stays free, because a
+   * piece sticking to an invisible wall explains nothing — so the mark is the
+   * only thing telling the customer the arrangement will not do.
+   */
+  const computeClashes = useCallback(() => {
+    const bad = new Set<ArrangeId>();
+    const h = interiorRef.current;
+    if (!h) return { bad, reason: null as string | null };
+    const hr = h.getBoundingClientRect();
+    if (hr.width <= 0 || hr.height <= 0) {
+      return { bad, reason: null as string | null };
+    }
+
+    /**
+     * Millimetres for the clearance test, calibrated against the frame.
+     *
+     * Placement deliberately keeps its own basis: seeding, the drag and the
+     * transform form one self-consistent loop, and recalibrating it mid-loop
+     * made pieces bolt across the frame. This read feeds nothing back, so it
+     * can afford to be exact — the frame's outer box is the only element whose
+     * true width is known, and measuring the wall off anything else came out
+     * about 1.5 mm short, which is a quarter of the figure being enforced.
+     */
+    const frame = h.closest("[data-frame-box]") as HTMLElement | null;
+    const fr = frame?.getBoundingClientRect();
+    const pxPerMm = fr && fr.width > 0 && widthMm > 0 ? fr.width / widthMm : 0;
+    if (!fr || pxPerMm <= 0) return { bad, reason: null as string | null };
+
+    /**
+     * A piece's real cut footprint, in board millimetres.
+     *
+     * Read from where the piece actually sits on screen rather than from the
+     * stored layout, so the symbol — which has no stored position, because it
+     * is placed by the lettering controls rather than dragged — is measured
+     * the same way everything else is. The preview draws at true scale now,
+     * so a rect on screen is a rect on the board.
+     */
+    const boxOf = (id: ArrangeId) => {
+      const el = slotRefs.current[id];
+      if (!el) return null;
+      const ar = artOf(el).getBoundingClientRect();
+      if (ar.width <= 0 || ar.height <= 0) return null;
+      const cut = cutSizes?.[id];
+      return {
+        xMm: (ar.left + ar.width / 2 - fr.left) / pxPerMm,
+        yMm: heightMm - (ar.top + ar.height / 2 - fr.top) / pxPerMm,
+        // The drawn artwork stands in for the recess; where the true cut size
+        // is known it wins, because the rim and the transparent margin are not
+        // cut and must not count against the customer.
+        wMm: cut ? cut.wMm : ar.width / pxPerMm,
+        hMm: cut ? cut.hMm : ar.height / pxPerMm,
+      };
+    };
+
+    const RECESSES: ArrangeId[] = ["clay", "vial", "photo"];
+    const boxes = new Map<ArrangeId, ReturnType<typeof boxOf>>();
+    for (const id of [...RECESSES, "symbol" as ArrangeId]) boxes.set(id, boxOf(id));
+
+    let anyOutside = false;
+    for (const id of RECESSES) {
+      const b = boxes.get(id);
+      if (!b || !layout?.[id]) continue;
+      if (outOfBounds(board, { xMm: b.xMm, yMm: b.yMm }, b.wMm / 2, b.hMm / 2)) {
+        bad.add(id);
+        anyOutside = true;
+      }
+    }
+
+    let thinWall = false;
+    for (let i = 0; i < RECESSES.length; i++) {
+      for (let j = i + 1; j < RECESSES.length; j++) {
+        const a = boxes.get(RECESSES[i]);
+        const b = boxes.get(RECESSES[j]);
+        if (!a || !b) continue;
+        // Two pockets need wood standing between them, not merely a gap of
+        // nothing: the wall is what the second cut can blow out.
+        if (overlaps(a, b, MIN_WALL_MM)) {
+          bad.add(RECESSES[i]);
+          bad.add(RECESSES[j]);
+          thinWall = true;
+        }
+      }
+    }
+
+    // The symbol is engraved, so it may sit close to a recess but not over
+    // one — there would be no surface left to burn. It cannot be dragged, so
+    // the fix is to resize it or move the lettering, and the mark says which.
+    let symbolOver = false;
+    const sym = boxes.get("symbol");
+    if (sym) {
+      for (const id of RECESSES) {
+        const b = boxes.get(id);
+        if (!b) continue;
+        if (overlaps(sym, b, MIN_ENGRAVE_CLEARANCE_MM)) {
+          bad.add("symbol");
+          bad.add(id);
+          symbolOver = true;
+        }
+      }
+    }
+
+    const reason = anyOutside
+      ? "The pieces marked in red fall outside the frame — bring them back inside."
+      : symbolOver
+        ? "The symbol marked in red sits over a recess — make it smaller or move the lettering down."
+        : thinWall
+          ? `The pieces marked in red leave less than ${MIN_WALL_MM} mm of wood between them — move them apart a little.`
+          : null;
+
+    return { bad, reason };
+  }, [board, cutSizes, heightMm, layout, widthMm]);
+
+  /**
+   * Clash marks are settled after layout, never during render.
+   *
+   * Measuring lives in the DOM and the mark changes the DOM, so computing
+   * this inline made each pass invalidate the one before it and React gave up
+   * at "maximum update depth". Running it after layout and storing only the
+   * result breaks that circle, and comparing before storing means a stable
+   * arrangement stops re-rendering after one pass.
+   */
+  const [clashState, setClashState] = useState<{ ids: string; warning: string | null }>({
+    ids: "",
+    warning: null,
+  });
+
+  useLayoutEffect(() => {
+    const { bad, reason } = computeClashes();
+    const ids = [...bad].sort().join(",");
+    setClashState((prev) =>
+      prev.ids === ids && prev.warning === reason ? prev : { ids, warning: reason }
+    );
+  });
+
+  const clashes = useMemo(
+    () => new Set((clashState.ids ? clashState.ids.split(",") : []) as ArrangeId[]),
+    [clashState.ids]
+  );
+  const warning = clashState.warning;
+
+  /**
+   * The symbol takes part in collision checks but not in dragging.
+   *
+   * It is positioned by the lettering controls, so it gets a ref so it can be
+   * measured and the red mark so it can be seen, and nothing else.
+   */
+  const symbolRef = useCallback((node: HTMLElement | null) => {
+    slotRefs.current.symbol = node;
+  }, []);
+
+  const symbolProps = useCallback(
+    () => ({
+      ref: symbolRef,
+      "data-clash": clashes.has("symbol") ? ("true" as const) : undefined,
+    }),
+    [clashes, symbolRef]
+  );
+
+  const slotProps = useCallback(
+    (id: ArrangeId) => {
+      const base = {
+        ref: (node: HTMLElement | null) => {
+          slotRefs.current[id] = node;
+        },
+      };
+      const pos = layout?.[id];
+      const nat = natural.current[id];
+      const natX = nat?.xMm ?? pos?.xMm ?? 0;
+      const natY = nat?.yMm ?? pos?.yMm ?? 0;
+      // Offsets are emitted in `--mfb-in`, the unit the artwork itself is
+      // drawn in, so the browser converts millimetres to pixels against the
+      // same container that sizes the frame. No scale is computed here, which
+      // is what stops the placement scale and the measuring scale drifting
+      // apart at any viewport size.
+      const dxIn = pos ? (pos.xMm - natX) / 25.4 : 0;
+      const dyIn = pos ? (natY - pos.yMm) / 25.4 : 0;
+
+      const clash = clashes.has(id);
+      return {
+        ...base,
+        "data-clash": clash ? "true" : undefined,
+        style: {
+          ...(pos?.artWPct && pos?.artHPct
+            ? {
+                ["--clash-x" as string]: `${((100 - pos.artWPct) / 2).toFixed(2)}%`,
+                ["--clash-y" as string]: `${((100 - pos.artHPct) / 2).toFixed(2)}%`,
+              }
+            : {}),
+          // Nothing here changes the slot's box, so the flex row keeps sizing
+          // it and the artwork stays exactly the size it was designed at.
+          ...(pos
+            ? {
+                transform:
+                  `translate3d(calc(var(--mfb-in) * ${dxIn.toFixed(4)}),` +
+                  ` calc(var(--mfb-in) * ${dyIn.toFixed(4)}), 0)`,
+                zIndex: dragging === id ? 6 : 3,
+              }
+            : {}),
+          cursor: dragging === id ? "grabbing" : "grab",
+          touchAction: "none" as const,
+        },
+        tabIndex: 0,
+        role: "button" as const,
+        "aria-label": "Drag to position. Arrow keys nudge one millimetre.",
+        onPointerDown: onPointerDown(id),
+        onPointerMove,
+        onPointerUp: endDrag,
+        onPointerCancel: endDrag,
+        onKeyDown: onKeyDown(id),
+      };
+    },
+    [
+      clashes,
+      dragging,
+      endDrag,
+      naturalVersion,
+      host,
+      innerW,
+      innerH,
+      layout,
+      onKeyDown,
+      onPointerDown,
+      onPointerMove,
+    ]
+  );
+
+  /**
+   * Handlers for the interior itself, as a backstop.
+   *
+   * Where a piece's artwork spills outside its own cell — the clay disc does,
+   * by 16px — a press on the visible rim lands on no slot and reaches no
+   * handler. The interior catches those and starts the drag on whichever
+   * artwork is actually under the cursor. A press inside a slot stops
+   * propagating, so this never runs twice for the same press.
+   */
+  const interiorProps = useMemo(
+    () => ({
+      onPointerDown: (e: React.PointerEvent) => {
+        if ((e.target as HTMLElement).closest("button")) return;
+        const id = pieceAt(e.clientX, e.clientY);
+        if (!id) return;
+        onPointerDown(id)(e);
+      },
+      onPointerMove,
+      onPointerUp: endDrag,
+      onPointerCancel: endDrag,
+    }),
+    [endDrag, onPointerDown, onPointerMove, pieceAt]
+  );
+
+  /** The remove badge belongs on the artwork's corner, not the cell's. */
+  const badgeStyle = useCallback(
+    (id: ArrangeId): React.CSSProperties => {
+      const pos = layout?.[id];
+      if (!pos?.artWPct || !pos?.artHPct) return {};
+      return {
+        top: `calc(${((100 - pos.artHPct) / 2).toFixed(2)}% - 9px)`,
+        right: `calc(${((100 - pos.artWPct) / 2).toFixed(2)}% - 9px)`,
+      };
+    },
+    [layout]
+  );
+
+
+  return {
+    isCustom,
+    interiorRef,
+    slotProps,
+    symbolProps,
+    badgeStyle,
+    beginArrange,
+    reset,
+    warning,
+    dragging,
+    guides,
+    interiorProps,
+  };
+}

@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import dynamic from "next/dynamic";
 import {
   Alex_Brush,
   Allura,
@@ -35,11 +34,7 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 import { CartProvider } from "@/components/CartProvider";
 import { CartDrawer } from "@/components/CartDrawer";
 import { getSession } from "@/lib/account/store";
-
-const ColorStudio =
-  process.env.NODE_ENV === "development"
-    ? dynamic(() => import("@/components/ColorStudio").then((m) => m.ColorStudio))
-    : () => null;
+import { DevColorStudioLoader } from "@/components/DevColorStudioLoader";
 import { SITE_URL } from "@/lib/site";
 
 const barlowCondensed = Barlow_Condensed({
@@ -61,6 +56,7 @@ const permanentMarker = Permanent_Marker({
   weight: ["400"],
   variable: "--font-permanent-marker",
   display: "swap",
+  preload: false,
 });
 
 const ebGaramond = EB_Garamond({
@@ -68,6 +64,7 @@ const ebGaramond = EB_Garamond({
   weight: ["500", "600", "700"],
   variable: "--font-eb-garamond",
   display: "swap",
+  preload: false,
 });
 
 const playfairDisplay = Playfair_Display({
@@ -75,6 +72,7 @@ const playfairDisplay = Playfair_Display({
   weight: ["500", "600", "700"],
   variable: "--font-playfair-display",
   display: "swap",
+  preload: false,
 });
 
 const libreBaskerville = Libre_Baskerville({
@@ -82,6 +80,7 @@ const libreBaskerville = Libre_Baskerville({
   weight: ["400", "700"],
   variable: "--font-libre-baskerville",
   display: "swap",
+  preload: false,
 });
 
 const cinzel = Cinzel({
@@ -89,6 +88,7 @@ const cinzel = Cinzel({
   weight: ["500", "600", "700"],
   variable: "--font-cinzel",
   display: "swap",
+  preload: false,
 });
 
 const montserrat = Montserrat({
@@ -96,6 +96,7 @@ const montserrat = Montserrat({
   weight: ["500", "600", "700"],
   variable: "--font-montserrat",
   display: "swap",
+  preload: false,
 });
 
 const josefinSans = Josefin_Sans({
@@ -103,6 +104,7 @@ const josefinSans = Josefin_Sans({
   weight: ["400", "600", "700"],
   variable: "--font-josefin-sans",
   display: "swap",
+  preload: false,
 });
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -110,6 +112,7 @@ const cormorantGaramond = Cormorant_Garamond({
   weight: ["500", "600", "700"],
   variable: "--font-cormorant-garamond",
   display: "swap",
+  preload: false,
 });
 
 const lora = Lora({
@@ -117,6 +120,7 @@ const lora = Lora({
   weight: ["500", "600", "700"],
   variable: "--font-lora",
   display: "swap",
+  preload: false,
 });
 
 const merriweather = Merriweather({
@@ -124,6 +128,7 @@ const merriweather = Merriweather({
   weight: ["400", "700"],
   variable: "--font-merriweather",
   display: "swap",
+  preload: false,
 });
 
 const bodoniModa = Bodoni_Moda({
@@ -131,6 +136,7 @@ const bodoniModa = Bodoni_Moda({
   weight: ["500", "600", "700"],
   variable: "--font-bodoni-moda",
   display: "swap",
+  preload: false,
 });
 
 const raleway = Raleway({
@@ -138,6 +144,7 @@ const raleway = Raleway({
   weight: ["500", "600", "700"],
   variable: "--font-raleway",
   display: "swap",
+  preload: false,
 });
 
 const poppins = Poppins({
@@ -145,6 +152,7 @@ const poppins = Poppins({
   weight: ["500", "600", "700"],
   variable: "--font-poppins",
   display: "swap",
+  preload: false,
 });
 
 const oswald = Oswald({
@@ -152,6 +160,7 @@ const oswald = Oswald({
   weight: ["500", "600", "700"],
   variable: "--font-oswald",
   display: "swap",
+  preload: false,
 });
 
 const quicksand = Quicksand({
@@ -159,6 +168,7 @@ const quicksand = Quicksand({
   weight: ["500", "600", "700"],
   variable: "--font-quicksand",
   display: "swap",
+  preload: false,
 });
 
 const greatVibes = Great_Vibes({
@@ -166,6 +176,7 @@ const greatVibes = Great_Vibes({
   weight: ["400"],
   variable: "--font-great-vibes",
   display: "swap",
+  preload: false,
 });
 
 const dancingScript = Dancing_Script({
@@ -173,6 +184,7 @@ const dancingScript = Dancing_Script({
   weight: ["600", "700"],
   variable: "--font-dancing-script",
   display: "swap",
+  preload: false,
 });
 
 const alexBrush = Alex_Brush({
@@ -180,6 +192,7 @@ const alexBrush = Alex_Brush({
   weight: ["400"],
   variable: "--font-alex-brush",
   display: "swap",
+  preload: false,
 });
 
 const allura = Allura({
@@ -187,6 +200,7 @@ const allura = Allura({
   weight: ["400"],
   variable: "--font-allura",
   display: "swap",
+  preload: false,
 });
 
 const pacifico = Pacifico({
@@ -194,6 +208,7 @@ const pacifico = Pacifico({
   weight: ["400"],
   variable: "--font-pacifico",
   display: "swap",
+  preload: false,
 });
 
 const sacramento = Sacramento({
@@ -201,6 +216,7 @@ const sacramento = Sacramento({
   weight: ["400"],
   variable: "--font-sacramento",
   display: "swap",
+  preload: false,
 });
 
 const parisienne = Parisienne({
@@ -208,6 +224,7 @@ const parisienne = Parisienne({
   weight: ["400"],
   variable: "--font-parisienne",
   display: "swap",
+  preload: false,
 });
 
 const caveat = Caveat({
@@ -215,6 +232,7 @@ const caveat = Caveat({
   weight: ["600", "700"],
   variable: "--font-caveat",
   display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {
@@ -280,7 +298,7 @@ export default async function RootLayout({
                 {children}
                 <ElasticSideNav />
                 <CartDrawer />
-                <ColorStudio />
+                {process.env.NODE_ENV === "development" && <DevColorStudioLoader />}
               </PawTransitionProvider>
             </CartProvider>
           </SessionProvider>

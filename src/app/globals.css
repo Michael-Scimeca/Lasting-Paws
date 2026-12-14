@@ -1,3 +1,145 @@
+/* Custom Workshop Engraving & Raised-Letter Fonts */
+@font-face {
+  font-family: "LP Barn Horse";
+  src: url("/fonts/custom/bfc-barn-horse.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Summer Break";
+  src: url("/fonts/custom/bfc-summer-break.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Black Sticky";
+  src: url("/fonts/custom/black-sticky.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Butter Creamy";
+  src: url("/fonts/custom/butter-creamy.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Little Moments";
+  src: url("/fonts/custom/ci-little-moments.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Double Caramel Sans";
+  src: url("/fonts/custom/double-caramel-sans.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Double Caramel Script";
+  src: url("/fonts/custom/double-caramel-script.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Raylin";
+  src: url("/fonts/custom/raylin-regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Raylin Bold";
+  src: url("/fonts/custom/raylin-bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Stylish Beautiful";
+  src: url("/fonts/custom/stylish-beautiful.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Sugar Bakery";
+  src: url("/fonts/custom/sugar-bakery-alt.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Summer Dance";
+  src: url("/fonts/custom/summer-dance.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Summer Dance Alt";
+  src: url("/fonts/custom/summer-dance-alt.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Sweet Cupcake";
+  src: url("/fonts/custom/sweet-cupcake-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Sweet Daisy";
+  src: url("/fonts/custom/sweet-daisy.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Sweet Daisy Slant";
+  src: url("/fonts/custom/sweet-daisy-slant.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Sweet Daisy Smooth";
+  src: url("/fonts/custom/sweet-daisy-smooth.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Thick";
+  src: url("/fonts/custom/thick.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Thick Condensed";
+  src: url("/fonts/custom/thick-condensed.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LP Craftblock";
+  src: url("/fonts/custom/craftblock.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #1F2321;
   --header-bg: #1F2321;
@@ -122,6 +264,23 @@ body {
 img {
   max-width: 100%;
   display: block;
+}
+
+/* External SVG engraving symbols (dog breeds + clipart) rendered via CSS mask
+ * so they inherit currentColor for true laser-burn wood tinting. Wrapped in
+ * :where() for zero specificity so caller classNames override width/height. */
+:where(.lp-symbol-mask) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  flex-shrink: 0;
 }
 
 .blob-mask-wrap {
@@ -12484,14 +12643,28 @@ h1, h2, h3, .card h3, .btn, .eyebrow {
    404 NOT FOUND & ERROR PAGE (Centered, Transparent Ground)
    ========================================================================== */
 .notfound-sec {
-  padding: 56px 0 112px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+  box-sizing: border-box;
   background: transparent;
+}
+
+.notfound-sec > .wrap {
+  width: 100%;
 }
 
 .notfound-center {
   max-width: 780px;
   margin: 0 auto;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   background: transparent;
 }
 
@@ -20233,4 +20406,372 @@ select:not([multiple]) {
   display: flex;
   gap: 8px;
   margin-top: 10px;
+}
+
+/* ---------- internal · depth options comparison ---------- */
+.lp-depth-controls {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.lp-depth-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-bg-soft);
+}
+
+.lp-depth-hint {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.lp-depth-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 26px;
+  margin-top: 22px;
+}
+
+.lp-depth-card h3 {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+}
+
+.lp-depth-stage {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: #1c1f1e url("/images/wrap-papers/wrap-05-charcoal-woodgrain.jpg") center / cover;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.lp-depth-three {
+  aspect-ratio: 4 / 5;
+  display: block;
+}
+
+.lp-depth-case {
+  width: 78%;
+  transition: transform 120ms ease-out;
+}
+
+.lp-depth-backer {
+  position: relative;
+  aspect-ratio: 203 / 254;
+  transform-style: inherit;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  border: 10px solid #5b3a22;
+}
+
+.lp-depth-grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lp-depth-engraving {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  text-align: center;
+  color: #4a3320;
+  pointer-events: none;
+}
+
+.lp-depth-engraving strong {
+  display: block;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2.1cqw;
+  font-size: clamp(1.1rem, 2.6vw, 1.7rem);
+  line-height: 1;
+}
+
+.lp-depth-engraving span {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(0.42rem, 0.95vw, 0.62rem);
+  letter-spacing: 0.1em;
+  color: #5c422c;
+}
+
+.lp-depth-layer {
+  position: absolute;
+  overflow: hidden;
+}
+
+.lp-depth-layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lp-depth-blurb {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.lp-depth-cost {
+  margin: 6px 0 0;
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--on-bg-soft);
+}
+
+.lp-depth-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 0.8rem;
+  color: var(--on-bg-soft);
+}
+
+/* Dedicated 1:1 mm print isolation when printing the Wax Seal Brand Sheet */
+@media print {
+  body.lp-printing-wax-seals header,
+  body.lp-printing-wax-seals footer,
+  body.lp-printing-wax-seals .lp-ce-fab-bar,
+  body.lp-printing-wax-seals .lp-ce-panel,
+  body.lp-printing-wax-seals .hero,
+  body.lp-printing-wax-seals main > section:not(#wax-seals) {
+    display: none !important;
+  }
+}
+
+/* ---------- admin · layout & cut list ---------- */
+.lp-lay-split {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(340px, 1fr);
+  gap: 28px;
+  margin-top: 18px;
+  align-items: start;
+}
+
+.lp-lay-stage {
+  position: sticky;
+  top: 20px;
+}
+
+.lp-lay-piece {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+}
+
+.lp-lay-board {
+  position: absolute;
+  inset: 0;
+  background: #e8d3ab url("/images/engraving-blanks/grain-birch.jpg") center / 180% auto;
+  touch-action: none;
+}
+
+/* The frame border, drawn so an operator can see what is unusable. */
+.lp-lay-safe {
+  position: absolute;
+  border: 1px dashed rgba(90, 60, 24, 0.5);
+  pointer-events: none;
+}
+
+.lp-lay-el {
+  position: absolute;
+  cursor: grab;
+  border: 1.5px solid rgba(120, 70, 24, 0.85);
+  background: rgba(255, 252, 245, 0.5);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+
+.lp-lay-el:active {
+  cursor: grabbing;
+}
+
+.lp-lay-el.is-round {
+  border-radius: 50%;
+}
+
+.lp-lay-el.is-selected {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 2px rgba(184, 146, 74, 0.35);
+}
+
+.lp-lay-el:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+/* Each operation reads differently: pockets filled, through-cuts open, engraving dashed. */
+.lp-lay-clay { background: rgba(240, 236, 228, 0.78); }
+.lp-lay-vial { background: rgba(196, 164, 120, 0.6); }
+.lp-lay-photo { background: rgba(60, 50, 40, 0.28); border-style: solid; }
+.lp-lay-collar { background: rgba(169, 100, 58, 0.5); }
+.lp-lay-text { background: transparent; border-style: dashed; }
+
+.lp-lay-tag {
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  color: #4a3320;
+  background: rgba(255, 250, 240, 0.78);
+  padding: 1px 4px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.lp-lay-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  margin-top: 8px;
+}
+
+.lp-lay-table th,
+.lp-lay-table td {
+  text-align: left;
+  padding: 5px 7px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lp-lay-table th {
+  font-size: 0.68rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--on-bg-soft);
+}
+
+.lp-lay-size {
+  display: grid;
+  /* label · width · height · depth · remove. A circle has no separate height
+     input, so the remove button is pinned to the last column explicitly rather
+     than auto-placed, or it would sit one column left on those rows. */
+  grid-template-columns: 1fr 64px 64px 56px;
+  gap: 6px;
+  align-items: center;
+  margin-top: 5px;
+  font-size: 0.78rem;
+}
+
+.lp-lay-del {
+  grid-column: 5;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-dim, #9a9088);
+  font-size: 0.95rem;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.lp-lay-del:hover,
+.lp-lay-del:focus-visible {
+  background: #5c1f1a;
+  border-color: #7d2a22;
+  color: #ffd9d2;
+}
+
+.lp-lay-restore {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.lp-lay-restore-label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim, #9a9088);
+}
+
+.lp-lay-restore-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lp-lay-size input {
+  padding: 4px 6px;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 900px) {
+  .lp-lay-split {
+    grid-template-columns: 1fr;
+  }
+  .lp-lay-stage {
+    position: static;
+  }
+}
+
+
+/* Remove badge, pinned to the top-right of each piece on the board. It stays
+   faint until the piece is hovered so five × marks don't compete with the
+   layout itself, which is the thing being judged. */
+.lp-lay-elDel {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid rgba(40, 22, 10, 0.5);
+  border-radius: 50%;
+  background: #f3e6d2;
+  color: #5c3a1c;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.13s ease, transform 0.13s ease, background 0.13s ease, color 0.13s ease;
+}
+
+.lp-lay-el:hover .lp-lay-elDel,
+.lp-lay-el:focus-within .lp-lay-elDel,
+.lp-lay-el.is-selected .lp-lay-elDel {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.lp-lay-elDel:hover,
+.lp-lay-elDel:focus-visible {
+  background: #7d2a22;
+  border-color: #9c3a30;
+  color: #ffe4de;
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+/* A circle's bounding-box corner is empty space, so the badge would hang off
+   the rim diagonally. The 45° point of a circle sits about 14.6% in from the
+   corner on both axes; pulling it in by that much lands it on the edge. */
+.lp-lay-el.is-round .lp-lay-elDel {
+  top: calc(14.6% - 9px);
+  right: calc(14.6% - 9px);
 }

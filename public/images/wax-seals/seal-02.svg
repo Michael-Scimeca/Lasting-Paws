@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="30mm" viewBox="0 0 400 400" role="img" aria-label="Lasting Paws Botanical Olive Wreath Wax Seal">
+  <defs>
+    <radialGradient id="lp-seal-02-wax-waxBase" cx="36%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#F2DA9B" />
+      <stop offset="34%" stop-color="#CFA558" />
+      <stop offset="74%" stop-color="#A67C32" />
+      <stop offset="100%" stop-color="#6B4A16" />
+    </radialGradient>
+    <radialGradient id="lp-seal-02-wax-well" cx="44%" cy="40%" r="64%">
+      <stop offset="0%" stop-color="#E7C87D" />
+      <stop offset="58%" stop-color="#C19648" />
+      <stop offset="100%" stop-color="#8B6321" />
+    </radialGradient>
+    <linearGradient id="lp-seal-02-wax-rimSheen" x1="15%" y1="12%" x2="88%" y2="88%">
+      <stop offset="0%" stop-color="#FFF2CC" stop-opacity="0.72" />
+      <stop offset="45%" stop-color="#C89E4F" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#3E2809" stop-opacity="0.65" />
+    </linearGradient>
+    <filter id="lp-seal-02-wax-drop" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0D0A06" flood-opacity="0.52" />
+    </filter>
+  </defs>
+
+  <!-- Organic hand-poured antique gold molten wax perimeter -->
+  <g filter="url(#lp-seal-02-wax-drop)">
+    <path d="M 370.63 188.84 Q 371.74 200.00 372.22 211.37 Q 372.70 222.74 371.54 234.19 Q 370.38 245.65 366.32 256.43 Q 362.26 267.21 355.01 276.26 Q 347.76 285.31 338.52 292.25 Q 329.28 299.20 319.99 304.95 Q 310.71 310.71 302.67 317.02 Q 294.63 323.33 287.59 331.42 Q 280.55 339.52 273.07 348.94 Q 265.59 358.35 256.33 367.01 Q 247.07 375.67 235.83 381.22 Q 224.59 386.76 212.29 388.05 Q 200.00 389.35 187.84 387.01 Q 175.69 384.67 164.29 380.24 Q 152.89 375.82 142.23 370.50 Q 131.58 365.19 121.59 359.15 Q 111.60 353.11 102.61 345.87 Q 93.62 338.63 86.18 329.95 Q 78.74 321.26 73.02 311.55 Q 67.30 301.83 62.85 291.79 Q 58.39 281.76 54.54 271.80 Q 50.68 261.85 47.27 251.84 Q 43.86 241.84 41.52 231.50 Q 39.18 221.17 38.68 210.59 Q 38.18 200.00 39.56 189.53 Q 40.93 179.06 43.22 168.83 Q 45.50 158.60 47.48 148.12 Q 49.46 137.64 50.88 126.18 Q 52.30 114.73 54.35 102.27 Q 56.39 89.81 60.95 77.66 Q 65.51 65.51 73.73 55.83 Q 81.95 46.16 93.35 40.59 Q 104.75 35.02 117.56 33.46 Q 130.38 31.91 142.86 32.62 Q 155.34 33.33 166.81 34.16 Q 178.28 34.99 189.14 34.95 Q 200.00 34.91 210.91 34.61 Q 221.81 34.32 232.86 35.23 Q 243.91 36.14 254.60 39.25 Q 265.30 42.36 275.16 47.55 Q 285.02 52.75 294.04 59.22 Q 303.06 65.69 311.54 72.83 Q 320.03 79.97 327.99 87.83 Q 335.95 95.68 342.83 104.62 Q 349.71 113.56 354.79 123.67 Q 359.87 133.78 362.97 144.64 Q 366.07 155.50 367.80 166.59 Q 369.53 177.68 370.63 188.84 Z" fill="url(#lp-seal-02-wax-waxBase)" />
+    <path d="M 370.63 188.84 Q 371.74 200.00 372.22 211.37 Q 372.70 222.74 371.54 234.19 Q 370.38 245.65 366.32 256.43 Q 362.26 267.21 355.01 276.26 Q 347.76 285.31 338.52 292.25 Q 329.28 299.20 319.99 304.95 Q 310.71 310.71 302.67 317.02 Q 294.63 323.33 287.59 331.42 Q 280.55 339.52 273.07 348.94 Q 265.59 358.35 256.33 367.01 Q 247.07 375.67 235.83 381.22 Q 224.59 386.76 212.29 388.05 Q 200.00 389.35 187.84 387.01 Q 175.69 384.67 164.29 380.24 Q 152.89 375.82 142.23 370.50 Q 131.58 365.19 121.59 359.15 Q 111.60 353.11 102.61 345.87 Q 93.62 338.63 86.18 329.95 Q 78.74 321.26 73.02 311.55 Q 67.30 301.83 62.85 291.79 Q 58.39 281.76 54.54 271.80 Q 50.68 261.85 47.27 251.84 Q 43.86 241.84 41.52 231.50 Q 39.18 221.17 38.68 210.59 Q 38.18 200.00 39.56 189.53 Q 40.93 179.06 43.22 168.83 Q 45.50 158.60 47.48 148.12 Q 49.46 137.64 50.88 126.18 Q 52.30 114.73 54.35 102.27 Q 56.39 89.81 60.95 77.66 Q 65.51 65.51 73.73 55.83 Q 81.95 46.16 93.35 40.59 Q 104.75 35.02 117.56 33.46 Q 130.38 31.91 142.86 32.62 Q 155.34 33.33 166.81 34.16 Q 178.28 34.99 189.14 34.95 Q 200.00 34.91 210.91 34.61 Q 221.81 34.32 232.86 35.23 Q 243.91 36.14 254.60 39.25 Q 265.30 42.36 275.16 47.55 Q 285.02 52.75 294.04 59.22 Q 303.06 65.69 311.54 72.83 Q 320.03 79.97 327.99 87.83 Q 335.95 95.68 342.83 104.62 Q 349.71 113.56 354.79 123.67 Q 359.87 133.78 362.97 144.64 Q 366.07 155.50 367.80 166.59 Q 369.53 177.68 370.63 188.84 Z" fill="none" stroke="url(#lp-seal-02-wax-rimSheen)" stroke-width="5" />
+  </g>
+
+  <!-- Recessed stamp well -->
+  <circle cx="200" cy="200" r="142" fill="url(#lp-seal-02-wax-well)" stroke="#6B4915" stroke-width="3" opacity="0.96" />
+  <circle cx="200" cy="200" r="139" fill="none" stroke="#FCE9B8" stroke-width="1.6" opacity="0.45" />
+
+  <!-- Subtle highlight offset (emboss bottom-right catch light) -->
+  <g transform="translate(1.8, 1.8)" opacity="0.42">
+    
+        <circle cx="200" cy="200" r="128" fill="none" stroke="#FCE8B2" stroke-width="4" />
+        <path d="M 198 302 A 102 102 0 0 1 134 120" fill="none" stroke="#FCE8B2" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M 202 302 A 102 102 0 0 0 266 120" fill="none" stroke="#FCE8B2" stroke-width="3.2" stroke-linecap="round" />
+        <ellipse cx="289.0" cy="269.6" rx="12" ry="4.8" transform="rotate(-4.0 289.0 269.6)" fill="#FCE8B2" />
+<ellipse cx="272.5" cy="256.6" rx="10.5" ry="4.4" transform="rotate(76.0 272.5 256.6)" fill="#FCE8B2" />
+<ellipse cx="111.0" cy="269.6" rx="12" ry="4.8" transform="rotate(184.0 111.0 269.6)" fill="#FCE8B2" />
+<ellipse cx="127.5" cy="256.6" rx="10.5" ry="4.4" transform="rotate(104.0 127.5 256.6)" fill="#FCE8B2" />
+<ellipse cx="263.2" cy="293.7" rx="12" ry="4.8" transform="rotate(14.0 263.2 293.7)" fill="#FCE8B2" />
+<ellipse cx="251.4" cy="276.3" rx="10.5" ry="4.4" transform="rotate(94.0 251.4 276.3)" fill="#FCE8B2" />
+<ellipse cx="136.8" cy="293.7" rx="12" ry="4.8" transform="rotate(166.0 136.8 293.7)" fill="#FCE8B2" />
+<ellipse cx="148.6" cy="276.3" rx="10.5" ry="4.4" transform="rotate(86.0 148.6 276.3)" fill="#FCE8B2" />
+<ellipse cx="231.1" cy="308.6" rx="12" ry="4.8" transform="rotate(32.0 231.1 308.6)" fill="#FCE8B2" />
+<ellipse cx="225.4" cy="288.4" rx="10.5" ry="4.4" transform="rotate(112.0 225.4 288.4)" fill="#FCE8B2" />
+<ellipse cx="168.9" cy="308.6" rx="12" ry="4.8" transform="rotate(148.0 168.9 308.6)" fill="#FCE8B2" />
+<ellipse cx="174.6" cy="288.4" rx="10.5" ry="4.4" transform="rotate(68.0 174.6 288.4)" fill="#FCE8B2" />
+<ellipse cx="196.1" cy="312.9" rx="12" ry="4.8" transform="rotate(50.0 196.1 312.9)" fill="#FCE8B2" />
+<ellipse cx="196.8" cy="291.9" rx="10.5" ry="4.4" transform="rotate(130.0 196.8 291.9)" fill="#FCE8B2" />
+<ellipse cx="203.9" cy="312.9" rx="12" ry="4.8" transform="rotate(130.0 203.9 312.9)" fill="#FCE8B2" />
+<ellipse cx="203.2" cy="291.9" rx="10.5" ry="4.4" transform="rotate(50.0 203.2 291.9)" fill="#FCE8B2" />
+<ellipse cx="161.4" cy="306.2" rx="12" ry="4.8" transform="rotate(68.0 161.4 306.2)" fill="#FCE8B2" />
+<ellipse cx="168.5" cy="286.5" rx="10.5" ry="4.4" transform="rotate(148.0 168.5 286.5)" fill="#FCE8B2" />
+<ellipse cx="238.6" cy="306.2" rx="12" ry="4.8" transform="rotate(112.0 238.6 306.2)" fill="#FCE8B2" />
+<ellipse cx="231.5" cy="286.5" rx="10.5" ry="4.4" transform="rotate(32.0 231.5 286.5)" fill="#FCE8B2" />
+<ellipse cx="130.4" cy="289.0" rx="12" ry="4.8" transform="rotate(86.0 130.4 289.0)" fill="#FCE8B2" />
+<ellipse cx="143.4" cy="272.5" rx="10.5" ry="4.4" transform="rotate(166.0 143.4 272.5)" fill="#FCE8B2" />
+<ellipse cx="269.6" cy="289.0" rx="12" ry="4.8" transform="rotate(94.0 269.6 289.0)" fill="#FCE8B2" />
+<ellipse cx="256.6" cy="272.5" rx="10.5" ry="4.4" transform="rotate(14.0 256.6 272.5)" fill="#FCE8B2" />
+<ellipse cx="106.3" cy="263.2" rx="12" ry="4.8" transform="rotate(104.0 106.3 263.2)" fill="#FCE8B2" />
+<ellipse cx="123.7" cy="251.4" rx="10.5" ry="4.4" transform="rotate(184.0 123.7 251.4)" fill="#FCE8B2" />
+<ellipse cx="293.7" cy="263.2" rx="12" ry="4.8" transform="rotate(76.0 293.7 263.2)" fill="#FCE8B2" />
+<ellipse cx="276.3" cy="251.4" rx="10.5" ry="4.4" transform="rotate(-4.0 276.3 251.4)" fill="#FCE8B2" />
+        <circle cx="200" cy="303" r="5" fill="#FCE8B2" />
+        <path d="M 184 313 Q 200 301 216 313" fill="none" stroke="#FCE8B2" stroke-width="2.6" stroke-linecap="round" />
+        
+    <g transform="translate(200, 204) scale(1.06)" fill="#FCE8B2">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+      
+  </g>
+
+  <!-- Deep stamped antique bronze crest -->
+  <g>
+    
+        <circle cx="200" cy="200" r="128" fill="none" stroke="#4F330C" stroke-width="4" />
+        <path d="M 198 302 A 102 102 0 0 1 134 120" fill="none" stroke="#4F330C" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M 202 302 A 102 102 0 0 0 266 120" fill="none" stroke="#4F330C" stroke-width="3.2" stroke-linecap="round" />
+        <ellipse cx="289.0" cy="269.6" rx="12" ry="4.8" transform="rotate(-4.0 289.0 269.6)" fill="#4F330C" />
+<ellipse cx="272.5" cy="256.6" rx="10.5" ry="4.4" transform="rotate(76.0 272.5 256.6)" fill="#4F330C" />
+<ellipse cx="111.0" cy="269.6" rx="12" ry="4.8" transform="rotate(184.0 111.0 269.6)" fill="#4F330C" />
+<ellipse cx="127.5" cy="256.6" rx="10.5" ry="4.4" transform="rotate(104.0 127.5 256.6)" fill="#4F330C" />
+<ellipse cx="263.2" cy="293.7" rx="12" ry="4.8" transform="rotate(14.0 263.2 293.7)" fill="#4F330C" />
+<ellipse cx="251.4" cy="276.3" rx="10.5" ry="4.4" transform="rotate(94.0 251.4 276.3)" fill="#4F330C" />
+<ellipse cx="136.8" cy="293.7" rx="12" ry="4.8" transform="rotate(166.0 136.8 293.7)" fill="#4F330C" />
+<ellipse cx="148.6" cy="276.3" rx="10.5" ry="4.4" transform="rotate(86.0 148.6 276.3)" fill="#4F330C" />
+<ellipse cx="231.1" cy="308.6" rx="12" ry="4.8" transform="rotate(32.0 231.1 308.6)" fill="#4F330C" />
+<ellipse cx="225.4" cy="288.4" rx="10.5" ry="4.4" transform="rotate(112.0 225.4 288.4)" fill="#4F330C" />
+<ellipse cx="168.9" cy="308.6" rx="12" ry="4.8" transform="rotate(148.0 168.9 308.6)" fill="#4F330C" />
+<ellipse cx="174.6" cy="288.4" rx="10.5" ry="4.4" transform="rotate(68.0 174.6 288.4)" fill="#4F330C" />
+<ellipse cx="196.1" cy="312.9" rx="12" ry="4.8" transform="rotate(50.0 196.1 312.9)" fill="#4F330C" />
+<ellipse cx="196.8" cy="291.9" rx="10.5" ry="4.4" transform="rotate(130.0 196.8 291.9)" fill="#4F330C" />
+<ellipse cx="203.9" cy="312.9" rx="12" ry="4.8" transform="rotate(130.0 203.9 312.9)" fill="#4F330C" />
+<ellipse cx="203.2" cy="291.9" rx="10.5" ry="4.4" transform="rotate(50.0 203.2 291.9)" fill="#4F330C" />
+<ellipse cx="161.4" cy="306.2" rx="12" ry="4.8" transform="rotate(68.0 161.4 306.2)" fill="#4F330C" />
+<ellipse cx="168.5" cy="286.5" rx="10.5" ry="4.4" transform="rotate(148.0 168.5 286.5)" fill="#4F330C" />
+<ellipse cx="238.6" cy="306.2" rx="12" ry="4.8" transform="rotate(112.0 238.6 306.2)" fill="#4F330C" />
+<ellipse cx="231.5" cy="286.5" rx="10.5" ry="4.4" transform="rotate(32.0 231.5 286.5)" fill="#4F330C" />
+<ellipse cx="130.4" cy="289.0" rx="12" ry="4.8" transform="rotate(86.0 130.4 289.0)" fill="#4F330C" />
+<ellipse cx="143.4" cy="272.5" rx="10.5" ry="4.4" transform="rotate(166.0 143.4 272.5)" fill="#4F330C" />
+<ellipse cx="269.6" cy="289.0" rx="12" ry="4.8" transform="rotate(94.0 269.6 289.0)" fill="#4F330C" />
+<ellipse cx="256.6" cy="272.5" rx="10.5" ry="4.4" transform="rotate(14.0 256.6 272.5)" fill="#4F330C" />
+<ellipse cx="106.3" cy="263.2" rx="12" ry="4.8" transform="rotate(104.0 106.3 263.2)" fill="#4F330C" />
+<ellipse cx="123.7" cy="251.4" rx="10.5" ry="4.4" transform="rotate(184.0 123.7 251.4)" fill="#4F330C" />
+<ellipse cx="293.7" cy="263.2" rx="12" ry="4.8" transform="rotate(76.0 293.7 263.2)" fill="#4F330C" />
+<ellipse cx="276.3" cy="251.4" rx="10.5" ry="4.4" transform="rotate(-4.0 276.3 251.4)" fill="#4F330C" />
+        <circle cx="200" cy="303" r="5" fill="#4F330C" />
+        <path d="M 184 313 Q 200 301 216 313" fill="none" stroke="#4F330C" stroke-width="2.6" stroke-linecap="round" />
+        
+    <g transform="translate(200, 204) scale(1.06)" fill="#4F330C">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+      
+  </g>
+</svg>

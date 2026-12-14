@@ -202,6 +202,24 @@
   color: #1f2321;
 }
 
+.labelTextInput {
+  width: 100%;
+  margin-top: 2px;
+  padding: 8px 10px;
+  background: #1b1f1d;
+  border: 1px solid #383e39;
+  border-radius: 0;
+  color: #ede4d6;
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  box-sizing: border-box;
+}
+
+.labelTextInput:focus {
+  outline: none;
+  border-color: #b8924a;
+}
+
 .paperRow {
   display: flex;
   flex-wrap: wrap;
@@ -254,4 +272,78 @@
 .sliderRow input[type="range"] {
   width: 100%;
   accent-color: #b8924a;
+}
+
+/* ---------------------------------------------------------------------------
+   Wax seal picker.
+
+   Ten seals were designed but the studio only ever pressed #07. The swatches
+   show each die's own artwork rather than a colour chip or a name, because the
+   choice is entirely about the stamped relief — a list of names tells you
+   nothing about what the wax will look like.
+--------------------------------------------------------------------------- */
+
+.sealPicker {
+  margin-top: 10px;
+}
+
+.ctrlSubLabel {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(226, 214, 198, 0.62);
+}
+
+.sealRow {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.sealSwatch {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 3px;
+  cursor: pointer;
+  background: rgba(22, 19, 16, 0.55);
+  border: 1px solid rgba(214, 180, 126, 0.22);
+  border-radius: 50%;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.sealSwatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.sealSwatch:hover {
+  border-color: rgba(214, 180, 126, 0.6);
+  transform: translateY(-1px);
+}
+
+.sealSwatchActive {
+  border-color: #d6b47e;
+  background: rgba(214, 180, 126, 0.16);
+  box-shadow: 0 0 0 2px rgba(214, 180, 126, 0.28);
+}
+
+/* The official seal stays marked, so picking another is a deliberate departure
+   from the brand default rather than an accident. */
+.sealOfficial {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 13px;
+  height: 13px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #d6b47e;
+  color: #241a0e;
+  font-size: 8px;
+  line-height: 1;
 }

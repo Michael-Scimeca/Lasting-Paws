@@ -95,11 +95,21 @@
   background-position: center;
   background-repeat: no-repeat;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 50px 58px 40px 44px;
   box-sizing: border-box;
+}
+
+.stage img {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
 }
 
 .frameScaler {
@@ -191,11 +201,19 @@
   color: var(--yellow);
 }
 
-.stageScaleBtn {
+.stageBottomRight {
   position: absolute;
   right: 12px;
   bottom: 10px;
   z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.stageScaleBtn {
   appearance: none;
   padding: 5px 11px;
   background: rgba(25, 29, 27, 0.92);
@@ -221,81 +239,102 @@
   color: var(--yellow);
 }
 
-.stageScaleBtn {
+.stageDepthControls {
   position: absolute;
-  right: 12px;
+  left: 12px;
   bottom: 10px;
   z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stageMiniBtn {
   appearance: none;
-  padding: 5px 11px;
+  padding: 5px 10px;
   background: rgba(25, 29, 27, 0.92);
   border: 1px solid rgba(237, 228, 214, 0.34);
   border-radius: 0;
   color: var(--ink);
   font-family: var(--display);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  transition: border-color 140ms ease, color 140ms ease;
 }
 
-.stageScaleBtn:hover {
+.stageMiniBtn:hover {
   border-color: var(--yellow);
   color: var(--yellow);
 }
 
-.stageScaleBtnActive {
-  border-color: rgba(184, 146, 74, 0.75);
+.stageMiniBtnActive {
+  border-color: rgba(184, 146, 74, 0.78);
   color: var(--yellow);
 }
 
-/* True-ratio wood shadow-box outer frame molding */
+.frameTiltWrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* True-ratio solid wood gallery / shadow-box outer frame molding
+ * Rendered via 9-slice CSS border-image from real photographed stepped wood
+ * frames so 45° mitred corners stay razor-sharp at every physical aspect ratio. */
 .frameWoodBox {
   position: relative;
   width: 100%;
   height: 100%;
-  padding: 16px;
+  padding: 0;
+  /* Real 0.75" gallery moulding stock, so the border keeps its true
+     thickness instead of a fixed 20px that lied at every frame size. */
+  border: calc(0.75 * var(--mfb-in)) solid transparent;
   box-sizing: border-box;
+  background: transparent;
   box-shadow:
     0 20px 38px rgba(0, 0, 0, 0.62),
-    0 6px 14px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 226, 190, 0.22),
-    inset 0 -2px 3px rgba(12, 6, 2, 0.6);
-  container-type: inline-size;
+    0 6px 14px rgba(0, 0, 0, 0.45);
 }
 
-/* Outer Frame Wood Moldings (studio wood grain + blend-mode stains, zero parent filter!) */
+/* Outer Frame Wood Moldings — 4 standard buyable gallery wood profiles */
 .frameWoodWalnut {
-  background-image: url("/images/engraving-blanks/grain-walnut.jpg");
-  background-size: cover;
-  background-position: center;
+  border-width: 20px;
+  border-image-source: url("/images/frame-builder/outer-frame-walnut.png");
+  border-image-slice: 44;
+  border-image-repeat: stretch;
 }
 
 .frameWoodCharcoal {
-  background-image:
-    linear-gradient(140deg, rgba(36, 40, 38, 0.86), rgba(18, 20, 19, 0.92)),
-    url("/images/engraving-blanks/grain-birch.jpg");
-  background-size: cover;
-  background-position: center;
-  background-blend-mode: multiply, normal;
+  border-width: 20px;
+  border-image-source: url("/images/frame-builder/outer-frame-charcoal.png");
+  border-image-slice: 44;
+  border-image-repeat: stretch;
   box-shadow:
     0 20px 38px rgba(0, 0, 0, 0.68),
-    0 6px 14px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.72);
+    0 6px 14px rgba(0, 0, 0, 0.48);
 }
 
 .frameWoodBirch {
-  background-image: url("/images/engraving-blanks/grain-birch.jpg");
-  background-size: cover;
-  background-position: center;
+  border-width: 15px;
+  border-image-source: url("/images/frame-builder/outer-frame-birch.png");
+  border-image-slice: 31;
+  border-image-repeat: stretch;
   box-shadow:
     0 20px 38px rgba(0, 0, 0, 0.56),
-    0 6px 14px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 252, 240, 0.52),
-    inset 0 -2px 3px rgba(92, 62, 32, 0.42);
+    0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.frameWoodMaple {
+  border-width: 20px;
+  border-image-source: url("/images/frame-builder/outer-frame-maple.png");
+  border-image-slice: 44;
+  border-image-repeat: stretch;
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.54),
+    0 6px 14px rgba(0, 0, 0, 0.38);
 }
 
 .frameWoodOak {
@@ -543,14 +582,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 5.5% 5.5%;
-  gap: 3.5%;
+  /* Fixed 0.25" rabbet margin. A bigger frame gains margin, not bigger guts. */
+  padding: calc(0.25 * var(--mfb-in));
+  gap: calc(0.3 * var(--mfb-in));
   box-sizing: border-box;
 }
 
 .interiorCompact {
   justify-content: center;
-  gap: 6%;
+  gap: calc(0.5 * var(--mfb-in));
 }
 
 /* Top Display Row (Clay, Vial, Photo) */
@@ -560,8 +600,13 @@
   min-height: 0;
   display: flex;
   align-items: center;
-  justify-content: space-evenly;
-  gap: 4%;
+  justify-content: center;
+  gap: calc(0.3 * var(--mfb-in));
+  /* --mfb-fit is 1 whenever the real inserts fit the real opening. It only
+     drops below 1 when the chosen contents genuinely do not fit, and the UI
+     says so out loud rather than quietly shrinking everything. */
+  transform: scale(var(--mfb-fit, 1));
+  transition: transform 220ms ease;
 }
 
 .topRowSwapped {
@@ -579,49 +624,63 @@
 }
 
 .slotClay {
-  flex: 0 1 44%;
+  flex: 0 0 auto;
   max-height: 100%;
 }
 
 .slotClaySolo {
-  flex: 0 1 62%;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .slotClayTriple {
-  flex: 0 1 35%;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .slotPhoto {
-  flex: 0 1 46%;
+  flex: 0 0 auto;
   max-height: 100%;
 }
 
 .slotPhotoSolo {
-  flex: 0 1 62%;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .slotPhotoTriple {
-  flex: 0 1 38%;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .slotVial {
-  flex: 0 0 16%;
-  max-height: 92%;
+  flex: 0 0 auto;
+  max-height: 100%;
+}
+
+.slotVialTwineBox {
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .slotVialSolo {
-  flex: 0 0 28%;
-  max-height: 96%;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
+}
+
+.slotVialSolo.slotVialTwineBox {
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 /* Routed Circular Clay Paw Recess (container-sized to actual wood frame width) */
 .clayRecess {
   position: relative;
-  width: 100%;
-  max-width: 36cqw;
+  width: calc((var(--mfb-clay-d, 3.75) + 0.14) * var(--mfb-in));
+  max-width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
-  padding: 3.2%;
+  padding: calc(0.07 * var(--mfb-in));
   box-sizing: border-box;
   background: radial-gradient(circle at 60% 60%,
       rgba(255, 255, 255, 0.08),
@@ -636,11 +695,13 @@
 }
 
 .slotClaySolo .clayRecess {
-  max-width: 46cqw;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .slotClayTriple .clayRecess {
-  max-width: 31cqw;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .clayDiscImg {
@@ -654,8 +715,8 @@
 
 /* Alternative: Laser-Engraved Ink Paw Mode */
 .inkPawDisc {
-  width: 100%;
-  max-width: 32cqw;
+  width: calc(3.2 * var(--mfb-in));
+  max-width: 100%;
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
@@ -681,65 +742,165 @@
 /* Laser-Cut Bottle-Shaped Recessed Pocket for Corked Glass Fur Vial (true transparent PNG cutout) */
 .vialPocket {
   position: relative;
-  width: 100%;
-  max-width: 14cqw;
+  width: calc(0.87 * var(--mfb-in));
+  max-width: 100%;
   aspect-ratio: 273 / 760;
   background: transparent;
 }
 
 .slotVialSolo .vialPocket {
-  max-width: 21cqw;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
+}
+
+.vialCastShadow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  z-index: 1;
+}
+
+.vialCausticGlow {
+  position: absolute;
+  left: -26%;
+  bottom: -4%;
+  width: 68%;
+  height: 22%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+}
+
+.vialKerfCavity {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  z-index: 2;
+  opacity: 0.92;
+  transform: translate(1.5px, -1.5px) scale(1.06, 1.028);
+  filter: brightness(0) drop-shadow(0 0 1px rgba(14, 6, 2, 0.9));
 }
 
 .vialImg {
+  position: relative;
+  z-index: 3;
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
   pointer-events: none;
   user-select: none;
-  /* Crisp laser-cut wood bevel gleam along bottom lip & subtle recessed shadow */
-  filter:
-    drop-shadow(0 1px 0 rgba(255, 242, 220, 0.28))
-    drop-shadow(0 -1px 1px rgba(16, 8, 3, 0.48))
-    drop-shadow(0 2px 4px rgba(16, 8, 3, 0.32));
+  transform: translateX(3px);
+  filter: drop-shadow(0 1px 0 rgba(255, 242, 220, 0.28));
+}
+
+/* Alternative Fur Option: Real Nano Banana 3-Stepped Laser-Cut Recessed Wood Shadow Box w/ Twine-Tied Lock */
+.furTwineBox {
+  position: relative;
+  width: calc(1.45 * var(--mfb-in));
+  max-width: 100%;
+  aspect-ratio: 415 / 680;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(24, 12, 4, 0.72),
+    1px 1px 0 rgba(255, 244, 224, 0.28);
+}
+
+.slotVialSolo .furTwineBox {
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
+}
+
+.furTwinePhoto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.furTwineRimOverlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow:
+    inset 0 2px 5px rgba(18, 9, 3, 0.45),
+    inset 0 0 0 1px rgba(24, 12, 4, 0.45);
 }
 
 /* ─── Modular Picture Frame Container (8 laser-cut frame styles) ─── */
 .photoWrap {
   position: relative;
-  width: 100%;
-  max-width: 38cqw;
+  width: calc(2.6 * var(--mfb-in));
+  max-width: 100%;
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.photoCastShadow {
+  position: absolute;
+  inset: 6%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+}
+
+.photoProudLayer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .slotPhotoSolo .photoWrap {
-  max-width: 48cqw;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .slotPhotoTriple .photoWrap {
-  max-width: 33cqw;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .photoWrapOval {
   aspect-ratio: 487 / 640;
-  max-width: 31cqw;
+  width: calc(1.98 * var(--mfb-in));
 }
 
 .slotPhotoSolo .photoWrapOval {
-  max-width: 39cqw;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 .photoWrapArch {
   aspect-ratio: 452 / 640;
-  max-width: 31cqw;
+  width: calc(1.84 * var(--mfb-in));
 }
 
 .slotPhotoSolo .photoWrapArch {
-  max-width: 39cqw;
+  /* true-scale: same physical object however many are shown */
+  --mfb-variant: true-scale;
 }
 
 /* Real Nano Banana hollow hardwood picture frame overlay */
@@ -825,30 +986,41 @@
 }
 
 .engraveBirch {
-  color: #3b200d;
+  color: #2f1708;
   mix-blend-mode: multiply;
-  text-shadow: 0 0.6px 0 rgba(255, 240, 215, 0.45);
+  text-shadow:
+    0.8px -0.8px 0.4px rgba(14, 6, 2, 0.72),
+    -0.8px 1px 0 rgba(255, 244, 224, 0.62);
 }
 
 .engraveWalnut {
   color: #eed6ad;
   mix-blend-mode: screen;
-  text-shadow: 0 1px 2px rgba(10, 6, 3, 0.65);
+  text-shadow:
+    0.8px -0.8px 1px rgba(10, 5, 2, 0.78),
+    -0.6px 1px 0 rgba(255, 240, 212, 0.22);
 }
 
 .engraveSymbol {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3.1cqw;
-  height: 3.1cqw;
+  width: calc(0.31 * var(--mfb-in));
+  height: calc(0.31 * var(--mfb-in));
   opacity: 0.88;
   flex-shrink: 0;
 }
 
 .engraveName {
-  font-size: 4.5cqw;
+  font-size: calc(0.45 * var(--mfb-in));
   line-height: 1.04;
+  max-width: 100%;
+  padding: 0.14em 0.18em;
+  margin: -0.14em -0.18em;
+  overflow: visible;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .engraveNameRaised {
@@ -877,14 +1049,14 @@
 
 .engraveDivider {
   width: 1.5px;
-  height: 3.3cqw;
+  height: calc(0.33 * var(--mfb-in));
   background: currentColor;
   opacity: 0.55;
   flex-shrink: 0;
 }
 
 .engraveSub {
-  font-size: 1.95cqw;
+  font-size: calc(0.195 * var(--mfb-in));
   letter-spacing: 0.06em;
   opacity: 0.88;
 }
@@ -892,9 +1064,9 @@
 /* ─── Horizontal Slotted Collar Row ─── */
 .collarRow {
   position: relative;
-  width: 92%;
-  height: 15.5%;
-  min-height: 11%;
+  width: calc(100% - (0.6 * var(--mfb-in)));
+  height: calc(0.68 * var(--mfb-in));
+  min-height: calc(0.68 * var(--mfb-in));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -933,6 +1105,21 @@
   right: -3px;
 }
 
+.collarCastShadow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: 100%;
+  height: 92%;
+  width: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+
 .collarImg {
   position: relative;
   z-index: 2;
@@ -941,13 +1128,13 @@
   width: auto;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 3px 4px rgba(18, 10, 5, 0.44)) drop-shadow(0 1px 1.5px rgba(18, 10, 5, 0.35));
+  filter: drop-shadow(0 2px 3px rgba(18, 10, 5, 0.38));
 }
 
 /* Empty State inside Frame if user turns everything off */
 .emptyFrameNote {
   font-family: var(--display);
-  font-size: 2.3cqw;
+  font-size: calc(0.23 * var(--mfb-in));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   opacity: 0.55;
@@ -1238,6 +1425,37 @@
   background: var(--line);
   outline: none;
   cursor: pointer;
+}
+
+.caseGroup {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.caseBtn {
+  padding: 5px 4px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--on-bg-soft);
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.caseBtn:hover {
+  border-color: var(--yellow);
+  color: var(--on-bg);
+}
+
+.caseBtnActive {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #1f2321;
 }
 
 .sizeControl input[type="range"]::-webkit-slider-thumb {
@@ -1646,4 +1864,787 @@
   background: var(--yellow);
   border: 2px solid #1f2321;
   cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------
+   Real Millimeter 3D Depth & Laser-Cut Wood Pocket Shadows
+
+   CRITICAL CSS 3D ARCHITECTURE:
+   - `container-type: inline-size` lives on `.scalePieceSlot` (OUTSIDE the 3D
+     transform) so it never flattens `transform-style: preserve-3d`.
+   - `preserve-3d` passes unbroken down `.frameTiltWrap` -> `.frameWoodBox` ->
+     `.frameInteriorSurface` -> `.interior` -> `.topRow` -> `.slot` ->
+     `.vialPocket` / `.photoWrap` / `.collarWrap`.
+   - Cast shadows & charred laser-cut pockets sit flush on the wood plane
+     (translateZ 0.4–0.6px) while physical objects float at their true
+     millimetre heights (+7mm vial = 14px, +4.5mm photo = 9px, +3.5mm collar = 7px)
+     so tilting produces genuine physical parallax over the wood and shadows.
+--------------------------------------------------------------------------- */
+
+/* TRUE-SCALE UNIT
+   `.scalePieceSlot` is the element sized to the frame's real outer width, and
+   it is the container-query container. So 1cqw == 1% of the frame's width in
+   inches, which makes one real inch exactly (100 / frameWidthIn) cqw.
+   `--mfb-frame-w` is set inline from dimensions.widthIn.
+
+   Anything sized in `var(--mfb-in)` is therefore locked to its physical size
+   and does NOT grow when the customer picks a larger frame. */
+.scalePieceSlot {
+  container-type: inline-size;
+  perspective: 1400px;
+  --mfb-in: calc(100cqw / var(--mfb-frame-w, 10));
+}
+
+.stage[data-depth="parallax"] .frameTiltWrap,
+.stage[data-depth="lit"] .frameTiltWrap {
+  transform: rotateX(var(--lp-tilt-x, 0deg)) rotateY(var(--lp-tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 140ms ease-out;
+}
+
+.stage[data-depth="parallax"] .frameWoodBox,
+.stage[data-depth="lit"] .frameWoodBox,
+.stage[data-depth="parallax"] .frameInteriorSurface,
+.stage[data-depth="lit"] .frameInteriorSurface,
+.stage[data-depth="parallax"] .interior,
+.stage[data-depth="lit"] .interior,
+.stage[data-depth="parallax"] .topRow,
+.stage[data-depth="lit"] .topRow,
+.stage[data-depth="parallax"] .slot,
+.stage[data-depth="lit"] .slot,
+.stage[data-depth="parallax"] .vialPocket,
+.stage[data-depth="lit"] .vialPocket,
+.stage[data-depth="parallax"] .photoWrap,
+.stage[data-depth="lit"] .photoWrap,
+.stage[data-depth="parallax"] .collarRow,
+.stage[data-depth="lit"] .collarRow,
+.stage[data-depth="parallax"] .collarWrap,
+.stage[data-depth="lit"] .collarWrap {
+  transform-style: preserve-3d;
+}
+
+/* Outer hardwood frame rabbet shadow cast onto the recessed birch interior */
+.stage[data-depth="lit"] .frameInteriorSurface {
+  box-shadow:
+    inset calc(var(--lp-sx, -1) * 7px) calc(var(--lp-sy, 0.62) * 8px) 14px rgba(18, 9, 3, 0.56),
+    inset calc(var(--lp-sx, -1) * 2px) calc(var(--lp-sy, 0.62) * 2px) 3px rgba(14, 7, 2, 0.5),
+    inset calc(var(--lp-sx, -1) * -2px) calc(var(--lp-sy, 0.62) * -2px) 3px rgba(255, 244, 224, 0.22),
+    inset 0 0 0 1px rgba(24, 12, 4, 0.45);
+}
+
+/* 1. Glass Fur Vial: charred laser-cut pocket + raking cast shadow on wood, proud +7mm glass above */
+.stage[data-depth="parallax"] .vialImg,
+.stage[data-depth="lit"] .vialImg {
+  transform: translate3d(3px, 0, 14px);
+}
+
+.stage[data-depth="lit"] .vialKerfCavity {
+  opacity: 0.96;
+  transform: translate3d(
+      calc(var(--lp-sx, -1) * -2px),
+      calc(var(--lp-sy, 0.62) * -2.2px),
+      0.4px
+    )
+    scale(1.075, 1.032);
+  filter: brightness(0) drop-shadow(0 0 1.2px rgba(10, 4, 1, 0.95));
+}
+
+.stage[data-depth="lit"] .vialCastShadow {
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+  transform: translate3d(
+      calc(var(--lp-sx, -1) * 14px),
+      calc(var(--lp-sy, 0.62) * 11px),
+      0.6px
+    )
+    scale(1.04, 1.03);
+  filter: brightness(0) sepia(1) hue-rotate(-14deg) saturate(2.1) blur(6.5px);
+}
+
+.stage[data-depth="lit"] .vialCausticGlow {
+  opacity: 0.36;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 246, 226, 0.72) 0%,
+    rgba(255, 242, 214, 0.2) 50%,
+    rgba(255, 242, 214, 0) 76%
+  );
+  mix-blend-mode: soft-light;
+  transform: translate3d(
+    calc(var(--lp-sx, -1) * 8px),
+    calc(var(--lp-sy, 0.62) * 5px),
+    0.7px
+  );
+}
+
+/* 1B. Stepped Recessed Twine Fur Shadow Box: directional inner rim shadow matching studio light */
+.stage[data-depth="lit"] .furTwineBox {
+  transform: translateZ(0.6px);
+  box-shadow:
+    0 0 0 1.2px rgba(20, 10, 3, 0.78),
+    calc(var(--lp-sx, -1) * 1.4px) calc(var(--lp-sy, 0.62) * -1.2px) 0 rgba(255, 246, 230, 0.34);
+}
+
+.stage[data-depth="lit"] .furTwineRimOverlay {
+  box-shadow:
+    inset calc(var(--lp-sx, -1) * -4px) calc(var(--lp-sy, 0.62) * 4.5px) 8px rgba(16, 8, 2, 0.56),
+    inset calc(var(--lp-sx, -1) * 1.5px) calc(var(--lp-sy, 0.62) * -1.5px) 2px rgba(255, 244, 224, 0.24),
+    inset 0 0 0 1px rgba(22, 11, 3, 0.52);
+}
+
+/* 2. Framed Pet Photo: raking cast shadow on birch wood, proud +4.5mm hardwood frame above */
+.stage[data-depth="parallax"] .photoProudLayer,
+.stage[data-depth="lit"] .photoProudLayer {
+  transform: translateZ(9px);
+}
+
+.stage[data-depth="lit"] .photoCastShadow {
+  opacity: 1;
+  background: rgba(26, 14, 5, 0.38);
+  filter: blur(7px);
+  mix-blend-mode: multiply;
+  transform: translate3d(
+    calc(var(--lp-sx, -1) * 9px),
+    calc(var(--lp-sy, 0.62) * 9px),
+    0.5px
+  );
+}
+
+.stage[data-depth="lit"] .photoFramePng {
+  filter:
+    drop-shadow(calc(var(--lp-sx, -1) * 2px) calc(var(--lp-sy, 0.62) * 2.5px) 2.5px rgba(18, 9, 3, 0.45));
+}
+
+/* 3. Slotted Collar Strap: charred laser slots + directional wood shadow, proud +3.5mm strap above */
+.stage[data-depth="parallax"] .collarImg,
+.stage[data-depth="lit"] .collarImg {
+  transform: translateZ(7px);
+}
+
+.stage[data-depth="lit"] .collarCastShadow {
+  opacity: 0.42;
+  mix-blend-mode: multiply;
+  transform: translate3d(
+    calc(-50% + var(--lp-sx, -1) * 6px),
+    calc(-50% + var(--lp-sy, 0.62) * 8px),
+    0.6px
+  );
+  filter: brightness(0) sepia(1) hue-rotate(-14deg) saturate(1.8) blur(4.5px);
+}
+
+.stage[data-depth="lit"] .collarSlotLeft,
+.stage[data-depth="lit"] .collarSlotRight {
+  background: #110803;
+  box-shadow:
+    inset calc(var(--lp-sx, -1) * -2px) calc(var(--lp-sy, 0.62) * 2px) 3px rgba(0, 0, 0, 0.95),
+    calc(var(--lp-sx, -1) * 1.2px) calc(var(--lp-sy, 0.62) * -1px) 0 rgba(255, 244, 224, 0.38),
+    0 0 0 1px rgba(16, 8, 3, 0.65);
+}
+
+/* 4. Clay Paw Print Well: crisp laser-cut charred rim + directional 3mm recessed inner wall shadow */
+.stage[data-depth="lit"] .clayRecess {
+  transform: translateZ(1px);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(28, 15, 6, 0.35),
+    rgba(16, 8, 3, 0.62)
+  );
+  box-shadow:
+    inset calc(var(--lp-sx, -1) * -7px) calc(var(--lp-sy, 0.62) * 7px) 11px rgba(18, 9, 3, 0.72),
+    inset calc(var(--lp-sx, -1) * -2.5px) calc(var(--lp-sy, 0.62) * 2.5px) 2.5px rgba(12, 5, 1, 0.85),
+    inset calc(var(--lp-sx, -1) * 3px) calc(var(--lp-sy, 0.62) * -3px) 5px rgba(255, 246, 230, 0.45),
+    0 0 0 1.4px rgba(22, 10, 3, 0.76),
+    calc(var(--lp-sx, -1) * 1.5px) calc(var(--lp-sy, 0.62) * -1.2px) 0 rgba(255, 246, 230, 0.36);
+}
+
+.stage[data-depth="lit"] .clayDiscImg {
+  filter:
+    drop-shadow(calc(var(--lp-sx, -1) * 3px) calc(var(--lp-sy, 0.62) * 3px) 4px rgba(20, 11, 4, 0.48));
+}
+
+/* Subtle overhead raking studio sheen across the birch wood backer */
+.stage[data-depth="lit"] .frameInteriorSurface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    235deg,
+    rgba(255, 248, 232, 0.14) 0%,
+    rgba(255, 248, 232, 0) 45%,
+    rgba(24, 13, 4, 0.14) 100%
+  );
+  mix-blend-mode: overlay;
+}
+
+/* ---------------------------------------------------------------------------
+   Moulding profile on the outer frame.
+
+   The frame was a padded box with a wood photograph behind it, which always
+   reads flat: the four sides meet square and every side is lit identically. A
+   real moulding gives itself away two ways — the corners are mitred at 45°, and
+   each face catches the light differently depending which way it points.
+
+   These rails are clipped to trapezoids so the corners are true mitres, and
+   they carry only light and shade (no colour of their own) over whatever wood
+   texture the customer picked, so walnut still looks like walnut.
+
+   Light is fixed at the upper left: the top rail is brightest, the bottom
+   darkest, the verticals between. That asymmetry is what sells it as a solid.
+--------------------------------------------------------------------------- */
+
+.mould {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  --w: 16px;
+}
+
+.mouldTop {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--w);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--w)) 100%, var(--w) 100%);
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 235, 205, 0.34) 0%,
+    rgba(255, 228, 192, 0.16) 26%,
+    rgba(28, 15, 4, 0.1) 52%,
+    rgba(255, 230, 196, 0.14) 66%,
+    rgba(24, 12, 3, 0.4) 92%,
+    rgba(18, 9, 2, 0.26) 100%
+  );
+}
+
+.mouldBottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--w);
+  clip-path: polygon(var(--w) 0, calc(100% - var(--w)) 0, 100% 100%, 0 100%);
+  background: linear-gradient(
+    to top,
+    rgba(20, 10, 2, 0.34) 0%,
+    rgba(26, 14, 4, 0.46) 30%,
+    rgba(20, 10, 2, 0.22) 58%,
+    rgba(255, 228, 192, 0.1) 70%,
+    rgba(16, 8, 2, 0.5) 100%
+  );
+}
+
+.mouldLeft {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--w);
+  clip-path: polygon(0 0, 100% var(--w), 100% calc(100% - var(--w)), 0 100%);
+  background: linear-gradient(
+    to right,
+    rgba(255, 232, 198, 0.2) 0%,
+    rgba(26, 14, 4, 0.14) 32%,
+    rgba(22, 11, 3, 0.3) 60%,
+    rgba(255, 228, 192, 0.1) 72%,
+    rgba(16, 8, 2, 0.44) 100%
+  );
+}
+
+.mouldRight {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--w);
+  clip-path: polygon(100% 0, 0 var(--w), 0 calc(100% - var(--w)), 100% 100%);
+  background: linear-gradient(
+    to left,
+    rgba(20, 10, 2, 0.3) 0%,
+    rgba(26, 14, 4, 0.4) 30%,
+    rgba(20, 10, 2, 0.26) 58%,
+    rgba(255, 228, 192, 0.08) 72%,
+    rgba(16, 8, 2, 0.46) 100%
+  );
+}
+
+/* The step down to the board, and the shadow the moulding throws onto it.
+   Without this the inner edge still looks printed on. */
+.mouldRabbet {
+  position: absolute;
+  inset: 16px;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow:
+    inset 3px 4px 7px rgba(18, 10, 2, 0.6),
+    inset -1px -1px 3px rgba(255, 234, 204, 0.14);
+}
+
+/* ---------------------------------------------------------------------------
+   Arrange control.
+
+   This replaces a static "Layout adjusts automatically" label. The sentence was
+   accurate but dead — it told customers the layout was out of their hands. It
+   now says the same thing and offers the way out of it.
+--------------------------------------------------------------------------- */
+
+.controlHintBtn {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--ink-soft);
+  opacity: 0.85;
+  padding: 2px 7px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid rgba(214, 180, 126, 0.26);
+  border-radius: 2px;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.controlHintBtn:hover,
+.controlHintBtn:focus-visible {
+  color: var(--gold, #d6b47e);
+  border-color: rgba(214, 180, 126, 0.65);
+  background: rgba(214, 180, 126, 0.08);
+  opacity: 1;
+}
+
+/* While arranging, each draggable piece gets a faint halo so it reads as
+   grabbable without drawing a box around the artwork itself. */
+/* The grab outline hugs the ARTWORK, not the cell holding it.
+   A slot is a full-height flex item — the photo's cell is far taller than the
+   photo — so `inset: -6px` drew a box with a great deal of empty wood above and
+   below the picture. The same --clash-x/--clash-y the hook supplies for the
+   remove badge give the artwork's inset within its cell, so the outline tracks
+   the thing being dragged whatever shape or size it is. */
+.interior [style*="grab"]:hover::before,
+.interior [style*="grabbing"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--cut-w, 100%) + 12px);
+  height: calc(var(--cut-h, 100%) + 12px);
+  transform: translate(-50%, -50%) translateZ(12px);
+  border: 1px dashed rgba(214, 180, 126, 0.55);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* The clay disc is round; a rectangle round it reads as a second element. */
+.slotClay[style*="grab"]:hover::before,
+.slotClay[style*="grabbing"]::before {
+  border-radius: 50%;
+}
+
+.arrangeWarn {
+  margin: 8px 0 0;
+  padding: 7px 11px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #ffd9d2;
+  background: rgba(124, 30, 20, 0.42);
+  border: 1px solid rgba(255, 96, 74, 0.5);
+  border-radius: 3px;
+}
+
+/* ---------------------------------------------------------------------------
+   Remove badge on a preview piece.
+
+   The element chips below the preview could already switch these off, but a
+   customer looking at the frame wants to act on the thing they are looking at,
+   not hunt for its name in a row of toggles. The chip stays as the way back.
+
+   Hidden until the piece is hovered: four × marks sitting permanently on a
+   memorial keepsake would be grim, and the frame is the thing being judged.
+--------------------------------------------------------------------------- */
+
+.pieceDel {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 8;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid rgba(28, 16, 6, 0.55);
+  border-radius: 50%;
+  background: #f3e6d2;
+  color: #5c3a1c;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 0.14s ease, transform 0.14s ease, background 0.14s ease,
+    color 0.14s ease, border-color 0.14s ease;
+}
+
+.slot:hover > .pieceDel,
+.slot:focus-within > .pieceDel,
+.collarRow:hover > .pieceDel,
+.collarRow:focus-within > .pieceDel {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.pieceDel:hover,
+.pieceDel:focus-visible {
+  background: #7d2a22;
+  border-color: #9c3a30;
+  color: #ffe4de;
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+/* The clay disc is round, so its bounding-box corner is empty space. A circle's
+   45° point sits about 14.6% in from that corner on both axes. */
+.slotClay:hover > .pieceDel,
+.slotClay:focus-within > .pieceDel {
+  top: calc(14.6% - 9px);
+  right: calc(14.6% - 9px);
+}
+
+
+/* ---------------------------------------------------------------------------
+   Clash marker.
+
+   Two recesses cut flush against each other leave a wall of wood too thin to
+   survive the cut, so an arrangement can be perfectly reasonable on screen and
+   impossible on the bench. Rather than refusing the move — which feels broken,
+   since nothing tells you why — the pieces that cannot be cut are tinted red
+   and the panel says so.
+
+   The tint is inset to the artwork's own bounds via the --clash-x/--clash-y
+   values the hook supplies, because the slot is a full-height flex cell: left
+   at inset 0 the warning would wash over a large area of bare wood and read as
+   an error on the board rather than on the piece.
+--------------------------------------------------------------------------- */
+
+.interior [data-clash="true"]::after {
+  content: "";
+  position: absolute;
+  /* Drawn at the recess's real size, centred on the piece, rather than from
+     percentages measured when the layout was first seeded. Those described a
+     slot whose height had since changed, so the mark stretched into bars and
+     ovals well past the piece. --cut-w/--cut-h are the same millimetres the
+     clearance test judges, expressed in the frame's own unit, so the mark and
+     the rule it reports can no longer disagree. */
+  top: 50%;
+  left: 50%;
+  width: calc(var(--cut-w, 100%) + 6px);
+  height: calc(var(--cut-h, 100%) + 6px);
+  transform: translate(-50%, -50%) translateZ(14px);
+  border: 1.5px solid rgba(255, 96, 74, 0.9);
+  border-radius: 4px;
+  background: rgba(198, 42, 28, 0.3);
+  box-shadow: 0 0 0 1px rgba(60, 10, 4, 0.5), 0 0 12px rgba(220, 60, 40, 0.35);
+  pointer-events: none;
+  z-index: 7;
+  animation: lpClashPulse 1.6s ease-in-out infinite;
+}
+
+/* The clay recess is round; a square tint on it would read as a second element
+   rather than as a mark on the disc. */
+.slotClay[data-clash="true"]::after {
+  border-radius: 50%;
+}
+
+@keyframes lpClashPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interior [data-clash="true"]::after {
+    animation: none;
+  }
+}
+
+/* Resolution note under the symbol size slider. Amber rather than red: the
+   piece can still be made, it just will not show the detail the customer is
+   looking at on screen. */
+.sizeNote {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #e8c98c;
+}
+
+/* ---------------------------------------------------------------------------
+   Alignment guides.
+
+   Shown while a piece lines up with another piece or with a centre line of the
+   board, and left for a moment after the drag so the confirmation is still
+   there when the customer lets go.
+
+   Deliberately thin and gold rather than the red used for a clash: this is
+   reassurance that something is right, and it must not read as a warning.
+--------------------------------------------------------------------------- */
+
+.alignGuide {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--guide-dir, to bottom),
+    rgba(214, 180, 126, 0) 0%,
+    rgba(236, 206, 158, 0.92) 12%,
+    rgba(236, 206, 158, 0.92) 88%,
+    rgba(214, 180, 126, 0) 100%
+  );
+  animation: lpGuideFade 900ms ease-out forwards;
+}
+
+.alignGuideV {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  --guide-dir: to bottom;
+  transform: translateX(-0.5px);
+}
+
+.alignGuideH {
+  left: 0;
+  right: 0;
+  height: 1px;
+  --guide-dir: to right;
+  transform: translateY(-0.5px);
+}
+
+@keyframes lpGuideFade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alignGuide { animation: none; opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------------
+   Saved looks.
+
+   A small menu hung off the stage header. Kept for the sitting only — see
+   lib/savedLooks.ts for why session rather than local storage.
+--------------------------------------------------------------------------- */
+
+.looksWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.looksMenu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 40;
+  /* A definite width, not just a minimum. The summary is one long nowrap line,
+     so without an upper bound the menu grew to fit it and ran off the left edge
+     of the stage, clipping the start of every label instead of the end. */
+  width: 300px;
+  max-width: min(300px, 72vw);
+  max-height: 272px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #1b1916;
+  border: 1px solid rgba(214, 180, 126, 0.3);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+}
+
+.looksItem {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.looksRestore {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  cursor: pointer;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  transition: background 0.13s ease, color 0.13s ease;
+}
+
+.looksRestore:hover,
+.looksRestore:focus-visible {
+  background: rgba(214, 180, 126, 0.12);
+  color: var(--ink);
+}
+
+/* The summary is long and the menu is narrow; one clamped line keeps every
+   entry the same height so the list stays scannable. */
+.looksLabel {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.looksWhen {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(226, 214, 198, 0.5);
+}
+
+.looksDel {
+  flex: 0 0 auto;
+  width: 24px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  color: rgba(226, 214, 198, 0.45);
+  font-size: 13px;
+  line-height: 1;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+
+.looksDel:hover,
+.looksDel:focus-visible {
+  background: #5c1f1a;
+  color: #ffd9d2;
+}
+
+
+/* Contents-vs-opening capacity badge (true-scale fit check) */
+.measureBadgeWarn {
+  color: #ffd9d0;
+  border-color: rgba(255, 138, 110, 0.55);
+  background: rgba(120, 36, 18, 0.35);
+}
+
+/* Photo requirements, stated before the file picker rather than after a
+   rejection. The numbers come from the real aperture, so they change with the
+   frame size. */
+.uploadHint {
+  flex: 1 1 260px;
+  min-width: 200px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  opacity: 0.85;
+}
+
+/* The fur vial drawn at true physical scale.
+   --vial-w / --vial-h come from the chosen bottle's real millimetres measured
+   against the piece's width, so a 1 ml and a 10 ml no longer render the same.
+   Falls back to the flex sizing when no size has been chosen. */
+.slotVial[data-vial] > :not(button) {
+  width: var(--vial-w, 100%);
+  height: var(--vial-h, auto);
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+}
+
+/* Wrapped interior.
+   Only applied when the real inserts need more than one row, so every piece
+   that already fits keeps exactly the single-row rules above. The inserts are
+   physical objects, so they wrap rather than shrink — a 3.75" disc squeezed
+   into 2.9" of board looks fine on screen and cannot be cut. */
+.topRowWrap {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: calc(0.3 * var(--mfb-in));
+  /* Take the height the inserts actually need instead of an equal share of
+     the opening, or a wrapped set overflows the moulding and the paw ends up
+     drawn outside the frame. */
+  flex: 0 0 auto;
+}
+
+.topRowWrap .slot {
+  height: auto;
+  max-height: 100%;
+}
+
+/* The symbol can collide too: it is engraved, so it may sit beside a recess
+   but not on one. It is not draggable, so the mark points at the control that
+   fixes it rather than inviting a drag. */
+.engraveSymbol {
+  position: relative;
+}
+
+/* The symbol's mark is the shared one above, only dashed, because a symbol is
+   burned rather than cut out. It must not re-position the box: this rule used
+   to set `inset`, which overrode the shared rule's top and left but left its
+   centring translate in place, and the result was a box sitting half its own
+   size up and to the left of the symbol it was marking. */
+.engraveSymbol[data-clash="true"]::after {
+  border-style: dashed;
+  background: rgba(214, 48, 38, 0.26);
+}
+
+/* Wrap the ink, not the canvas it was drawn on. --sym-* are measured from the
+   symbol's own bounding box, so the mark lands on the paw rather than on the
+   empty half of the square above it. */
+.engraveSymbol[data-ink="true"][data-clash="true"]::after {
+  top: var(--sym-cy, 50%);
+  left: var(--sym-cx, 50%);
+  width: calc(var(--sym-w, 100%) + 8px);
+  height: calc(var(--sym-h, 100%) + 8px);
+}
+
+/* Size tag on the fur vial.
+   Mirrors the paw's disc tag, but it is a button: the bottle is the one
+   insert sold in several sizes and its picker sits far below the preview,
+   so the label doubles as the way to reach it. */
+.vialSizeTag {
+  position: absolute;
+  bottom: -16%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  background: rgba(24, 28, 26, 0.86);
+  border: 1px solid rgba(184, 146, 74, 0.5);
+  border-radius: 2px;
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.vialSizeTag:hover,
+.vialSizeTag:focus-visible {
+  background: rgba(36, 42, 38, 0.96);
+  border-color: rgba(184, 146, 74, 0.9);
+}
+
+/* Offer to put back what the builder took off, once a larger size has room. */
+.restoreBtn {
+  margin-left: 2px;
+  padding: 1px 8px;
+  border: 1px solid rgba(184, 146, 74, 0.7);
+  border-radius: 3px;
+  background: rgba(184, 146, 74, 0.16);
+  font: inherit;
+  font-weight: 700;
+  color: var(--yellow);
+  cursor: pointer;
+}
+
+.restoreBtn:hover,
+.restoreBtn:focus-visible {
+  background: rgba(184, 146, 74, 0.3);
 }

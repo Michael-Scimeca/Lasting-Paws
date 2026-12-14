@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
+import {
+  BREED_SYMBOL_ASSETS,
+  CLIPART_SYMBOL_ASSETS,
+  type ExternalEngravingSymbolAsset,
+} from "@/data/engraving-symbol-assets";
 
-export type EngravingSymbolId =
+export type BuiltinEngravingSymbolId =
   | "paw"
   | "cat-paw"
   | "heart-paw"
@@ -39,50 +44,87 @@ export type EngravingSymbolId =
   | "line-heart-paw"
   | "none";
 
+export type EngravingSymbolId = BuiltinEngravingSymbolId | (string & {});
+
+export type EngravingSymbolCategory = "classic" | "breed" | "clipart";
+
 export interface EngravingSymbolOption {
   id: EngravingSymbolId;
   label: string;
+  category: EngravingSymbolCategory;
+  /** Static SVG path under /public for breed and clipart libraries. */
+  src?: string;
+  /** Natural width / height ratio from the SVG viewBox. */
+  aspect?: number;
 }
 
-export const ENGRAVING_SYMBOLS: EngravingSymbolOption[] = [
-  { id: "paw", label: "Dog Paw" },
-  { id: "cat-paw", label: "Cat Paw" },
-  { id: "heart-paw", label: "Heart Paw" },
-  { id: "halo-paw", label: "Halo Paw" },
-  { id: "heart", label: "Heart" },
-  { id: "heart-line", label: "Open Heart" },
-  { id: "wings", label: "Angel Wings" },
-  { id: "bone", label: "Bone" },
-  { id: "dog", label: "Dog" },
-  { id: "cat", label: "Cat" },
-  { id: "horseshoe", label: "Horseshoe" },
-  { id: "horse", label: "Horse" },
-  { id: "rabbit", label: "Rabbit" },
-  { id: "bird", label: "Bird" },
-  { id: "butterfly", label: "Butterfly" },
-  { id: "rainbow", label: "Rainbow" },
-  { id: "moon-star", label: "Moon & Star" },
-  { id: "star", label: "Star" },
-  { id: "infinity", label: "Infinity" },
-  { id: "laurel", label: "Laurel" },
-  { id: "leaf", label: "Leaf" },
-  { id: "rule", label: "Rule" },
-  { id: "paw-in-heart", label: "Paw in Heart" },
-  { id: "two-paws", label: "Two Paws" },
-  { id: "bone-heart", label: "Bone & Heart" },
-  { id: "heartbeat-paw", label: "Heartbeat Paw" },
-  { id: "bowl-paw", label: "Bowl" },
-  { id: "house-paw", label: "Home" },
-  { id: "infinity-paw", label: "Infinity Paw" },
-  { id: "sleeping-curl", label: "Sleeping" },
-  { id: "cat-back", label: "Cat From Behind" },
-  { id: "line-paw", label: "Paw (line art)" },
-  { id: "line-dog", label: "Dog (line art)" },
-  { id: "line-cat", label: "Cat (line art)" },
-  { id: "line-bone", label: "Bone (line art)" },
-  { id: "line-heart-paw", label: "Heart & Paw (line art)" },
-  { id: "none", label: "None" },
+export const CLASSIC_ENGRAVING_SYMBOLS: EngravingSymbolOption[] = [
+  { id: "paw", label: "Dog Paw", category: "classic" },
+  { id: "cat-paw", label: "Cat Paw", category: "classic" },
+  { id: "heart-paw", label: "Heart Paw", category: "classic" },
+  { id: "halo-paw", label: "Halo Paw", category: "classic" },
+  { id: "heart", label: "Heart", category: "classic" },
+  { id: "heart-line", label: "Open Heart", category: "classic" },
+  { id: "wings", label: "Angel Wings", category: "classic" },
+  { id: "bone", label: "Bone", category: "classic" },
+  { id: "dog", label: "Dog", category: "classic" },
+  { id: "cat", label: "Cat", category: "classic" },
+  { id: "horseshoe", label: "Horseshoe", category: "classic" },
+  { id: "horse", label: "Horse", category: "classic" },
+  { id: "rabbit", label: "Rabbit", category: "classic" },
+  { id: "bird", label: "Bird", category: "classic" },
+  { id: "butterfly", label: "Butterfly", category: "classic" },
+  { id: "rainbow", label: "Rainbow", category: "classic" },
+  { id: "moon-star", label: "Moon & Star", category: "classic" },
+  { id: "star", label: "Star", category: "classic" },
+  { id: "infinity", label: "Infinity", category: "classic" },
+  { id: "laurel", label: "Laurel", category: "classic" },
+  { id: "leaf", label: "Leaf", category: "classic" },
+  { id: "rule", label: "Rule", category: "classic" },
+  { id: "paw-in-heart", label: "Paw in Heart", category: "classic" },
+  { id: "two-paws", label: "Two Paws", category: "classic" },
+  { id: "bone-heart", label: "Bone & Heart", category: "classic" },
+  { id: "heartbeat-paw", label: "Heartbeat Paw", category: "classic" },
+  { id: "bowl-paw", label: "Bowl", category: "classic" },
+  { id: "house-paw", label: "Home", category: "classic" },
+  { id: "infinity-paw", label: "Infinity Paw", category: "classic" },
+  { id: "sleeping-curl", label: "Sleeping", category: "classic" },
+  { id: "cat-back", label: "Cat From Behind", category: "classic" },
+  { id: "line-paw", label: "Paw (line art)", category: "classic" },
+  { id: "line-dog", label: "Dog (line art)", category: "classic" },
+  { id: "line-cat", label: "Cat (line art)", category: "classic" },
+  { id: "line-bone", label: "Bone (line art)", category: "classic" },
+  { id: "line-heart-paw", label: "Heart & Paw (line art)", category: "classic" },
+  { id: "none", label: "None", category: "classic" },
 ];
+
+export const BREED_ENGRAVING_SYMBOLS: EngravingSymbolOption[] = BREED_SYMBOL_ASSETS;
+
+export const CLIPART_ENGRAVING_SYMBOLS: EngravingSymbolOption[] = CLIPART_SYMBOL_ASSETS;
+
+export const ENGRAVING_SYMBOLS: EngravingSymbolOption[] = [
+  ...CLASSIC_ENGRAVING_SYMBOLS,
+  ...BREED_ENGRAVING_SYMBOLS,
+  ...CLIPART_ENGRAVING_SYMBOLS,
+];
+
+const SYMBOL_MAP = new Map<string, EngravingSymbolOption>(
+  ENGRAVING_SYMBOLS.map((item) => [item.id, item])
+);
+
+const EXTERNAL_ASSET_MAP = new Map<string, ExternalEngravingSymbolAsset>(
+  [...BREED_SYMBOL_ASSETS, ...CLIPART_SYMBOL_ASSETS].map((item) => [item.id, item])
+);
+
+export function getEngravingSymbol(id: EngravingSymbolId): EngravingSymbolOption {
+  return SYMBOL_MAP.get(id) ?? CLASSIC_ENGRAVING_SYMBOLS[0];
+}
+
+export function getExternalSymbolAsset(
+  id: EngravingSymbolId
+): ExternalEngravingSymbolAsset | undefined {
+  return EXTERNAL_ASSET_MAP.get(id);
+}
 
 export function EngravingSymbolSvg({
   id,
@@ -92,6 +134,21 @@ export function EngravingSymbolSvg({
   className?: string;
 }): ReactNode {
   if (id === "none") return null;
+
+  const external = EXTERNAL_ASSET_MAP.get(id);
+  if (external) {
+    const maskUrl = `url("${external.src}")`;
+    return (
+      <span
+        className={className ? `lp-symbol-mask ${className}` : "lp-symbol-mask"}
+        style={{
+          WebkitMaskImage: maskUrl,
+          maskImage: maskUrl,
+        }}
+        aria-hidden="true"
+      />
+    );
+  }
 
   const common = {
     className,

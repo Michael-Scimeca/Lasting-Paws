@@ -4,6 +4,7 @@ import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { GrowthPlaybook } from "./GrowthPlaybook";
 import { CutFileButton } from "./CutFileButton";
 import { AdminPackagingTab } from "./AdminPackagingTab";
+import { AdminWrappingPaperClient } from "./AdminWrappingPaperClient";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import {
   MATERIALS,
@@ -39,6 +40,7 @@ type AdminTab =
   | "settings"
   | "catalog"
   | "packaging"
+  | "wrapping-paper"
   | "tools"
   | "activity"
   | "tax"
@@ -801,6 +803,7 @@ export function AdminDashboardClient({
               { id: "settings", label: "Deposit & Store Controls" },
               { id: "catalog", label: `Catalog & Pricing (${CATALOG_PRODUCTS.length})` },
               { id: "packaging", label: "Packaging & Unboxing" },
+              { id: "wrapping-paper", label: "Wrapping Paper (16)" },
               { id: "tax", label: "Sales Tax" },
               { id: "activity", label: "Activity Log" },
               { id: "tools", label: "Site Tools & Quick Launch" },
@@ -1505,6 +1508,12 @@ export function AdminDashboardClient({
                                     pawMeasurement={item.personalization.pawMeasurement}
                                     productSlug={item.productSlug}
                                     variantLabel={item.variantLabel}
+                                    layout={item.personalization.layout}
+                                    letteringStyle={item.personalization.letteringStyle}
+                                    symbolMm={item.personalization.symbolMm}
+                                    symbolStyle={item.personalization.symbolStyle}
+                                    vialPocket={item.personalization.vialPocket}
+                                    photoAperture={item.personalization.photoAperture}
                                   />
                                 )}
                               </div>
@@ -2606,6 +2615,34 @@ export function AdminDashboardClient({
            ================================================================ */}
         {tab === "growth" && <GrowthPlaybook />}
 
+        {tab === "wrapping-paper" && (
+          <div className="lp-admin-panel">
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                gap: 12,
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <h2 style={{ margin: 0 }}>Print-Ready Wrapping Paper (16 Designs)</h2>
+                <p className="lp-admin-sub" style={{ marginTop: 6 }}>
+                  Matched to Lasting Paws&rsquo; memorial packaging palette — filter by animal
+                  (Dogs, Cats, Horses/Birds/Small Pets, or Universal), choose your print sheet size,
+                  and export press-ready tiled PNGs or print direct sheets.
+                </p>
+              </div>
+              <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
+                Open Full-Page Studio
+              </PawLink>
+            </div>
+            <AdminWrappingPaperClient />
+          </div>
+        )}
+
         {tab === "tools" && (
           <div className="lp-admin-settings-grid">
             <div className="lp-admin-panel">
@@ -2626,6 +2663,9 @@ export function AdminDashboardClient({
                 </PawLink>
                 <PawLink href="/admin/laser" className="btn btn-sm btn-ghost">
                   Laser Bench (Ray5)
+                </PawLink>
+                <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
+                  Wrapping Paper (16)
                 </PawLink>
               </div>
               <p className="lp-admin-sub" style={{ marginBottom: 14 }}>

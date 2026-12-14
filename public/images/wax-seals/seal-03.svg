@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="30mm" viewBox="0 0 400 400" role="img" aria-label="Lasting Paws LP Monogram &amp; Paw Crest Wax Seal">
+  <defs>
+    <radialGradient id="lp-seal-03-wax-waxBase" cx="36%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#F2DA9B" />
+      <stop offset="34%" stop-color="#CFA558" />
+      <stop offset="74%" stop-color="#A67C32" />
+      <stop offset="100%" stop-color="#6B4A16" />
+    </radialGradient>
+    <radialGradient id="lp-seal-03-wax-well" cx="44%" cy="40%" r="64%">
+      <stop offset="0%" stop-color="#E7C87D" />
+      <stop offset="58%" stop-color="#C19648" />
+      <stop offset="100%" stop-color="#8B6321" />
+    </radialGradient>
+    <linearGradient id="lp-seal-03-wax-rimSheen" x1="15%" y1="12%" x2="88%" y2="88%">
+      <stop offset="0%" stop-color="#FFF2CC" stop-opacity="0.72" />
+      <stop offset="45%" stop-color="#C89E4F" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#3E2809" stop-opacity="0.65" />
+    </linearGradient>
+    <filter id="lp-seal-03-wax-drop" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0D0A06" flood-opacity="0.52" />
+    </filter>
+  </defs>
+
+  <!-- Organic hand-poured antique gold molten wax perimeter -->
+  <g filter="url(#lp-seal-03-wax-drop)">
+    <path d="M 369.10 189.03 Q 371.61 200.00 372.49 211.41 Q 373.37 222.82 371.38 234.11 Q 369.38 245.39 364.62 255.80 Q 359.86 266.22 353.50 275.58 Q 347.14 284.95 340.33 293.71 Q 333.53 302.46 326.59 311.06 Q 319.65 319.65 312.11 327.97 Q 304.57 336.28 295.88 343.66 Q 287.20 351.03 277.30 356.88 Q 267.41 362.74 256.67 367.08 Q 245.93 371.42 234.67 374.58 Q 223.40 377.74 211.70 379.67 Q 200.00 381.59 188.07 381.43 Q 176.14 381.27 164.69 377.88 Q 153.25 374.49 143.37 367.52 Q 133.50 360.55 125.83 351.14 Q 118.17 341.74 112.15 332.03 Q 106.14 322.32 100.19 314.04 Q 94.24 305.76 86.88 299.11 Q 79.51 292.45 70.64 286.13 Q 61.76 279.81 52.91 272.20 Q 44.07 264.59 37.40 254.97 Q 30.73 245.35 27.46 234.25 Q 24.18 223.15 23.86 211.57 Q 23.53 200.00 24.68 188.54 Q 25.84 177.07 27.35 165.61 Q 28.86 154.14 30.86 142.45 Q 32.85 130.76 36.41 119.18 Q 39.96 107.60 46.04 97.06 Q 52.11 86.52 60.73 77.93 Q 69.34 69.34 79.63 62.94 Q 89.92 56.55 100.91 51.96 Q 111.89 47.38 123.03 44.22 Q 134.17 41.06 145.34 39.39 Q 156.52 37.73 167.60 37.88 Q 178.68 38.03 189.34 39.85 Q 200.00 41.67 210.09 44.18 Q 220.18 46.69 230.13 48.57 Q 240.07 50.45 250.70 51.19 Q 261.33 51.93 273.07 52.51 Q 284.82 53.09 296.92 55.50 Q 309.03 57.91 319.73 63.74 Q 330.42 69.58 338.01 78.93 Q 345.60 88.28 349.77 99.70 Q 353.94 111.12 355.98 122.84 Q 358.02 134.55 359.81 145.62 Q 361.60 156.70 364.09 167.38 Q 366.58 178.07 369.10 189.03 Z" fill="url(#lp-seal-03-wax-waxBase)" />
+    <path d="M 369.10 189.03 Q 371.61 200.00 372.49 211.41 Q 373.37 222.82 371.38 234.11 Q 369.38 245.39 364.62 255.80 Q 359.86 266.22 353.50 275.58 Q 347.14 284.95 340.33 293.71 Q 333.53 302.46 326.59 311.06 Q 319.65 319.65 312.11 327.97 Q 304.57 336.28 295.88 343.66 Q 287.20 351.03 277.30 356.88 Q 267.41 362.74 256.67 367.08 Q 245.93 371.42 234.67 374.58 Q 223.40 377.74 211.70 379.67 Q 200.00 381.59 188.07 381.43 Q 176.14 381.27 164.69 377.88 Q 153.25 374.49 143.37 367.52 Q 133.50 360.55 125.83 351.14 Q 118.17 341.74 112.15 332.03 Q 106.14 322.32 100.19 314.04 Q 94.24 305.76 86.88 299.11 Q 79.51 292.45 70.64 286.13 Q 61.76 279.81 52.91 272.20 Q 44.07 264.59 37.40 254.97 Q 30.73 245.35 27.46 234.25 Q 24.18 223.15 23.86 211.57 Q 23.53 200.00 24.68 188.54 Q 25.84 177.07 27.35 165.61 Q 28.86 154.14 30.86 142.45 Q 32.85 130.76 36.41 119.18 Q 39.96 107.60 46.04 97.06 Q 52.11 86.52 60.73 77.93 Q 69.34 69.34 79.63 62.94 Q 89.92 56.55 100.91 51.96 Q 111.89 47.38 123.03 44.22 Q 134.17 41.06 145.34 39.39 Q 156.52 37.73 167.60 37.88 Q 178.68 38.03 189.34 39.85 Q 200.00 41.67 210.09 44.18 Q 220.18 46.69 230.13 48.57 Q 240.07 50.45 250.70 51.19 Q 261.33 51.93 273.07 52.51 Q 284.82 53.09 296.92 55.50 Q 309.03 57.91 319.73 63.74 Q 330.42 69.58 338.01 78.93 Q 345.60 88.28 349.77 99.70 Q 353.94 111.12 355.98 122.84 Q 358.02 134.55 359.81 145.62 Q 361.60 156.70 364.09 167.38 Q 366.58 178.07 369.10 189.03 Z" fill="none" stroke="url(#lp-seal-03-wax-rimSheen)" stroke-width="5" />
+  </g>
+
+  <!-- Recessed stamp well -->
+  <circle cx="200" cy="200" r="142" fill="url(#lp-seal-03-wax-well)" stroke="#6B4915" stroke-width="3" opacity="0.96" />
+  <circle cx="200" cy="200" r="139" fill="none" stroke="#FCE9B8" stroke-width="1.6" opacity="0.45" />
+
+  <!-- Subtle highlight offset (emboss bottom-right catch light) -->
+  <g transform="translate(1.8, 1.8)" opacity="0.42">
+    
+        <circle cx="200" cy="200" r="126" fill="none" stroke="#FCE8B2" stroke-width="5" />
+        <circle cx="200" cy="200" r="115" fill="none" stroke="#FCE8B2" stroke-width="2" />
+        
+    <g transform="translate(200, 146) scale(0.66)" fill="#FCE8B2">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+        <line x1="126" y1="184" x2="274" y2="184" stroke="#FCE8B2" stroke-width="2.4" />
+        <text x="158" y="256" text-anchor="middle" fill="#FCE8B2" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="82" letter-spacing="4">L</text>
+        <text x="242" y="256" text-anchor="middle" fill="#FCE8B2" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="82" letter-spacing="4">P</text>
+        <circle cx="200" cy="228" r="4.5" fill="#FCE8B2" />
+        <line x1="146" y1="274" x2="254" y2="274" stroke="#FCE8B2" stroke-width="2" />
+      
+  </g>
+
+  <!-- Deep stamped antique bronze crest -->
+  <g>
+    
+        <circle cx="200" cy="200" r="126" fill="none" stroke="#4F330C" stroke-width="5" />
+        <circle cx="200" cy="200" r="115" fill="none" stroke="#4F330C" stroke-width="2" />
+        
+    <g transform="translate(200, 146) scale(0.66)" fill="#4F330C">
+      <path d="M 0 -14 C 15 -14 23 -3 30 9 C 37 21 30 34 17 34 C 9 34 5 30 0 30 C -5 30 -9 34 -17 34 C -30 34 -37 21 -30 9 C -23 -3 -15 -14 0 -14 Z" />
+      <ellipse cx="-38" cy="-16" rx="11.5" ry="16" transform="rotate(-24 -38 -16)" />
+      <ellipse cx="-14" cy="-35" rx="11.5" ry="17" transform="rotate(-8 -14 -35)" />
+      <ellipse cx="14" cy="-35" rx="11.5" ry="17" transform="rotate(8 14 -35)" />
+      <ellipse cx="38" cy="-16" rx="11.5" ry="16" transform="rotate(24 38 -16)" />
+    </g>
+        <line x1="126" y1="184" x2="274" y2="184" stroke="#4F330C" stroke-width="2.4" />
+        <text x="158" y="256" text-anchor="middle" fill="#4F330C" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="82" letter-spacing="4">L</text>
+        <text x="242" y="256" text-anchor="middle" fill="#4F330C" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="82" letter-spacing="4">P</text>
+        <circle cx="200" cy="228" r="4.5" fill="#4F330C" />
+        <line x1="146" y1="274" x2="254" y2="274" stroke="#4F330C" stroke-width="2" />
+      
+  </g>
+</svg>

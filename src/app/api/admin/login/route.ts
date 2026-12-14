@@ -59,8 +59,10 @@ export async function POST(request: Request) {
     }
   }
 
-  await clearFailures(key);
-  await audit({ action: "login.success", detail: isDevGodMode ? "dev god mode" : undefined });
+  await Promise.all([
+    isDevGodMode ? Promise.resolve() : clearFailures(key),
+    audit({ action: "login.success", detail: isDevGodMode ? "dev god mode" : undefined }),
+  ]);
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE_NAME, createSessionValue(), {
