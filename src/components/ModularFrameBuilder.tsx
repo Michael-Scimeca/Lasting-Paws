@@ -9,6 +9,7 @@ import {
   type EngravingSymbolId,
 } from "./EngravingSymbols";
 import { EngravingSymbolPicker } from "./EngravingSymbolPicker";
+import { RaisedWoodSymbol } from "./RaisedWoodSymbol";
 import { elementsForProduct, optionalElementCount } from "@/data/product-elements";
 import { symbolLegibilityNote, symbolSizeMmFor } from "@/lib/symbolLegibility";
 import { buildRaised3DDropShadow, isRaisedSafeSymbol } from "@/data/lettering";
@@ -2026,28 +2027,29 @@ export function ModularFrameBuilder({
                                   height: computedSymHCqw,
                                   marginBottom: isStackedBand && symbolGap !== 0 ? `${symbolGap.toFixed(1)}cqw` : undefined,
                                   marginRight: !isStackedBand && symbolGap !== 0 ? `${symbolGap.toFixed(1)}cqw` : undefined,
-                                  // Appliqué sits ON the wood, so it is not a
-                                  // burn: the symbol takes the wood face colour
-                                  // and the same sidewall and cast shadow the
-                                  // raised name uses, expressed as drop-shadow
-                                  // filters because text-shadow only applies to
-                                  // glyphs and this is an SVG.
+                                  // Appliqué is a piece of wood glued on, not a
+                                  // burn. RaisedWoodSymbol below renders it the
+                                  // way the raised name is rendered — grain
+                                  // clipped to the shape over an extruded
+                                  // sidewall — so the depth and the texture are
+                                  // its own and nothing is applied here.
                                   ...(symbolIsRaised
-                                    ? {
-                                        color: activeRaisedFinish.faceColor,
-                                        opacity: 1,
-                                        filter: buildRaised3DDropShadow(
-                                          activeRaisedFinish,
-                                          activeRaisedShadow
-                                        ),
-                                      }
+                                    ? { opacity: 1 }
                                     : { opacity: burnOpacity, filter: burnFilter }),
                                 }}
                                 aria-hidden="true"
                                 {...arrange.symbolProps()}
                                 data-ink={symbolInk ? "true" : undefined}
                               >
-                                <EngravingSymbolSvg id={config.symbolId} />
+                                {symbolIsRaised ? (
+                                  <RaisedWoodSymbol
+                                    id={config.symbolId}
+                                    finish={activeRaisedFinish}
+                                    shadowConfig={activeRaisedShadow}
+                                  />
+                                ) : (
+                                  <EngravingSymbolSvg id={config.symbolId} />
+                                )}
                               </span>
                             )}
                             {isRaised ? (

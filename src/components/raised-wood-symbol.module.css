@@ -1,0 +1,43 @@
+.wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Carries the pattern only; it must take no space and never paint. */
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.edgeLayer,
+.faceLayer {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.edgeLayer > *,
+.faceLayer > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The grain, clipped to the symbol. Built-in glyphs are inline SVG and take a
+   pattern fill; the external art is already a masked box, so the same image
+   goes in behind the mask. The face colour stays as the fallback so a symbol
+   still reads as wood if the texture has not loaded. */
+.faceLayer :global(svg) * {
+  fill: var(--sym-fill);
+}
+
+.faceLayer :global(.lp-symbol-mask) {
+  background-color: var(--sym-face);
+  background-image: var(--sym-texture);
+  background-size: cover;
+  background-position: center;
+}
