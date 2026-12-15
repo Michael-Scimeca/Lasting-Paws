@@ -273,8 +273,14 @@ export function ProductDetailClient({
   const activeRaisedFinish: RaisedLetterFinishId = isModularFrame
     ? frameConfig.raisedFinish
     : studioRaisedFinish;
+  /* Raising only the dates is still appliqué work on the bench, so it carries
+   * the same charge as raising the name. Billing it off the name alone let a
+   * raised date line through for free. */
+  const anyRaisedLettering =
+    activeLetteringStyle === "raised" ||
+    (isModularFrame && frameConfig.subLetteringStyle === "raised");
   const raisedUpsellDelta =
-    activeLetteringStyle === "raised" && !isRaisedLetteringIncluded(product.slug)
+    anyRaisedLettering && !isRaisedLetteringIncluded(product.slug)
       ? RAISED_LETTERING_PRICE
       : 0;
 
@@ -316,7 +322,7 @@ export function ProductDetailClient({
       : "";
     const combinedNote = [baseNote, layoutNote].filter(Boolean).join(" — ");
     const extraAddons =
-      activeLetteringStyle === "raised"
+      anyRaisedLettering
         ? [
             {
               id: "raised-3d-letters",
@@ -360,6 +366,8 @@ export function ProductDetailClient({
         // Paid-for appliqué has to reach the workshop as appliqué.
         letteringStyle:
           frameConfig.letteringStyle === "raised" ? "raised" : undefined,
+        subLetteringStyle:
+          frameConfig.subLetteringStyle === "raised" ? "raised" : undefined,
         // Without this the cut file falls back to its own 14 mm, which is far
         // too small for breed line art whatever the customer chose.
         symbolMm:
@@ -368,7 +376,10 @@ export function ProductDetailClient({
             : undefined,
         symbolStyle:
           frameConfig.symbolStyle === "raised" &&
-          isRaisedSafeSymbol(frameConfig.symbolId)
+          isRaisedSafeSymbol(
+            frameConfig.symbolId,
+            symbolSizeMmFor(frameConfig.symbolId, frameConfig.symbolScale)
+          )
             ? "raised"
             : undefined,
       },

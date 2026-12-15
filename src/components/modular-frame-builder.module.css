@@ -993,12 +993,19 @@
     -0.8px 1px 0 rgba(255, 244, 224, 0.62);
 }
 
+/* A diode laser chars wood: the engraved line goes DARKER than the board,
+ * on walnut as much as on birch. This used to paint cream and blend with
+ * `screen`, which lightens — that is what raised appliqué looks like, not a
+ * burn, so engraved text and raised text were indistinguishable.
+ * On a dark board the burn itself is low contrast, which is true to life, so
+ * the cut lip below the stroke carries a little caught light to keep it
+ * legible without pretending the char is pale. */
 .engraveWalnut {
-  color: #eed6ad;
-  mix-blend-mode: screen;
+  color: #130A04;
+  mix-blend-mode: multiply;
   text-shadow:
-    0.8px -0.8px 1px rgba(10, 5, 2, 0.78),
-    -0.6px 1px 0 rgba(255, 240, 212, 0.22);
+    0 0.9px 0.5px rgba(226, 190, 138, 0.34),
+    0.6px -0.5px 0.6px rgba(0, 0, 0, 0.5);
 }
 
 .engraveSymbol {
@@ -1042,9 +1049,11 @@
 }
 
 .engraveSubEngravedWalnut {
-  color: #eed6ad;
-  mix-blend-mode: screen;
-  text-shadow: 0 1px 2px rgba(10, 6, 3, 0.65);
+  color: #150B05;
+  mix-blend-mode: multiply;
+  text-shadow:
+    0 0.8px 0.5px rgba(226, 190, 138, 0.3),
+    0 -0.4px 0.5px rgba(0, 0, 0, 0.45);
 }
 
 .engraveDivider {

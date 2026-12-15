@@ -12,7 +12,14 @@ import { EngravingSymbolPicker } from "./EngravingSymbolPicker";
 import { RaisedWoodSymbol } from "./RaisedWoodSymbol";
 import { elementsForProduct, optionalElementCount } from "@/data/product-elements";
 import { symbolLegibilityNote, symbolSizeMmFor } from "@/lib/symbolLegibility";
-import { buildRaised3DDropShadow, isRaisedSafeSymbol } from "@/data/lettering";
+import {
+  buildRaised3DDropShadow,
+  isRaisedSafeSymbol,
+  raisedSymbolMinSizeMm,
+  minSubScaleForRaised,
+  RAISED_MIN_FONT_IN,
+  SUB_FONT_IN_PER_100,
+} from "@/data/lettering";
 import {
   deleteLook,
   readLooks,
@@ -115,6 +122,13 @@ export interface ModularFrameConfig {
   fontId: EngravingFontId;
   symbolId: EngravingSymbolId;
   letteringStyle: LetteringStyle;
+  /**
+   * The dates line is its own decision. A very common order is a raised
+   * name over a burned-in date line: the name is the thing you want to
+   * catch the light, the dates sit quietly under it. Undefined means
+   * engraved, which is what every order placed before this existed was.
+   */
+  subLetteringStyle?: LetteringStyle;
   raisedFinish: RaisedLetterFinishId;
   raisedShadow?: RaisedShadowConfig;
   nameScale: number;
@@ -865,18 +879,35 @@ export function ModularFrameBuilder({
   );
 
   const isRaised = config.letteringStyle === "raised";
+  const subIsRaised = config.subLetteringStyle === "raised";
+  /* The dates line is sized in real inches, so whether it can be cut as
+   * applique at all is a physical question, not a preference. */
+  const subFontIn = SUB_FONT_IN_PER_100 * (config.subScale / 100);
+  const subFitsRaised = subFontIn >= RAISED_MIN_FONT_IN - 1e-6;
+  const subRaisedMinScale = minSubScaleForRaised();
 
-  /** Appliqué is only offered where it can physically be cut — see
-
-   *  isRaisedSafeSymbol: breed line art has 0.09mm features at 34mm, which as
-
-   *  wood are not thin but absent. */
-
-
-
-  const symbolIsRaised =
-
-    config.symbolStyle === "raised" && isRaisedSafeSymbol(config.symbolId);
+  /* Appliqué is offered where the artwork can physically be cut, which is a
+   * question about the shape and the size it is cut at, not about which
+   * bundle it came from. The peeking breed line art never qualifies: its
+   * thinnest quarter is 0.4 mm at 34 mm and stays lace at any plaque size.
+   * The solid shapes — silhouettes, paw prints, bones, bowls — do. */
+  const symbolCutMm = symbolSizeMmFor(config.symbolId, config.symbolScale);
+  const symbolCanBeRaised = isRaisedSafeSymbol(config.symbolId, symbolCutMm);
+  const symbolRaisedMinMm = raisedSymbolMinSizeMm(config.symbolId);
+  /* Shapes that are sound but currently too small get an offer to size up
+   * rather than a control that silently is not there. */
+  const symbolRaisedNeedsScale =
+    !symbolCanBeRaised &&
+    symbolRaisedMinMm !== null &&
+    symbolRaisedMinMm > symbolCutMm;
+  const symbolRaisedScalePct =
+    symbolRaisedNeedsScale && symbolCutMm > 0
+      ? Math.min(
+          200,
+          Math.ceil((config.symbolScale * symbolRaisedMinMm!) / symbolCutMm / 5) * 5
+        )
+      : config.symbolScale;
+  const symbolIsRaised = config.symbolStyle === "raised" && symbolCanBeRaised;
   const raisedIncluded = isRaisedLetteringIncluded(productSlug);
   const activeRaisedFinish = useMemo(
     () => getRaisedLetterFinish(config.raisedFinish),
@@ -2088,7 +2119,7 @@ export function ModularFrameBuilder({
                             )}
                             {subLine && topCount > 0 && !isPortraitOrSquare && (
                               <span
-                                className={`${styles.engraveDivider} ${isRaised
+                                className={`${styles.engraveDivider} ${isRaised && !subIsRaised
                                   ? isDarkBacker
                                     ? styles.engraveSubEngravedWalnut
                                     : styles.engraveSubEngravedBirch
@@ -2098,7 +2129,23 @@ export function ModularFrameBuilder({
                                 aria-hidden="true"
                               />
                             )}
-                            {subLine && (
+                            {subLine && (subIsRaised ? (
+                              <RaisedWoodText
+                                text={subLine}
+                                finish={activeRaisedFinish}
+                                shadowConfig={activeRaisedShadow}
+                                strokeThicknessPx={strokeThickness}
+                                className={`${styles.engraveSub} ${styles.engraveNameRaised}`}
+                                textStyle={{
+                                  fontFamily:
+                                    activeFont.group === "serif" ? activeFont.familyCss : "var(--sans)",
+                                  fontSize: computedSubCqw,
+                                  letterSpacing: effectiveSubLetterSpacing,
+                                  marginTop: isStackedBand && subGap !== 0 ? `${subGap.toFixed(1)}cqw` : undefined,
+                                  marginLeft: !isStackedBand && subGap !== 0 ? `${subGap.toFixed(1)}cqw` : undefined,
+                                }}
+                              />
+                            ) : (
                               <span
                                 className={`${styles.engraveSub} ${isRaised
                                   ? isDarkBacker
@@ -2119,7 +2166,7 @@ export function ModularFrameBuilder({
                               >
                                 {subLine}
                               </span>
-                            )}
+                            ))}
                           </div>
                         )}
 
@@ -2647,16 +2694,19 @@ export function ModularFrameBuilder({
                 )}
 
                 {/* Symbol: engraved, or cut from 1/8" stock and glued proud.
-                    Offered only where the art can survive being a physical
-                    piece of wood — breed silhouettes cannot. */}
-                {config.symbolId !== "none" && isRaisedSafeSymbol(config.symbolId) && (
+                    Offered where the artwork can survive being a physical
+                    piece of wood at the size it is cut. */}
+                {config.symbolId !== "none" &&
+                  (symbolCanBeRaised || symbolRaisedNeedsScale) && (
                   <div className={styles.controlRow}>
                     <div className={styles.controlHead}>
                       <span className={styles.controlLabel}>Symbol style</span>
                       <span className={styles.controlHint}>
                         {symbolIsRaised
                           ? "1/8″ laser-cut wood, glued proud"
-                          : "Burned into the backer"}
+                          : symbolRaisedNeedsScale
+                            ? `Raised needs ${symbolRaisedMinMm} mm`
+                            : "Burned into the backer"}
                       </span>
                     </div>
                     <div className={styles.chipRow} role="group" aria-label="Choose symbol style">
@@ -2675,6 +2725,12 @@ export function ModularFrameBuilder({
                         onClick={() =>
                           update({
                             symbolStyle: "raised",
+                            // Too fine to cut at the size it is set to, but
+                            // sound once it is bigger: take it up with the
+                            // switch rather than refusing the choice.
+                            ...(symbolRaisedNeedsScale
+                              ? { symbolScale: symbolRaisedScalePct }
+                              : {}),
                             // Match the name's wood when it is already appliqué,
                             // otherwise pick one that reads against the backer.
                             raisedFinish:
@@ -2689,6 +2745,15 @@ export function ModularFrameBuilder({
                         Raised 3D Wood
                       </button>
                     </div>
+                    {symbolRaisedNeedsScale && (
+                      <div className={styles.craftTip}>
+                        <span>
+                          At {symbolCutMm} mm this shape&rsquo;s thinnest parts are
+                          under what 1/8&Prime; stock holds. Raising it takes the
+                          symbol to {symbolRaisedMinMm} mm.
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -2781,8 +2846,8 @@ export function ModularFrameBuilder({
                       <div className={styles.craftTip}>
                         <span>
                           <strong>Layered 1/8″ wood cut &amp; laminated proud.</strong> Connected
-                          script cuts as one continuous piece; dates &amp; quote stay laser-engraved
-                          into the backer.
+                          script cuts as one continuous piece. The dates line has its own
+                          setting below and stays engraved unless you raise it too.
                         </span>
                         {activeFont.group !== "cursive" && (
                           <button
@@ -2795,6 +2860,82 @@ export function ModularFrameBuilder({
                         )}
                       </div>
                     </>
+                  )}
+                </div>
+
+                {/* Dates line: its own choice, not the name's */}
+                <div className={styles.controlRow}>
+                  <div className={styles.controlHead}>
+                    <span className={styles.controlLabel}>Dates lettering style</span>
+                    <span className={styles.controlHint}>
+                      {subIsRaised
+                        ? "Cut proud in the same stock as the name"
+                        : subFitsRaised
+                          ? "Incised into the backer"
+                          : `Raised needs ${subRaisedMinScale}% dates size`}
+                    </span>
+                  </div>
+                  <div className={styles.chipRow} role="group" aria-label="Choose dates lettering style">
+                    <button
+                      type="button"
+                      aria-pressed={!subIsRaised}
+                      className={`${styles.pillBtn}${!subIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                      onClick={() => update({ subLetteringStyle: "engraved" })}
+                    >
+                      Laser Engraved (Included)
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={subIsRaised}
+                      className={`${styles.pillBtn}${subIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                      onClick={() => {
+                        // A date line below the stroke floor would be cut and
+                        // then snap, so take it up to the smallest size that
+                        // survives rather than letting the order through.
+                        const group = ENGRAVING_FONTS.find(
+                          (f) => f.id === config.fontId
+                        )?.group;
+                        const fallback =
+                          ENGRAVING_FONTS.find(
+                            (f) => f.group === group && isRaisedSafeFont(f.id)
+                          ) ?? ENGRAVING_FONTS.find((f) => isRaisedSafeFont(f.id));
+                        update({
+                          subLetteringStyle: "raised",
+                          subScale: subFitsRaised
+                            ? config.subScale
+                            : subRaisedMinScale,
+                          fontId: isRaisedSafeFont(config.fontId)
+                            ? config.fontId
+                            : fallback?.id ?? config.fontId,
+                          raisedFinish:
+                            config.letteringStyle === "raised" ||
+                              config.subLetteringStyle === "raised"
+                              ? config.raisedFinish
+                              : isDarkBacker
+                                ? "birch"
+                                : "walnut",
+                        });
+                      }}
+                    >
+                      Raised 3D Wood Dates
+                    </button>
+                  </div>
+                  {subIsRaised && !subFitsRaised && (
+                    <div className={styles.craftTip}>
+                      <span>
+                        At {config.subScale}% the dates are{" "}
+                        {(subFontIn * 25.4).toFixed(1)} mm tall, under the{" "}
+                        {(RAISED_MIN_FONT_IN * 25.4).toFixed(1)} mm a 1/8&Prime;
+                        applique letter needs to survive weeding.
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.craftTipBtn}
+                        onClick={() => update({ subScale: subRaisedMinScale })}
+                      >
+                        Size them up
+                      </button>
+                    </div>
                   )}
                 </div>
 

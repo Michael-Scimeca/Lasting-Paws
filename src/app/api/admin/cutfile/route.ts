@@ -106,6 +106,7 @@ export async function GET(request: NextRequest) {
   spec.photoApertureMm = sizeParam(q.get("photo"));
 
   spec.letteringStyle = q.get("style") === "raised" ? "raised" : "engraved";
+  spec.subLetteringStyle = q.get("subStyle") === "raised" ? "raised" : "engraved";
   spec.symbolStyle = q.get("symStyle") === "raised" ? "raised" : "engraved";
 
   if (!spec.petName.trim()) {

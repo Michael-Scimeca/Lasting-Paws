@@ -235,10 +235,15 @@ export interface CutFileSpec {
   layoutSizes?: Record<string, { wMm: number; hMm: number }>;
   /**
    * "raised" means the NAME is cut from 1/8" stock as appliqué and glued proud
-   * of the backer, rather than being burned into it. Dates and the second line
-   * stay engraved either way — the control is Name Lettering Style.
+   * of the backer, rather than being burned into it.
    */
   letteringStyle?: "engraved" | "raised";
+  /**
+   * The dates line carries its own setting, because a raised name over a
+   * burned-in date line is the common order. The quote line follows the dates:
+   * the two read as one block and splitting them again buys nothing.
+   */
+  subLetteringStyle?: "engraved" | "raised";
   /**
    * "raised" cuts the SYMBOL from 1/8" stock as appliqué too, on the same green
    * layer as a raised name, rather than burning it into the backer.
@@ -269,11 +274,14 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     layout,
     layoutSizes,
     letteringStyle = "engraved",
+    subLetteringStyle = "engraved",
     symbolStyle = "engraved",
   } = spec;
 
   const raisedName = letteringStyle === "raised";
+  const raisedSub = subLetteringStyle === "raised";
   const raisedSymbol = symbolStyle === "raised";
+  const subLayer = raisedSub ? CUT_LAYERS.applique : CUT_LAYERS.engrave;
 
   const cx = widthMm / 2;
   const body: string[] = [];
@@ -403,12 +411,12 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
 
   if (dates?.trim()) {
     const { d } = centredTextPath(dates, fontId, datesSizeMm, cx, y + nameSizeMm * 0.85, 0.18);
-    body.push(`  <path d="${d}" fill="${CUT_LAYERS.engrave}"/>`);
+    body.push(`  <path d="${d}" fill="${subLayer}"/>`);
   }
 
   if (line?.trim()) {
     const { d } = centredTextPath(line, fontId, lineSizeMm, cx, y + nameSizeMm * 1.75, 0.02);
-    body.push(`  <path d="${d}" fill="${CUT_LAYERS.engrave}"/>`);
+    body.push(`  <path d="${d}" fill="${subLayer}"/>`);
   }
 
   if (includeOutline) {

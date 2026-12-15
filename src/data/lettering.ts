@@ -1,3 +1,8 @@
+import {
+  SYMBOL_SOLIDITY,
+  SYMBOL_SOLIDITY_REF_MM,
+} from "./symbol-solidity";
+
 /**
  * Shared configuration for Laser Engraved (incised) vs. Raised 3D Wood Letters
  * (1/8" laser-cut appliqué laminated proud onto the backer), with Nano Banana
@@ -264,6 +269,32 @@ export function isRaisedSafeFont(fontId: string): boolean {
 }
 
 /**
+ * Below roughly this stroke width an applique letter cut from 1/8" stock
+ * snaps while it is being weeded or glued, so it is the floor for anything
+ * raised rather than burned.
+ */
+export const RAISED_MIN_STROKE_MM = 1.1;
+
+/**
+ * Every face in RAISED_SAFE_FONT_IDS is an even-stroke design, so its
+ * thinnest stroke tracks the font size at close to this ratio. That is what
+ * turns the stroke floor above into a minimum type size.
+ */
+export const RAISED_STROKE_RATIO = 0.095;
+
+/** Smallest type size, in inches, that can be cut as applique. */
+export const RAISED_MIN_FONT_IN =
+  RAISED_MIN_STROKE_MM / RAISED_STROKE_RATIO / 25.4;
+
+/** The dates line is sized as this many inches per 100% of its scale. */
+export const SUB_FONT_IN_PER_100 = 0.315;
+
+/** Scale, in percent, at which the dates line becomes cuttable as applique. */
+export function minSubScaleForRaised(): number {
+  return Math.ceil((RAISED_MIN_FONT_IN / SUB_FONT_IN_PER_100) * 100 / 5) * 5;
+}
+
+/**
  * The extrusion used for a raised SYMBOL rather than raised text.
  *
  * `text-shadow` only applies to glyphs, so the symbol — which is an SVG —
@@ -316,7 +347,65 @@ export function buildRaised3DDropShadow(
  * 0.09 mm, so in wood those areas are not thin, they are absent. The feathering
  * and the gaps between the legs would disintegrate on the way to the glue.
  */
-export function isRaisedSafeSymbol(symbolId: string | undefined): boolean {
+/**
+ * The thinnest quarter of a shape has to clear this, or the piece is lace:
+ * a healthy median over many thin strokes still snaps while it is weeded.
+ */
+export const RAISED_MIN_THIN_MM = 0.6;
+
+/** Past this many separate pieces, gluing the shape up stops being practical. */
+export const RAISED_MAX_ISLANDS = 8;
+
+/**
+ * Whether a symbol can be cut from 1/8" stock and glued on, rather than burned
+ * into the backer.
+ *
+ * This used to answer by prefix: anything from the breed or clipart bundle was
+ * refused outright. That was right about the peeking breed line art and wrong
+ * about everything else in the bundle — the dog silhouettes, paw prints, bones
+ * and bowls are solid shapes that cut perfectly well, and the prefix rule hid
+ * the option on all of them.
+ *
+ * The answer now comes from the artwork itself: each asset was rasterised at
+ * the size it is actually cut and measured, and a shape qualifies when its
+ * bulk and its thinnest quarter both clear the floors above. Size is part of
+ * the question, so a shape that is too fine at its default size can qualify
+ * once it is scaled up, and the caller passes the size the customer chose.
+ */
+export function isRaisedSafeSymbol(
+  symbolId: string | undefined,
+  sizeMm?: number
+): boolean {
   if (!symbolId || symbolId === "none") return false;
-  return !symbolId.startsWith("breed-") && !symbolId.startsWith("clipart-");
+  const external =
+    symbolId.startsWith("breed-") || symbolId.startsWith("clipart-");
+  // The built-in glyphs are chunky by construction and carry no fine detail.
+  if (!external) return true;
+  const art = SYMBOL_SOLIDITY[symbolId];
+  if (!art) return false;
+  if (art.islands > RAISED_MAX_ISLANDS) return false;
+  const k = (sizeMm ?? SYMBOL_SOLIDITY_REF_MM) / SYMBOL_SOLIDITY_REF_MM;
+  return (
+    art.bulk * k >= RAISED_MIN_STROKE_MM && art.thin * k >= RAISED_MIN_THIN_MM
+  );
+}
+
+/**
+ * Smallest size, in mm, at which a symbol could be cut as appliqué, or null
+ * when no size would do it. Lets the builder say "scale it up" instead of
+ * silently hiding the option.
+ */
+export function raisedSymbolMinSizeMm(symbolId: string | undefined): number | null {
+  if (!symbolId || symbolId === "none") return null;
+  const external =
+    symbolId.startsWith("breed-") || symbolId.startsWith("clipart-");
+  if (!external) return 0;
+  const art = SYMBOL_SOLIDITY[symbolId];
+  if (!art || art.islands > RAISED_MAX_ISLANDS) return null;
+  if (art.bulk <= 0 || art.thin <= 0) return null;
+  const need = Math.max(
+    RAISED_MIN_STROKE_MM / art.bulk,
+    RAISED_MIN_THIN_MM / art.thin
+  );
+  return Math.ceil(need * SYMBOL_SOLIDITY_REF_MM);
 }
