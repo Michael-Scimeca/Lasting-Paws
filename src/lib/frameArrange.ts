@@ -162,6 +162,47 @@ export function overlaps(
   );
 }
 
+export interface ShapedBox {
+  xMm: number;
+  yMm: number;
+  wMm: number;
+  hMm: number;
+  /** True for the clay recess, which is a disc and not the square it fits in. */
+  round?: boolean;
+}
+
+/**
+ * Clearance between two pieces, respecting the shape each one actually is.
+ *
+ * `overlaps` above treats everything as an axis-aligned rectangle, which is
+ * right for the pockets but badly wrong for the clay. A 95 mm disc inscribed
+ * in a 95 mm square leaves about 14 mm of empty board in each corner, and the
+ * box test claimed all of it: a symbol tucked into the corner beside the disc,
+ * plainly clear of the clay with room to spare, came back as a collision.
+ * Nothing was overlapping — the rectangle was.
+ *
+ * Round against round compares centre distance to the two radii. Round against
+ * rectangle takes the closest point on the rectangle to the centre, which is
+ * the standard circle/AABB test and is exact for a disc.
+ */
+export function overlapsShaped(a: ShapedBox, b: ShapedBox, gapMm = 4): boolean {
+  if (a.round && b.round) {
+    const dx = a.xMm - b.xMm;
+    const dy = a.yMm - b.yMm;
+    return Math.hypot(dx, dy) < a.wMm / 2 + b.wMm / 2 + gapMm;
+  }
+  if (a.round || b.round) {
+    const c = a.round ? a : b;
+    const r = a.round ? b : a;
+    const radius = c.wMm / 2;
+    // Distance from the disc's centre to the nearest point of the rectangle.
+    const dx = Math.max(Math.abs(c.xMm - r.xMm) - r.wMm / 2, 0);
+    const dy = Math.max(Math.abs(c.yMm - r.yMm) - r.hMm / 2, 0);
+    return Math.hypot(dx, dy) < radius + gapMm;
+  }
+  return overlaps(a, b, gapMm);
+}
+
 /**
  * Turn a customer arrangement into the compact string the cut-file endpoint
  * reads: `clay:54,197,75,75;vial:110,197,24,56`.

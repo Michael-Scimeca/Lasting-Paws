@@ -7,6 +7,7 @@ import {
   MIN_WALL_MM,
   outOfBounds,
   overlaps,
+  overlapsShaped,
   roundMm,
   type ArrangeId,
   type LayoutMm,
@@ -518,17 +519,52 @@ export function useFrameArrange({
        * first child is the narrow brass slot at the left-hand end, so artOf
        * measured a sliver at the edge of the board and the strap itself was
        * never in the way of anything. Its own box is the strap. */
-      const ar = (id === "collar" ? el : artOf(el)).getBoundingClientRect();
+      const target = id === "collar" ? el : artOf(el);
+      const ar = target.getBoundingClientRect();
       if (ar.width <= 0 || ar.height <= 0) return null;
       const cut = cutSizes?.[id];
+      let cx = ar.left + ar.width / 2;
+      let cy = ar.top + ar.height / 2;
+      let w = cut ? cut.wMm : ar.width / pxPerMm;
+      let h = cut ? cut.hMm : ar.height / pxPerMm;
+
+      /* The symbol's canvas is not the symbol. The art is drawn on a square it
+       * rarely fills — the paw covers about half the width and sits low — so
+       * the element's box claims a wide margin of empty canvas as if it were
+       * ink, and a symbol parked beside something came back as touching it.
+       * --sym-* are the glyph's own bounds, already measured for the marker;
+       * the same figures decide the clearance, so what is judged is what is
+       * drawn. */
+      if (id === "symbol") {
+        const cs = getComputedStyle(el);
+        const pct = (name: string) => {
+          const raw = cs.getPropertyValue(name).trim();
+          if (!raw.endsWith("%")) return null;
+          const v = parseFloat(raw);
+          return Number.isFinite(v) ? v / 100 : null;
+        };
+        const iw = pct("--sym-w");
+        const ih = pct("--sym-h");
+        const icx = pct("--sym-cx");
+        const icy = pct("--sym-cy");
+        if (iw && ih && icx !== null && icy !== null) {
+          cx = ar.left + ar.width * icx;
+          cy = ar.top + ar.height * icy;
+          w = (ar.width * iw) / pxPerMm;
+          h = (ar.height * ih) / pxPerMm;
+        }
+      }
+
       return {
-        xMm: (ar.left + ar.width / 2 - fr.left) / pxPerMm,
-        yMm: heightMm - (ar.top + ar.height / 2 - fr.top) / pxPerMm,
+        xMm: (cx - fr.left) / pxPerMm,
+        yMm: heightMm - (cy - fr.top) / pxPerMm,
         // The drawn artwork stands in for the recess; where the true cut size
         // is known it wins, because the rim and the transparent margin are not
         // cut and must not count against the customer.
-        wMm: cut ? cut.wMm : ar.width / pxPerMm,
-        hMm: cut ? cut.hMm : ar.height / pxPerMm,
+        wMm: w,
+        hMm: h,
+        /** The clay is a disc; everything else is judged as a rectangle. */
+        round: id === "clay",
       };
     };
 
@@ -555,7 +591,7 @@ export function useFrameArrange({
         if (!a || !b) continue;
         // Two pockets need wood standing between them, not merely a gap of
         // nothing: the wall is what the second cut can blow out.
-        if (overlaps(a, b, MIN_WALL_MM)) {
+        if (overlapsShaped(a, b, MIN_WALL_MM)) {
           bad.add(RECESSES[i]);
           bad.add(RECESSES[j]);
           thinWall = true;
@@ -573,7 +609,7 @@ export function useFrameArrange({
       for (const id of RECESSES) {
         const b = boxes.get(id);
         if (!b) continue;
-        if (overlaps(sym, b, MIN_ENGRAVE_CLEARANCE_MM)) {
+        if (overlapsShaped(sym, b, MIN_ENGRAVE_CLEARANCE_MM)) {
           bad.add("symbol");
           bad.add(id);
           symbolOver = true;
@@ -627,7 +663,7 @@ export function useFrameArrange({
           wMm: r.width / pxPerMm,
           hMm: r.height / pxPerMm,
         };
-        if (overlaps(sym, lineBox, MIN_ENGRAVE_CLEARANCE_MM)) {
+        if (overlapsShaped(sym, lineBox, MIN_ENGRAVE_CLEARANCE_MM)) {
           bad.add("symbol");
           textHits.add(part);
           symbolOnText = true;
@@ -637,7 +673,7 @@ export function useFrameArrange({
       /* The collar is the last thing in its way. Burned under the strap the
        * mark is simply hidden; glued there the strap no longer lies flat. */
       const collar = boxes.get("collar");
-      if (collar && overlaps(sym, collar, MIN_ENGRAVE_CLEARANCE_MM)) {
+      if (collar && overlapsShaped(sym, collar, MIN_ENGRAVE_CLEARANCE_MM)) {
         bad.add("symbol");
         bad.add("collar");
         symbolOnCollar = true;
