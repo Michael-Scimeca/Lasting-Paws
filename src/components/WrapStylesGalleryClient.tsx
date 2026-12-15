@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { PawLink } from "./PawTransitionProvider";
 import { WRAP_PAPERS, type WrapPaperId } from "@/data/wrap-papers";
 import { WrapPaper3DStudio } from "./WrapPaper3DStudio";
 import {
@@ -553,12 +553,12 @@ export function WrapStylesGalleryClient() {
             </p>
           </div>
           <div className={styles.headerLinks}>
-            <Link href="/shop/wrap-preview" className={styles.navLink}>
+            <PawLink href="/shop/wrap-preview" className={styles.navLink}>
               Physics Sandbox
-            </Link>
-            <Link href="/shop/the-keepsake-case" className={styles.navLink}>
+            </PawLink>
+            <PawLink href="/shop/the-keepsake-case" className={styles.navLink}>
               Back to Product
-            </Link>
+            </PawLink>
           </div>
         </div>
 

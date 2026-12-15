@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { PawLink } from "./PawTransitionProvider";
 import { KEEPSAKES } from "@/data/keepsakes";
 import { IDEAS } from "@/data/ideas";
 import { addToPriceString, getAddonImage, getAddonsForProduct, UNIVERSAL_ADDONS } from "@/data/addons";
@@ -733,8 +734,8 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
         <div className="check">
           <input type="checkbox" id={`${uid}-agree`} name="agree" required />
           <label htmlFor={`${uid}-agree`}>
-            I&rsquo;m 18 or older, and I&rsquo;ve read the <a href="/terms">Terms of sale</a> and{" "}
-            <a href="/privacy">Privacy policy</a>. Nothing is engraved until I approve a proof, and
+            I&rsquo;m 18 or older, and I&rsquo;ve read the <PawLink href="/terms">Terms of sale</PawLink> and{" "}
+            <PawLink href="/privacy">Privacy policy</PawLink>. Nothing is engraved until I approve a proof, and
             I can cancel for a full refund until then.
           </label>
         </div>
@@ -764,8 +765,8 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
         spot, and the remaining 50% balance is due only after you approve your proof. Your photos
         are used only to make your keepsake: we never run face recognition on them, never feed them
         to an AI, and never post them.{" "}
-        <a href="/privacy">How we handle your information</a> ·{" "}
-        <a href="/refunds">Refunds &amp; remakes</a> · <a href="/shipping">How long it takes</a>
+        <PawLink href="/privacy">How we handle your information</PawLink> ·{" "}
+        <PawLink href="/refunds">Refunds &amp; remakes</PawLink> · <PawLink href="/shipping">How long it takes</PawLink>
       </p>
     </form>
   );

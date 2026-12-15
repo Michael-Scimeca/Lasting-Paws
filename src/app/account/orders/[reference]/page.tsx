@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PawLink } from "@/components/PawTransitionProvider";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -34,7 +34,7 @@ export default async function OrderPage({
         <section className="hero" style={{ paddingBottom: 24 }}>
           <div className="wrap policy-wrap">
             <p style={{ marginBottom: 14 }}>
-              <Link href="/account">&larr; All your orders</Link>
+              <PawLink href="/account">&larr; All your orders</PawLink>
             </p>
             <h1>{order.pet.name}</h1>
             <p className="lede" style={{ marginBottom: 0 }}>
@@ -138,7 +138,7 @@ export default async function OrderPage({
               <p style={{ marginBottom: 0 }}>
                 After approval, email us straight away and we&rsquo;ll tell you honestly whether
                 it&rsquo;s been cut. If a date turns out wrong, we remake it at material cost rather
-                than full price. <Link href="/refunds">Refunds &amp; remakes</Link>
+                than full price. <PawLink href="/refunds">Refunds &amp; remakes</PawLink>
               </p>
             </div>
           </div>

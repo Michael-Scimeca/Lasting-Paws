@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { PawLink } from "./PawTransitionProvider";
 import { StageTracker } from "./StageTracker";
 import { AccountSignOutButton } from "./AccountMenu";
 import { ProfileForm } from "./ProfileForm";
@@ -96,9 +96,9 @@ function OrderCard({ order }: { order: Order }) {
         )}
 
         <div className="acct-order-actions">
-          <Link className="btn btn-primary btn-sm" href={`/account/orders/${order.reference}`}>
+          <PawLink className="btn btn-primary btn-sm" href={`/account/orders/${order.reference}`}>
             {isWaiting ? "Check your proof" : "View order & proof"}
-          </Link>
+          </PawLink>
           {order.trackingUrl && (
             <a className="btn acct-btn-subtle btn-sm" href={order.trackingUrl}>
               Track parcel

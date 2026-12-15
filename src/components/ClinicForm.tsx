@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
+import { PawLink } from "./PawTransitionProvider";
 const EMAIL = "hello@lastingpaws.example";
 
 const WANT_OPTIONS = [
@@ -96,7 +97,7 @@ export function ClinicForm() {
       </p>
       <p className="form-note">
         We use your details only to send what you asked for. We don&rsquo;t add you to a list and we
-        don&rsquo;t pass your practice&rsquo;s details to anyone. <a href="/privacy">Privacy policy</a>
+        don&rsquo;t pass your practice&rsquo;s details to anyone. <PawLink href="/privacy">Privacy policy</PawLink>
       </p>
       <p className="form-note">
         <strong>One ask:</strong> please don&rsquo;t send us a client&rsquo;s name or contact details
