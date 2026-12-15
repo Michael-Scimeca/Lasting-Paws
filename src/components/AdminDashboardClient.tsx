@@ -1545,6 +1545,7 @@ export function AdminDashboardClient({
                                     symbolStyle={item.personalization?.symbolStyle}
                                     vialPocket={item.personalization?.vialPocket}
                                     photoAperture={item.personalization?.photoAperture}
+                                    burnDarkness={item.frameConfig?.burnDarkness}
                                   />
                                 )}
                                 {item.frameConfig && item.personalization.petName && (

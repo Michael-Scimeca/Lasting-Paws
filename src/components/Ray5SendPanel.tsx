@@ -19,6 +19,8 @@ interface Props {
   reference: string;
   /** Set when the blank will not fit the bed — compiling is pointless and burning is unsafe. */
   blockedReason?: string | null;
+  /** The customer's burn-darkness setting, 55-135, trimmed onto engrave power. */
+  engraveDarknessPercent?: number;
 }
 
 /**
@@ -33,7 +35,12 @@ interface Props {
  * machine whose settings failed their check, disables Burn outright rather than asking for
  * a confirmation that would be clicked through.
  */
-export function Ray5SendPanel({ cutFileUrl, reference, blockedReason }: Props) {
+export function Ray5SendPanel({
+  cutFileUrl,
+  reference,
+  blockedReason,
+  engraveDarknessPercent,
+}: Props) {
   const ray5 = useRay5();
   const [burn, setBurn] = useState<BurnPlan | null>(null);
   const [presets, setPresets] = useState<{ engrave: MaterialPreset[]; cut: MaterialPreset[] } | null>(
@@ -65,6 +72,7 @@ export function Ray5SendPanel({ cutFileUrl, reference, blockedReason }: Props) {
         reference,
         engravePresetId: engraveId || undefined,
         cutPresetId: cutId || undefined,
+        engraveDarknessPercent,
       });
       setBurn(next);
     } catch (e) {
@@ -73,7 +81,7 @@ export function Ray5SendPanel({ cutFileUrl, reference, blockedReason }: Props) {
     } finally {
       setBusy(null);
     }
-  }, [cutFileUrl, reference, engraveId, cutId, ray5]);
+  }, [cutFileUrl, reference, engraveId, cutId, engraveDarknessPercent, ray5]);
 
   const runFrame = useCallback(async () => {
     if (!burn) return;
@@ -167,6 +175,13 @@ export function Ray5SendPanel({ cutFileUrl, reference, blockedReason }: Props) {
                 {l.role} · {l.mode} · {l.speed} mm/min · {l.power}%
                 {l.passes > 1 ? ` ×${l.passes}` : ""}
                 {l.presetName ? ` — ${l.presetName}` : ""}
+                {l.darkness && (
+                  <em className="lp-ray5-trim">
+                    {" "}
+                    (burn darkness {l.darkness.requestedPercent}%: {l.darkness.powerBefore}% →{" "}
+                    {l.darkness.powerAfter}%{l.darkness.short ? ", capped" : ""})
+                  </em>
+                )}
               </li>
             ))}
           </ul>

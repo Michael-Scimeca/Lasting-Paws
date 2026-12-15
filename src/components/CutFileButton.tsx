@@ -46,6 +46,11 @@ interface Props {
   vialPocket?: string;
   /** Photo aperture as "58x56" in mm, when the piece has a window. */
   photoAperture?: string;
+  /**
+   * The customer's burn-darkness setting, 55-135. Does not change the cut file,
+   * which carries geometry only, so it rides to the burn planner instead.
+   */
+  burnDarkness?: number;
 }
 
 /** Pulls "3.75 inch" or "95 mm" out of whatever the customer typed. */
@@ -87,6 +92,7 @@ export function CutFileButton({
   symbolStyle,
   vialPocket,
   photoAperture,
+  burnDarkness,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [presetId, setPresetId] = useState(() => guessPreset(variantLabel));
@@ -226,6 +232,7 @@ export function CutFileButton({
       <Ray5SendPanel
         cutFileUrl={href}
         reference={reference}
+        engraveDarknessPercent={burnDarkness}
         blockedReason={
           tooBig
             ? `${preset.w}\u00d7${preset.h} mm will not fit the Ray5's 400\u00d7400 mm bed.`

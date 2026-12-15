@@ -20903,3 +20903,12 @@ select:not([multiple]) {
   color: #f0a08f;
   font-weight: 700;
 }
+
+/* The customer's burn-darkness request, shown beside the layer whose power it
+   moved. Power changing underneath a tested preset is exactly the kind of thing
+   that must be visible on the bench, not inferred from the result. */
+.lp-ray5-trim {
+  color: #c9a227;
+  font-style: normal;
+  font-size: 0.92em;
+}

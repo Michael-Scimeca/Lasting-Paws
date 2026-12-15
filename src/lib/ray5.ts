@@ -36,6 +36,14 @@ export interface PlannedLayer {
   /** Set when the settings came from a published table rather than the layer defaults. */
   presetName?: string;
   presetSource?: string;
+  /** Present when the customer's burn-darkness request changed this layer's power. */
+  darkness?: {
+    requestedPercent: number;
+    powerBefore: number;
+    powerAfter: number;
+    /** True when power hit 100% before the request was met in full. */
+    short: boolean;
+  };
 }
 
 export interface BurnPlan {
@@ -117,6 +125,12 @@ export interface PlanBurnOptions {
   reference: string;
   engravePresetId?: string;
   cutPresetId?: string;
+  /**
+   * The customer's burn-darkness setting, 55-135, as stored on the order.
+   * Applies to engraved layers only: cut, score and appliqué are depth
+   * operations and their power is what severs the stock.
+   */
+  engraveDarknessPercent?: number;
   signal?: AbortSignal;
 }
 
@@ -130,7 +144,8 @@ export interface PlanBurnOptions {
  * the layer's own mode wins and we say so.
  */
 export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
-  const { cutFileUrl, reference, engravePresetId, cutPresetId, signal } = options;
+  const { cutFileUrl, reference, engravePresetId, cutPresetId, engraveDarknessPercent, signal } =
+    options;
 
   const [{ compileJob }, project, importMod] = await Promise.all([
     import("libopenlaser/cam"),
@@ -185,6 +200,38 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
       settled = doc.layers.find((l) => l.id === layer.id) ?? layer;
     }
 
+    /* The customer's burn-darkness slider only ever tinted the preview; it never
+     * reached the machine, so a plaque ordered at 135% burned exactly like one
+     * ordered at 55%. Darkness on wood is power, so it is applied as a trim on
+     * the engrave layer's power.
+     *
+     * Power is the knob and speed is deliberately left alone. Taking darkness out
+     * of speed means a slower head, and a slower head at high power is the
+     * char-and-catch condition inspectGcode refuses files for. When the request
+     * runs past 100% power it is met as far as it goes and the shortfall is
+     * reported, rather than quietly slowing the job to make up the difference. */
+    let darkness: PlannedLayer["darkness"];
+    if (
+      role === "engrave" &&
+      typeof engraveDarknessPercent === "number" &&
+      Number.isFinite(engraveDarknessPercent) &&
+      Math.round(engraveDarknessPercent) !== 100
+    ) {
+      const powerBefore = settled.power;
+      const wanted = powerBefore * (engraveDarknessPercent / 100);
+      const powerAfter = Math.round(Math.min(100, Math.max(1, wanted)) * 10) / 10;
+      if (powerAfter !== powerBefore) {
+        doc = updateLayer(doc, settled.id, { power: powerAfter });
+        settled = doc.layers.find((l) => l.id === settled.id) ?? settled;
+      }
+      darkness = {
+        requestedPercent: Math.round(engraveDarknessPercent),
+        powerBefore,
+        powerAfter,
+        short: wanted > 100.05,
+      };
+    }
+
     planned.push({
       id: settled.id,
       name: settled.name,
@@ -200,6 +247,7 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
           ? `${preset.material}${preset.thicknessMm ? ` · ${preset.thicknessMm} mm` : ""}`
           : undefined,
       presetSource: preset?.source,
+      darkness,
     });
   }
 
@@ -246,6 +294,15 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
     advisory: [
       ...plan.warnings.filter((w) => !w.blocking).map((w) => w.message),
       ...fileCheck.findings.filter((f) => f.severity !== "stop").map((f) => f.message),
+      ...planned
+        .filter((l) => l.darkness?.short)
+        .map(
+          (l) =>
+            `${l.name} was asked for ${l.darkness!.requestedPercent}% burn darkness, which ` +
+            `needs more than full power on this preset. It is set to 100% and will come out ` +
+            `lighter than the customer asked for. A slower preset is the way to get the rest; ` +
+            `do not slow this one by hand at full power.`
+        ),
     ],
     fileCheck,
   };

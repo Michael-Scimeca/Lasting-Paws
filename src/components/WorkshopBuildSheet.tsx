@@ -237,7 +237,10 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
     }
     spec.push(["Arrangement", config.layoutTouched ? "customer's own" : "automatic"]);
     if (config.burnDarkness && config.burnDarkness !== 100) {
-      spec.push(["Burn darkness", `${config.burnDarkness}% (preview only — not in the cut file)`]);
+      spec.push([
+        "Burn darkness",
+        `${config.burnDarkness}% \u2014 trimmed onto engrave power when the job is compiled`,
+      ]);
     }
   }
 
