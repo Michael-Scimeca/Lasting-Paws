@@ -7,6 +7,7 @@ import { CUT_LAYERS } from "@/lib/cutLayers";
 import { getFurVial, vialPocketMm } from "@/data/furVials";
 import { ENGRAVING_FONTS } from "@/data/engraving-fonts";
 import { buildBenchSheet } from "@/lib/printSheet";
+import { CutLayerView } from "./CutLayerView";
 
 interface Props {
   /** The query string the cut-file endpoint is called with, minus the leading ?. */
@@ -56,6 +57,9 @@ const LAYER_LABEL: Record<CutOp["layer"], string> = {
  */
 export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) {
   const [ops, setOps] = useState<CutOp[] | null>(null);
+  /** The cut file itself, kept so each layer can be drawn on its own. */
+  const [svgText, setSvgText] = useState<string | null>(null);
+  const [showLayers, setShowLayers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -70,6 +74,7 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
         return;
       }
       const svgText = await res.text();
+      setSvgText(svgText);
 
       // getBBox only reports on rendered elements, so the file is mounted
       // off-screen rather than parsed as a string. Its user units are mm.
@@ -184,6 +189,8 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
 
   useEffect(() => {
     setOps(null);
+    setSvgText(null);
+    setShowLayers(false);
     setError(null);
   }, [cutFileQuery]);
 
@@ -395,6 +402,55 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
               ))}
             </tbody>
           </table>
+
+          <div className="lp-admin-buildedit-bar">
+            <button
+              type="button"
+              className="lp-admin-mini-btn"
+              onClick={() => setShowLayers((v) => !v)}
+              disabled={!svgText}
+            >
+              {showLayers ? "Hide layers" : "Layer by layer"}
+            </button>
+          </div>
+
+          {showLayers && svgText && (
+            <div className="lp-admin-layers">
+              {(["engrave", "cut", "score", "applique"] as const).map((layer) => {
+                const ofLayer = ops.filter((o) => o.layer === layer);
+                return (
+                  <figure key={layer} className="lp-admin-layer">
+                    <CutLayerView
+                      svgText={svgText}
+                      colour={CUT_LAYERS[layer]}
+                      widthMm={dimensions?.widthMm ?? 203}
+                      heightMm={dimensions?.heightMm ?? 254}
+                    />
+                    <figcaption>
+                      <strong>{LAYER_LABEL[layer]}</strong>
+                      {ofLayer.length === 0 ? (
+                        <span className="lp-admin-layer-none"> — not used</span>
+                      ) : (
+                        <ul>
+                          {ofLayer.map((o, i) => (
+                            <li key={`${o.label}-${i}`} className={o.offBoard ? "lp-admin-offboard" : undefined}>
+                              {o.label}{" "}
+                              {o.round
+                                ? `⌀ ${o.wMm.toFixed(1)}`
+                                : `${o.wMm.toFixed(1)} × ${o.hMm.toFixed(1)}`}{" "}
+                              mm at {(o.xMm + o.wMm / 2).toFixed(1)},{" "}
+                              {(o.yMm + o.hMm / 2).toFixed(1)}
+                              {o.offBoard && " — OFF THE BLANK"}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          )}
           <p className="lp-admin-buildsheet-note">
             Measured from the cut file itself, origin top-left of the blank. Appliqué
             runs on its own sheet of 1/8&Prime; stock — not in the same pass as the backer.

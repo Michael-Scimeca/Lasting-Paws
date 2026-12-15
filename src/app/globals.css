@@ -20942,3 +20942,39 @@ select:not([multiple]) {
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.18);
 }
+
+/* Each cut-file layer drawn on its own, with its millimetres beside it. */
+.lp-admin-layers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.lp-admin-layer {
+  margin: 0;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.lp-admin-layerview {
+  flex: 0 0 auto;
+  line-height: 0;
+}
+.lp-admin-layer figcaption {
+  font-size: 0.78rem;
+  min-width: 0;
+}
+.lp-admin-layer figcaption ul {
+  margin: 4px 0 0;
+  padding-left: 14px;
+}
+.lp-admin-layer figcaption li {
+  margin-bottom: 2px;
+}
+.lp-admin-layer-none {
+  color: var(--ink-soft);
+}

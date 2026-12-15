@@ -480,8 +480,15 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
 
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
 
+  /* The reference and the pet's name are the customer's own text going into an
+   * XML comment. A name containing "--" or ">" ends the comment early and the
+   * rest of the header becomes markup, which mattered little while this was
+   * only ever downloaded and matters now that the admin parses the same file to
+   * read positions back and draw it layer by layer. */
+  const comment = (raw: string) => raw.replace(/-{2,}/g, "-").replace(/[<>]/g, "");
+
   return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Lasting Paws cut file — ${reference} — ${petName} — generated ${stamp} UTC
+<!-- Lasting Paws cut file — ${comment(reference)} — ${comment(petName)} — generated ${stamp} UTC
      Real size: ${widthMm} x ${heightMm} mm. Import into LightBurn at 1:1.
      Layers by colour: black = engrave (fill), red = cut, blue = score.${
        kerfMm > 0
