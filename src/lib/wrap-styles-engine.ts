@@ -423,6 +423,9 @@ export interface WrapRenderAssets {
   vialImg: HTMLImageElement | null;
   portraitImg: HTMLImageElement | null;
   collarImg: HTMLImageElement | null;
+  /** 9-slice moulding sheet, the same art the live builder uses for its
+   *  mitred outer frame. Null falls back to a flat walnut fill. */
+  mouldingImg?: HTMLImageElement | null;
 }
 
 export interface Rect {
@@ -925,95 +928,363 @@ function drawEucalyptusSprig(
   ctx.restore();
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Keepsake plaque — true-scale port of the live flat frame builder.         */
+/*                                                                            */
+/*  Every fraction below was measured off the real builder DOM at 10x12       */
+/*  (interior 8.94" x 10.95"), so the canvas plaque and the product page      */
+/*  agree on proportion. The clay disc is the thing that matters most: it is  */
+/*  a real 4.25" paw recess, a little under half the interior width, not the  */
+/*  small token disc the canvas used to draw.                                 */
+/* -------------------------------------------------------------------------- */
+
+/** Reference plaque interior, in inches, as the builder lays it out. */
+const KP_IW = 8.94;
+const KP_IH = 10.95;
+/** Gap the builder keeps between inserts, and its interior padding. */
+const KP_GAP = 0.3;
+const KP_PAD = 0.25;
+/** True insert sizes in inches. */
+const KP_CLAY_SLOT = 4.39;
+const KP_CLAY_DISC = 4.25;
+const KP_VIAL_W = 0.63;
+const KP_VIAL_H = 1.77;
+const KP_PHOTO = 2.6;
+/** Photo aperture as a fraction of its outer frame (mat width). */
+const KP_PHOTO_APERTURE = 0.851;
+/** Top of the insert row, and the text block, as fractions of interior height. */
+const KP_ROW_Y = 0.1151;
+const KP_SYMBOL_Y = 0.573;
+const KP_NAME_BASE = 0.715;
+const KP_SUB_BASE = 0.783;
+const KP_COLLAR_Y = 0.9197;
+const KP_COLLAR_H = 0.0575;
+/** Moulding width as a fraction of the plaque's outer width. */
+const KP_MOULD = 0.0663;
+
+/**
+ * Draw a 9-slice bitmap the way CSS border-image does, so the mitred corners
+ * of the photographed moulding stay sharp instead of being stretched.
+ */
+function drawNineSlice(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  sliceFrac: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  destBorder: number
+) {
+  const sw = img.naturalWidth;
+  const sh = img.naturalHeight;
+  const sl = sw * sliceFrac;
+  const st = sh * sliceFrac;
+  // Never let the drawn border eat more than half the box.
+  const b = Math.min(destBorder, w / 2 - 0.5, h / 2 - 0.5);
+  const mw = Math.max(0, w - b * 2);
+  const mh = Math.max(0, h - b * 2);
+  const msw = Math.max(1, sw - sl * 2);
+  const msh = Math.max(1, sh - st * 2);
+  const put = (
+    sx: number, sy: number, sWid: number, sHei: number,
+    dx: number, dy: number, dWid: number, dHei: number
+  ) => {
+    if (sWid <= 0 || sHei <= 0 || dWid <= 0 || dHei <= 0) return;
+    ctx.drawImage(img, sx, sy, sWid, sHei, dx, dy, dWid, dHei);
+  };
+  // corners
+  put(0, 0, sl, st, x, y, b, b);
+  put(sw - sl, 0, sl, st, x + w - b, y, b, b);
+  put(0, sh - st, sl, st, x, y + h - b, b, b);
+  put(sw - sl, sh - st, sl, st, x + w - b, y + h - b, b, b);
+  // edges
+  put(sl, 0, msw, st, x + b, y, mw, b);
+  put(sl, sh - st, msw, st, x + b, y + h - b, mw, b);
+  put(0, st, sl, msh, x, y + b, b, mh);
+  put(sw - sl, st, sl, msh, x + w - b, y + b, b, mh);
+}
+
+/** Small pill tag the builder puts under the clay and the vial. */
+function drawSizeTag(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  cx: number,
+  cy: number,
+  h: number
+) {
+  const fs = Math.max(5, h * 0.62);
+  ctx.font = `600 ${fs}px ui-sans-serif, system-ui, sans-serif`;
+  const w = ctx.measureText(label).width + h * 0.9;
+  const r = h / 2;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  ctx.save();
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+  ctx.fillStyle = "rgba(28, 17, 8, 0.72)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(214, 178, 116, 0.55)";
+  ctx.lineWidth = Math.max(0.5, h * 0.06);
+  ctx.stroke();
+  ctx.fillStyle = "#E8C98D";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, cx, cy + h * 0.04);
+  ctx.restore();
+  ctx.textBaseline = "alphabetic";
+}
+
+/**
+ * Burned-in paw mark. Drawn as vector pads rather than set as an emoji
+ * glyph, which renders in full colour on most platforms and reads as a
+ * sticker instead of an engraving.
+ */
+function drawEngravedPaw(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+) {
+  const pad = (dx: number, dy: number, rx: number, ry: number, rot: number) => {
+    ctx.save();
+    ctx.translate(cx + dx * size, cy + dy * size);
+    ctx.rotate((rot * Math.PI) / 180);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * size, ry * size, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.fillStyle = "rgba(74, 45, 21, 0.88)";
+  pad(0, 0.2, 0.3, 0.24, 0);
+  pad(-0.33, -0.1, 0.12, 0.17, -22);
+  pad(-0.115, -0.29, 0.125, 0.185, -8);
+  pad(0.115, -0.29, 0.125, 0.185, 8);
+  pad(0.33, -0.1, 0.12, 0.17, 22);
+  ctx.restore();
+}
+
 export function drawKeepsakeFrameOnly(
   ctx: CanvasRenderingContext2D,
   box: Rect,
   assets: WrapRenderAssets,
   petName: string
 ) {
+  /* ---- outer moulding, mitred ------------------------------------------ */
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.62)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 7;
-  ctx.fillStyle = "#5A3A24";
+  ctx.shadowBlur = Math.max(10, box.w * 0.06);
+  ctx.shadowOffsetY = Math.max(5, box.h * 0.022);
+  ctx.fillStyle = "#43291A";
   ctx.fillRect(box.x, box.y, box.w, box.h);
   ctx.restore();
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(box.x, box.y, box.w, box.h);
-  ctx.clip();
-  fillCoverImage(ctx, assets.walnutImg, "#5A3A24", box.x, box.y, box.w, box.h);
-  ctx.restore();
+  const mould = Math.max(3, box.w * KP_MOULD);
+  const moulding = assets.mouldingImg;
+  if (moulding && moulding.complete && moulding.naturalWidth > 0) {
+    drawNineSlice(ctx, moulding, 44 / 382, box.x, box.y, box.w, box.h, mould);
+  } else {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x, box.y, box.w, box.h);
+    ctx.clip();
+    fillCoverImage(ctx, assets.walnutImg, "#5A3A24", box.x, box.y, box.w, box.h);
+    // Fake the mitre with corner-to-corner shading so it still reads as a frame.
+    ctx.strokeStyle = "rgba(24, 13, 6, 0.42)";
+    ctx.lineWidth = Math.max(0.6, box.w * 0.004);
+    ctx.beginPath();
+    ctx.moveTo(box.x, box.y);
+    ctx.lineTo(box.x + mould, box.y + mould);
+    ctx.moveTo(box.x + box.w, box.y);
+    ctx.lineTo(box.x + box.w - mould, box.y + mould);
+    ctx.moveTo(box.x, box.y + box.h);
+    ctx.lineTo(box.x + mould, box.y + box.h - mould);
+    ctx.moveTo(box.x + box.w, box.y + box.h);
+    ctx.lineTo(box.x + box.w - mould, box.y + box.h - mould);
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  const pad = Math.max(6, box.w * 0.068);
-  const ix = box.x + pad;
-  const iy = box.y + pad;
-  const iw = box.w - pad * 2;
-  const ih = box.h - pad * 2;
+  /* ---- backer board ----------------------------------------------------- */
+  const ix = box.x + mould;
+  const iy = box.y + mould;
+  const iw = box.w - mould * 2;
+  const ih = box.h - mould * 2;
+  if (iw <= 4 || ih <= 4) return;
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(ix, iy, iw, ih);
   ctx.clip();
   fillCoverImage(ctx, assets.birchImg, "#E5CFA9", ix, iy, iw, ih);
+  // Rebate shadow: the backer sits down inside the moulding.
+  const rebate = ctx.createLinearGradient(ix, iy, ix, iy + ih * 0.1);
+  rebate.addColorStop(0, "rgba(40, 22, 9, 0.38)");
+  rebate.addColorStop(1, "rgba(40, 22, 9, 0)");
+  ctx.fillStyle = rebate;
+  ctx.fillRect(ix, iy, iw, ih * 0.1);
 
-  ctx.strokeStyle = "rgba(24, 13, 6, 0.45)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(ix + 1, iy + 1, iw - 2, ih - 2);
+  // Inches -> canvas, using the measured reference interior.
+  const ux = iw / KP_IW;
+  const uy = ih / KP_IH;
+  const X = (inches: number) => ix + inches * ux;
+  const Y = (inches: number) => iy + inches * uy;
 
-  const topY = iy + ih * 0.14;
-  const itemH = ih * 0.32;
-  const clayR = Math.min(iw * 0.16, itemH * 0.45);
-  const clayCx = ix + iw * 0.22;
-  const clayCy = topY + itemH * 0.5;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(clayCx, clayCy, clayR, 0, Math.PI * 2);
-  ctx.fillStyle = "#B8A58C";
-  ctx.fill();
-  ctx.clip();
-  if (assets.clayImg && assets.clayImg.complete && assets.clayImg.naturalWidth > 0) {
-    ctx.drawImage(assets.clayImg, clayCx - clayR, clayCy - clayR, clayR * 2, clayR * 2);
+  /* ---- insert row, packed the way the builder packs it ------------------ */
+  const avail = KP_IW - KP_PAD * 2;
+  type Piece = { kind: "clay" | "vial" | "photo"; w: number };
+  const wanted: Piece[] = [
+    { kind: "clay", w: KP_CLAY_SLOT },
+    { kind: "vial", w: KP_VIAL_W },
+    { kind: "photo", w: KP_PHOTO },
+  ];
+  // Drop from the right until the row fits, exactly as the builder does when
+  // a piece cannot be given its real footprint.
+  const row: Piece[] = [];
+  for (const p of wanted) {
+    const next = [...row, p];
+    const total = next.reduce((a, b) => a + b.w, 0) + KP_GAP * (next.length - 1);
+    if (total <= avail) row.push(p);
   }
-  ctx.restore();
+  const rowW = row.reduce((a, b) => a + b.w, 0) + KP_GAP * (row.length - 1);
+  let cursor = KP_PAD + (avail - rowW) / 2;
+  const rowTop = KP_ROW_Y * KP_IH;
+  const rowMid = rowTop + KP_CLAY_SLOT / 2;
 
-  if (assets.vialImg && assets.vialImg.complete && assets.vialImg.naturalWidth > 0) {
-    const vh = itemH * 0.92;
-    const vw = vh * (assets.vialImg.naturalWidth / assets.vialImg.naturalHeight);
-    ctx.drawImage(assets.vialImg, ix + iw * 0.5 - vw / 2, topY + (itemH - vh) / 2, vw, vh);
+  for (const p of row) {
+    const cxIn = cursor + p.w / 2;
+
+    if (p.kind === "clay") {
+      const r = (KP_CLAY_DISC / 2) * ux;
+      const cx = X(cxIn);
+      const cy = Y(rowMid);
+      // Recess: the disc is sunk into the board, so the shadow is inside.
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.035, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(52, 31, 14, 0.5)";
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = "#C9B9A2";
+      ctx.fill();
+      ctx.clip();
+      if (assets.clayImg && assets.clayImg.complete && assets.clayImg.naturalWidth > 0) {
+        ctx.drawImage(assets.clayImg, cx - r, cy - r, r * 2, r * 2);
+      }
+      const lip = ctx.createLinearGradient(cx - r, cy - r, cx + r * 0.4, cy + r);
+      lip.addColorStop(0, "rgba(60, 38, 18, 0.28)");
+      lip.addColorStop(0.45, "rgba(60, 38, 18, 0)");
+      ctx.fillStyle = lip;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+      drawSizeTag(ctx, '4.25" Ø', cx, Y(rowTop + KP_CLAY_SLOT + 0.22), Math.max(7, uy * 0.4));
+    }
+
+    if (p.kind === "vial") {
+      const vw = KP_VIAL_W * ux;
+      const vh = KP_VIAL_H * uy;
+      const vx = X(cxIn) - vw / 2;
+      const vy = Y(rowMid) - vh / 2;
+      ctx.save();
+      ctx.fillStyle = "rgba(48, 29, 13, 0.42)";
+      ctx.fillRect(vx - vw * 0.12, vy + vh * 0.04, vw * 1.24, vh * 0.98);
+      ctx.restore();
+      if (assets.vialImg && assets.vialImg.complete && assets.vialImg.naturalWidth > 0) {
+        ctx.drawImage(assets.vialImg, vx, vy, vw, vh);
+      } else {
+        ctx.fillStyle = "#6B523A";
+        ctx.fillRect(vx, vy, vw, vh);
+      }
+      drawSizeTag(ctx, "5 ml", X(cxIn), Y(rowMid + KP_VIAL_H / 2 + 0.28), Math.max(6, uy * 0.34));
+    }
+
+    if (p.kind === "photo") {
+      const ps = KP_PHOTO * ux;
+      const px = X(cxIn) - ps / 2;
+      const py = Y(rowMid) - ps / 2;
+      // Proud photo frame: drop shadow down-right.
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = ps * 0.1;
+      ctx.shadowOffsetY = ps * 0.045;
+      ctx.fillStyle = "#3D2617";
+      ctx.fillRect(px, py, ps, ps);
+      ctx.restore();
+      const ap = ps * KP_PHOTO_APERTURE;
+      const apx = px + (ps - ap) / 2;
+      const apy = py + (ps - ap) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(apx, apy, ap, ap);
+      ctx.clip();
+      fillCoverImage(ctx, assets.portraitImg, "#C5A888", apx, apy, ap, ap);
+      ctx.restore();
+      ctx.strokeStyle = "rgba(20, 11, 4, 0.5)";
+      ctx.lineWidth = Math.max(0.5, ps * 0.012);
+      ctx.strokeRect(apx, apy, ap, ap);
+    }
+
+    cursor += p.w + KP_GAP;
   }
 
-  const phSize = Math.min(iw * 0.28, itemH * 0.88);
-  const phX = ix + iw * 0.78 - phSize / 2;
-  const phY = topY + (itemH - phSize) / 2;
-  ctx.fillStyle = "#3D2617";
-  ctx.fillRect(phX - 3, phY - 3, phSize + 6, phSize + 6);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(phX, phY, phSize, phSize);
-  ctx.clip();
-  fillCoverImage(ctx, assets.portraitImg, "#C5A888", phX, phY, phSize, phSize);
-  ctx.restore();
-
-  ctx.fillStyle = "#3A2110";
+  /* ---- engraving: symbol, name, dates ----------------------------------- */
+  const midX = ix + iw / 2;
   ctx.textAlign = "center";
-  ctx.font = `700 ${Math.max(10, Math.round(iw * 0.125))}px Georgia, serif`;
-  ctx.fillText(petName || "Cody", ix + iw / 2, iy + ih * 0.65);
-  ctx.font = `600 ${Math.max(6, Math.round(iw * 0.046))}px sans-serif`;
-  ctx.fillStyle = "rgba(58, 33, 16, 0.8)";
-  ctx.fillText("FOREVER IN OUR HEARTS · 2008–2025", ix + iw / 2, iy + ih * 0.73);
 
+  const symS = 0.8 * ux;
+  drawEngravedPaw(ctx, midX, Y(KP_SYMBOL_Y * KP_IH) + symS * 0.5, symS);
+
+  const nameSize = Math.max(8, iw * 0.106);
+  ctx.fillStyle = "#3A2110";
+  ctx.font = `600 ${nameSize}px "EB Garamond", Georgia, serif`;
+  ctx.fillText(petName || "Cody", midX, Y(KP_NAME_BASE * KP_IH));
+
+  const subSize = Math.max(5, iw * 0.0454);
+  ctx.font = `400 ${subSize}px "EB Garamond", Georgia, serif`;
+  ctx.fillStyle = "rgba(58, 33, 16, 0.78)";
+  ctx.fillText("Forever in our hearts · 2008–2025", midX, Y(KP_SUB_BASE * KP_IH));
+
+  /* ---- collar on its brass slots ---------------------------------------- */
+  const cw = iw * 0.5904;
+  const chh = ih * KP_COLLAR_H;
+  const cx0 = midX - cw / 2;
+  const cy0 = iy + ih * KP_COLLAR_Y;
+  ctx.save();
+  ctx.fillStyle = "rgba(42, 24, 10, 0.4)";
+  ctx.fillRect(cx0 - cw * 0.01, cy0 + chh * 0.18, cw * 1.02, chh);
+  ctx.restore();
   if (assets.collarImg && assets.collarImg.complete && assets.collarImg.naturalWidth > 0) {
-    const cw = iw * 0.8;
-    const ch = Math.min(ih * 0.12, cw * 0.17);
-    const cx0 = ix + (iw - cw) / 2;
-    const cy0 = iy + ih * 0.83;
-    ctx.fillStyle = "#18100A";
-    ctx.fillRect(cx0 - 3, cy0 - 2, 4, ch + 4);
-    ctx.fillRect(cx0 + cw - 1, cy0 - 2, 4, ch + 4);
-    ctx.drawImage(assets.collarImg, cx0, cy0, cw, ch);
+    ctx.drawImage(assets.collarImg, cx0, cy0, cw, chh);
+  } else {
+    ctx.fillStyle = "#6E4322";
+    ctx.fillRect(cx0, cy0, cw, chh);
   }
+  // Brass end slots the strap threads through.
+  const slotW = Math.max(1.5, iw * 0.0259);
+  const slotH = chh * 1.5;
+  const slotY = cy0 - chh * 0.25;
+  const slotGrad = (sx: number) => {
+    const g = ctx.createLinearGradient(sx, slotY, sx + slotW, slotY);
+    g.addColorStop(0, "#1A1009");
+    g.addColorStop(0.5, "#38230F");
+    g.addColorStop(1, "#1A1009");
+    return g;
+  };
+  const lx = cx0 - slotW * 0.55;
+  const rx = cx0 + cw - slotW * 0.45;
+  ctx.fillStyle = slotGrad(lx);
+  ctx.fillRect(lx, slotY, slotW, slotH);
+  ctx.fillStyle = slotGrad(rx);
+  ctx.fillRect(rx, slotY, slotW, slotH);
+
   ctx.restore();
 }
 

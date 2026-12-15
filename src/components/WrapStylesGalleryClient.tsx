@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PawLink } from "./PawTransitionProvider";
+import Link from "next/link";
 import { WRAP_PAPERS, type WrapPaperId } from "@/data/wrap-papers";
 import { WrapPaper3DStudio } from "./WrapPaper3DStudio";
 import {
@@ -42,6 +42,7 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
     vial: HTMLImageElement | null;
     portrait: HTMLImageElement | null;
     collar: HTMLImageElement | null;
+    moulding: HTMLImageElement | null;
   }>({
     papers: {},
     bench: null,
@@ -52,6 +53,7 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
     vial: null,
     portrait: null,
     collar: null,
+    moulding: null,
   });
 
   useEffect(() => {
@@ -96,6 +98,9 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
     if (!refs.current.collar) {
       load("/images/frame-builder/insert-collar-leather.png", (im) => (refs.current.collar = im));
     }
+    if (!refs.current.moulding) {
+      load("/images/frame-builder/outer-frame-walnut.png", (im) => (refs.current.moulding = im));
+    }
   }, [paperId]);
 
   const assetsByPaper = useMemo(() => {
@@ -113,6 +118,7 @@ function useSharedWrapAssets(paperId: WrapPaperId): {
         vialImg: refs.current.vial,
         portraitImg: refs.current.portrait,
         collarImg: refs.current.collar,
+        mouldingImg: refs.current.moulding,
       };
     }
     return map;
@@ -553,12 +559,12 @@ export function WrapStylesGalleryClient() {
             </p>
           </div>
           <div className={styles.headerLinks}>
-            <PawLink href="/shop/wrap-preview" className={styles.navLink}>
+            <Link href="/shop/wrap-preview" className={styles.navLink}>
               Physics Sandbox
-            </PawLink>
-            <PawLink href="/shop/the-keepsake-case" className={styles.navLink}>
+            </Link>
+            <Link href="/shop/the-keepsake-case" className={styles.navLink}>
               Back to Product
-            </PawLink>
+            </Link>
           </div>
         </div>
 
