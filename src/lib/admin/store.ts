@@ -130,6 +130,19 @@ export interface AdminOrderItem {
   frameConfig?: ModularFrameConfig;
   /** Physical size of the blank that build was arranged on. */
   frameDimensions?: PhysicalDimensions;
+  /**
+   * What the customer submitted, kept the first time the workshop changes the
+   * build and never written again.
+   *
+   * The workshop can straighten a piece the customer left crooked, and that is
+   * worth doing, but it is still somebody's memorial and they approved a
+   * particular arrangement. Keeping the original means a change can always be
+   * undone and that the two can be compared, rather than the customer's version
+   * being overwritten the first time anyone nudges it.
+   */
+  frameConfigOriginal?: ModularFrameConfig;
+  /** When the workshop last changed the build. Absent means it is as ordered. */
+  buildAdjustedAt?: string;
 }
 
 export interface AdminOrderRecord {
@@ -465,6 +478,8 @@ export async function updateAdminOrder(
     shippedAt: string;
     delayNotices: AdminOrderRecord["delayNotices"];
     cancellation: AdminOrderRecord["cancellation"];
+    /** Workshop adjustment to one item's build, or a revert to the customer's. */
+    itemBuild: { index: number; frameConfig?: ModularFrameConfig; revert?: boolean };
   }>,
 ): Promise<AdminOrderRecord | null> {
   if (!isSafeSegment(folder)) return null;
@@ -474,6 +489,33 @@ export async function updateAdminOrder(
     raw = JSON.parse(await fs.readFile(orderJsonPath, "utf8")) as Record<string, unknown>;
   } catch {
     return null;
+  }
+
+  /* Items are rewritten in place rather than through the spread below, because
+   * the patch names one item and the rest of the array has to survive it. */
+  if (patch.itemBuild) {
+    const items = Array.isArray(raw.items) ? ([...raw.items] as Record<string, unknown>[]) : [];
+    const i = patch.itemBuild.index;
+    if (i >= 0 && i < items.length) {
+      const item = { ...items[i] };
+      if (patch.itemBuild.revert) {
+        if (item.frameConfigOriginal) {
+          item.frameConfig = item.frameConfigOriginal;
+          delete item.frameConfigOriginal;
+          delete item.buildAdjustedAt;
+        }
+      } else if (patch.itemBuild.frameConfig) {
+        // Written once: the original is what the customer approved, not the
+        // last thing the workshop saved.
+        if (!item.frameConfigOriginal && item.frameConfig) {
+          item.frameConfigOriginal = item.frameConfig;
+        }
+        item.frameConfig = patch.itemBuild.frameConfig;
+        item.buildAdjustedAt = new Date().toISOString();
+      }
+      items[i] = item;
+      raw = { ...raw, items };
+    }
   }
 
   const next = {

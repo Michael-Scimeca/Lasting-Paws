@@ -26,6 +26,10 @@ export type AuditAction =
   | "order.cancel"
   | "order.refund"
   | "order.delete"
+  /* The workshop changed the piece away from what the customer approved,
+   * or put it back. On a memorial that is worth a line in the log. */
+  | "order.item.build"
+  | "order.item.build.revert"
   | "file.download"
   | "file.upload"
   | "file.delete"

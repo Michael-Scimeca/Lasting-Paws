@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin/store";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { audit } from "@/lib/admin/audit";
+import type { ModularFrameConfig } from "@/components/ModularFrameBuilder";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -140,7 +141,26 @@ export async function PATCH(
     }
   }
 
+  /* A build adjustment carries a whole config, so it is validated as an object
+   * with an index that exists rather than trusted from the body. */
+  let itemBuild: { index: number; frameConfig?: ModularFrameConfig; revert?: boolean } | undefined;
+  const ib = body.itemBuild as Record<string, unknown> | undefined;
+  if (ib && typeof ib === "object") {
+    const index = typeof ib.index === "number" ? ib.index : -1;
+    const okIndex = Number.isInteger(index) && index >= 0 && index < (before?.items?.length ?? 0);
+    if (!okIndex) {
+      return NextResponse.json({ error: "No such item on this order." }, { status: 400 });
+    }
+    if (ib.revert === true) itemBuild = { index, revert: true };
+    else if (ib.frameConfig && typeof ib.frameConfig === "object") {
+      itemBuild = { index, frameConfig: ib.frameConfig as ModularFrameConfig };
+    } else {
+      return NextResponse.json({ error: "No build supplied to save." }, { status: 400 });
+    }
+  }
+
   const updated = await updateAdminOrder(folder, {
+    itemBuild,
     status: nextStatus,
     depositStatus: nextDepositStatus,
     trackingNumber: nextTracking,
@@ -165,6 +185,14 @@ export async function PATCH(
 
   if (!updated) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  if (updated && itemBuild) {
+    await audit({
+      action: itemBuild.revert ? "order.item.build.revert" : "order.item.build",
+      target: folder,
+      detail: `item ${itemBuild.index + 1}`,
+    });
   }
 
   // One audit entry per field that actually moved — the order timeline is

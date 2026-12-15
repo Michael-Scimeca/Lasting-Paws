@@ -20922,3 +20922,23 @@ select:not([multiple]) {
 .lp-ray5-check input {
   width: auto;
 }
+
+/* Workshop adjustment of a customer's build. */
+.lp-admin-buildedit-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.lp-admin-buildedit-flag {
+  font-size: 0.82rem;
+  color: #c9a227;
+}
+.lp-admin-buildedit {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+}

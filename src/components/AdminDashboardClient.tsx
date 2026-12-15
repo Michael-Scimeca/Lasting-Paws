@@ -33,6 +33,7 @@ import type {
 } from "@/lib/admin/store";
 import { OrderFramePreview } from "./OrderFramePreview";
 import { serializeLayout } from "@/lib/frameArrange";
+import { AdminBuildEditor } from "./AdminBuildEditor";
 
 const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -1612,6 +1613,18 @@ export function AdminDashboardClient({
                                             heightMm: item.frameDimensions.heightMm,
                                           }
                                         : undefined
+                                    }
+                                  />
+                                )}
+                                {item.frameConfig && (
+                                  <AdminBuildEditor
+                                    folder={selectedOrder.folder}
+                                    index={idx}
+                                    item={item}
+                                    onSaved={(updated) =>
+                                      setOrders((prev) =>
+                                        prev.map((o) => (o.folder === updated.folder ? updated : o))
+                                      )
                                     }
                                   />
                                 )}
