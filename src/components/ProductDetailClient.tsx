@@ -399,6 +399,10 @@ export function ProductDetailClient({
             ? "raised"
             : undefined,
       },
+      // The whole arrangement, so the receipt can show what they built.
+      ...(isModularFrame
+        ? { frameConfig, frameDimensions: activeDimensions }
+        : {}),
     };
   };
 

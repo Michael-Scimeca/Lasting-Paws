@@ -1,5 +1,7 @@
 "use client";
 
+import type { ModularFrameConfig } from "./ModularFrameBuilder";
+import type { PhysicalDimensions } from "@/lib/dimensions";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { PaymentMethod, PaymentPlan } from "@/lib/deposit";
 
@@ -41,6 +43,17 @@ export interface CartItem {
     /** Photo aperture as "58x56" in mm, when the piece has a window. */
     photoAperture?: string;
   };
+  /**
+   * The finished arrangement, kept whole so the receipt can replay the exact
+   * piece the customer built — their woods, their symbol, their lettering and
+   * wherever they dragged each part — instead of a stock photo of someone
+   * else's plaque. Stored rather than rendered to an image because the config
+   * is a few hundred bytes against a few hundred kilobytes, stays sharp at any
+   * size, and cannot drift out of step with how the piece is drawn.
+   */
+  frameConfig?: ModularFrameConfig;
+  /** Physical size of the blank, so the replay is at true scale. */
+  frameDimensions?: PhysicalDimensions;
 }
 
 export interface PlacedOrderRecord {

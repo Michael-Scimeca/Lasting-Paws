@@ -720,6 +720,13 @@ interface ModularFrameBuilderProps {
   section?: "full" | "stage" | "controls";
   /** Shared runtime state when splitting stage (left) and controls (right). */
   runtime?: ModularFrameRuntime;
+  /**
+   * Replay a finished build without any of the workshop chrome: no rulers,
+   * scale props, delete badges, warnings or toolbars, and nothing draggable.
+   * Used on the receipt, where the customer should see the piece they bought
+   * exactly as they arranged it and nothing they can change.
+   */
+  readOnly?: boolean;
 }
 
 export function ModularFrameBuilder({
@@ -738,6 +745,7 @@ export function ModularFrameBuilder({
   onViewModeChange,
   section = "full",
   runtime: externalRuntime,
+  readOnly = false,
 }: ModularFrameBuilderProps) {
   const internalRuntime = useModularFrameRuntime(externalRuntime ? 0 : wrapSignal);
   const rt = externalRuntime ?? internalRuntime;
@@ -778,7 +786,9 @@ export function ModularFrameBuilder({
   const stageRef = useRef<HTMLDivElement>(null);
   const frameBoxRef = useRef<HTMLDivElement>(null);
   const [boxFraction, setBoxFraction] = useState({ x: 0.25, y: 0.14, w: 0.5, h: 0.72 });
-  const [showScaleProps, setShowScaleProps] = useState(true);
+  const [showScalePropsRaw, setShowScaleProps] = useState(true);
+  /* A receipt shows the piece, not the workshop's measuring kit. */
+  const showScaleProps = readOnly ? false : showScalePropsRaw;
 
   /**
    * Looks saved during this sitting.
@@ -1461,7 +1471,7 @@ export function ModularFrameBuilder({
     label: string,
     key: "showClay" | "showVial" | "showPhoto" | "showCollar",
     id?: string
-  ) => (
+  ) => readOnly ? null : (
     <button
       type="button"
       className={styles.pieceDel}
@@ -1552,7 +1562,7 @@ export function ModularFrameBuilder({
       : "/images/frame-builder/insert-collar-woven.png";
 
   return (
-    <div className={styles.root}>
+    <div className={`${styles.root}${readOnly ? ` ${styles.rootReadOnly}` : ""}`}>
       {/* Top Studio Switcher Header + Stage (Left Column) */}
       {showStage && (
         <>

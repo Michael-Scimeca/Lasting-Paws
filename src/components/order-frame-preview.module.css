@@ -1,0 +1,36 @@
+/* A receipt thumbnail of the finished piece.
+
+   The builder's stage lays everything out in real inches against the frame's
+   own width, so handing it a smaller box re-flows the arrangement instead of
+   shrinking it — at thumbnail width the clay squeezed to an oval and the
+   lettering fell out below the moulding. The stage is rendered at its natural
+   size here and the whole drawing is scaled down with a transform, which keeps
+   every proportion the customer actually arranged. */
+.shell {
+  --nat-w: 520;
+  --nat-h: 390;
+  --box-w: 184;
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(var(--box-w) * 1px);
+  height: calc(var(--box-w) * var(--nat-h) / var(--nat-w) * 1px);
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(16, 14, 12, 0.5);
+}
+
+.inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--nat-w) * 1px);
+  height: calc(var(--nat-h) * 1px);
+  transform-origin: top left;
+  transform: scale(calc(var(--box-w) / var(--nat-w)));
+}
+
+@media (max-width: 640px) {
+  .shell {
+    --box-w: 132;
+  }
+}

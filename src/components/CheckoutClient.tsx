@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderFramePreview } from "./OrderFramePreview";
 import { DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ORDERS_STORAGE_KEY, PlacedOrderRecord, useCart } from "./CartProvider";
 import { useSession } from "./SessionProvider";
@@ -355,8 +356,23 @@ export function CheckoutClient() {
             <div className="lp-confirmed-items">
               {placedOrder.items.map((item) => (
                 <div key={item.lineId} className="lp-confirmed-row">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img decoding="async" src={item.image} alt={item.productName} />
+                  {item.frameConfig ? (
+                    /* Their piece, not the catalogue's. */
+                    <OrderFramePreview
+                      config={item.frameConfig}
+                      dimensions={item.frameDimensions}
+                      productSlug={item.productSlug}
+                      productName={item.productName}
+                      petName={item.personalization.petName}
+                      dates={item.personalization.dates}
+                      engravingNote={item.personalization.engravingNote}
+                      fallbackImage={item.image}
+                      alt={`${item.productName} as you arranged it`}
+                    />
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img decoding="async" src={item.image} alt={item.productName} />
+                  )}
                   <div style={{ flex: 1 }}>
                     <strong>
                       {item.productName} &times; {item.quantity}

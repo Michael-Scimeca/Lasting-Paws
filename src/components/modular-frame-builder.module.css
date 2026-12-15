@@ -2662,3 +2662,48 @@
 .restoreBtn:focus-visible {
   background: rgba(184, 146, 74, 0.3);
 }
+
+/* ─── Receipt replay ───────────────────────────────────────────────────────
+   The finished piece, shown back to the customer exactly as they arranged it.
+   Everything that exists to help them build is gone: the toolbars, the
+   warnings, the delete badges and the hit targets. The rulers and scale props
+   are dropped from the DOM by readOnly rather than hidden here, since they
+   change how the stage lays out. */
+.rootReadOnly {
+  pointer-events: none;
+}
+
+.rootReadOnly .headerBar,
+.rootReadOnly .stageBottomLeft,
+.rootReadOnly .stageBottomRight,
+.rootReadOnly .stageMiniBtn,
+.rootReadOnly .pieceDel,
+.rootReadOnly .arrangeWarn,
+.rootReadOnly .restoreBtn,
+.rootReadOnly .scaleToggleBtn,
+.rootReadOnly .stageScaleBtn {
+  display: none !important;
+}
+
+/* A clearance warning is advice for someone still arranging. On a receipt the
+   order is placed and the tint would read as a fault in what they bought. */
+.rootReadOnly [data-clash="true"]::after {
+  display: none !important;
+}
+
+/* The stage keeps its natural size here. Everything inside the frame is laid
+   out in real inches against the frame's own width, so a narrower stage
+   re-flows the piece rather than shrinking it — at thumbnail width the clay
+   squeezed to an oval and the lettering fell out below the moulding. The
+   receipt shell renders it at full size and scales the whole drawing down with
+   a transform instead, which keeps every proportion the customer arranged. */
+.rootReadOnly .stage {
+  border-radius: 10px;
+}
+
+/* The spec strip under the stage is workshop data for someone still choosing;
+   the receipt already lists the size in words beside it. */
+.rootReadOnly .measureBar,
+.rootReadOnly .frameScaler > .measureBar {
+  display: none !important;
+}
