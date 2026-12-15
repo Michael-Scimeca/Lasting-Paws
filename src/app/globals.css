@@ -21094,3 +21094,167 @@ select:not([multiple]) {
   border-radius: 999px;
   font-size: 0.74rem;
 }
+
+
+/* ============================================================
+   Admin: navigation, the to-collect line, and the danger zone
+   ============================================================ */
+
+/* Five destinations, in frequency order. One row, never wrapping, so
+   nothing moves between visits. */
+.lp-admin-nav {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 18px;
+  border-bottom: 1px solid var(--lp-rule, rgba(0, 0, 0, 0.12));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lp-admin-nav::-webkit-scrollbar {
+  display: none;
+}
+.lp-admin-navitem {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 11px 16px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+  color: var(--lp-ink-soft, #6b6257);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lp-admin-navitem:hover {
+  color: var(--lp-ink, #2b2520);
+}
+.lp-admin-navitem.is-active {
+  color: var(--lp-ink, #2b2520);
+  font-weight: 600;
+}
+.lp-admin-navitem.is-active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--lp-gold, #a8863f);
+}
+.lp-admin-navcount {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--lp-sand, rgba(0, 0, 0, 0.07));
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Sections inside the open destination. */
+.lp-admin-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 20px;
+}
+.lp-admin-subtab {
+  padding: 6px 13px;
+  border: 1px solid var(--lp-rule, rgba(0, 0, 0, 0.14));
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--lp-ink-soft, #6b6257);
+  cursor: pointer;
+}
+.lp-admin-subtab:hover {
+  border-color: var(--lp-ink-soft, #6b6257);
+  color: var(--lp-ink, #2b2520);
+}
+.lp-admin-subtab.is-active {
+  border-color: transparent;
+  background: var(--lp-ink, #2b2520);
+  color: #fff;
+}
+
+/* The one number worth a tile, without the tile. */
+.lp-admin-collect {
+  margin: 0 0 18px;
+  font-size: 0.95rem;
+  color: var(--lp-ink-soft, #6b6257);
+}
+.lp-admin-collect strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--lp-ink, #2b2520);
+}
+
+/* Irreversible, and nowhere near Save. */
+.lp-admin-danger-zone {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--lp-rule, rgba(0, 0, 0, 0.12));
+}
+.lp-admin-danger-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: #9a3b2f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lp-admin-danger-zone h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: #9a3b2f;
+}
+.lp-admin-danger-zone p {
+  margin: 0 0 14px;
+  max-width: 62ch;
+  font-size: 0.87rem;
+  line-height: 1.55;
+  color: var(--lp-ink-soft, #6b6257);
+}
+.lp-admin-danger-field {
+  display: block;
+  margin-bottom: 14px;
+}
+.lp-admin-danger-field > span {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 0.8rem;
+  color: var(--lp-ink-soft, #6b6257);
+}
+.lp-admin-danger-field code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--lp-sand, rgba(0, 0, 0, 0.07));
+  font-size: 0.85em;
+}
+.lp-admin-danger-field input {
+  width: 100%;
+  max-width: 260px;
+  padding: 8px 10px;
+  border: 1px solid var(--lp-rule, rgba(0, 0, 0, 0.2));
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.9rem;
+}
+.lp-admin-danger-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lp-admin-danger-btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

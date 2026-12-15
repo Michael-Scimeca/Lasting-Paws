@@ -51,6 +51,45 @@ type AdminTab =
   | "tax"
   | "growth";
 
+/**
+ * What the admin is for, grouped by how often it is opened.
+ *
+ * Nouns rather than phrases, one or two words, so the row never wraps: a
+ * destination that moves between visits costs the one person who uses this the
+ * spatial memory that makes it fast. Order matters — daily first, yearly last.
+ */
+const ADMIN_NAV: { id: string; label: string; tabs: { id: AdminTab; label: string }[] }[] = [
+  {
+    id: "orders",
+    label: "Orders",
+    tabs: [
+      { id: "orders", label: "Queue" },
+      { id: "files", label: "Files & photos" },
+    ],
+  },
+  {
+    id: "catalog",
+    label: "Catalog",
+    tabs: [
+      { id: "catalog", label: "Products & pricing" },
+      { id: "wrapping-paper", label: "Wrapping paper" },
+      { id: "packaging", label: "Packaging" },
+    ],
+  },
+  { id: "marketing", label: "Marketing", tabs: [{ id: "growth", label: "Growth" }] },
+  { id: "activity", label: "Activity", tabs: [{ id: "activity", label: "Activity log" }] },
+  {
+    id: "settings",
+    label: "Settings",
+    tabs: [
+      { id: "settings", label: "Store & deposits" },
+      { id: "tax", label: "Sales tax" },
+      { id: "emails", label: "Customer emails" },
+      { id: "tools", label: "Site tools" },
+    ],
+  },
+];
+
 const WORKFLOW_STATUSES: { value: OrderWorkflowStatus; label: string; tone: string }[] = [
   { value: "deposit_paid", label: "Deposit Paid", tone: "gold" },
   { value: "proof_sent", label: "Proof Sent", tone: "sage" },
@@ -185,6 +224,8 @@ export function AdminDashboardClient({
    * It lives here because the build sheet does the checking and the send panel
    * owns the Burn button, and neither is the other's parent. */
   const [proofState, setProofState] = useState<Record<string, { needed: number; done: number }>>({});
+  const [dangerOpen, setDangerOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
   const [settings, setSettings] = useState<AdminSettings>(initialSettings);
 
   const [selectedFolder, setSelectedFolder] = useState<string | null>(
@@ -382,6 +423,9 @@ export function AdminDashboardClient({
     setDraftDepositStatus(ord.depositStatus);
     setDraftTracking(ord.trackingNumber);
     setDraftNotes(ord.adminNotes);
+    // A danger zone left open on one order must not greet you on the next.
+    setDangerOpen(false);
+    setDeleteConfirm("");
   };
 
   const refreshAll = async () => {
@@ -593,14 +637,22 @@ export function AdminDashboardClient({
     }
   };
 
+  /**
+   * Deleting an order and everything uploaded with it.
+   *
+   * This used to be a red button in the same row as Save, behind a single
+   * browser confirm. Putting a destructive action next to the one you press
+   * twenty times a day is among the oldest known interface mistakes, and it is
+   * worst exactly where this is used: repetitive work, where the hand gets
+   * ahead of the eye. A generic "are you sure" does not help either — asked
+   * often enough it stops being read.
+   *
+   * So it has moved to the bottom of the order, on its own, and asks for the
+   * order's reference to be typed. That cannot be done by reflex, and typing
+   * the reference means looking at which order is about to go.
+   */
   const handleDeleteOrder = async (order: AdminOrderRecord) => {
-    if (
-      !window.confirm(
-        `Permanently delete order ${order.reference} (${order.customerName}) and its uploaded files?`,
-      )
-    ) {
-      return;
-    }
+    if (deleteConfirm.trim().toUpperCase() !== order.reference.toUpperCase()) return;
     const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.folder)}`, {
       method: "DELETE",
     });
@@ -610,6 +662,8 @@ export function AdminDashboardClient({
       if (remaining.length > 0) selectOrder(remaining[0]);
       else setSelectedFolder(null);
       flashToast(`Deleted order ${order.reference}`);
+      setDeleteConfirm("");
+      setDangerOpen(false);
     }
   };
 
@@ -836,65 +890,77 @@ export function AdminDashboardClient({
           </div>
         )}
 
-        {/* KPI Metric Strip */}
-        <div className="lp-admin-kpi-grid">
-          <div className="lp-admin-kpi">
-            <span>Total Purchases</span>
-            <strong>{kpis.totalOrders}</strong>
-            <small>{kpis.openQueue} active in queue</small>
-          </div>
-          <div className="lp-admin-kpi is-gold">
-            <span>Order Volume</span>
-            <strong>${kpis.totalRevenue}</strong>
-            <small>Excluding cancelled</small>
-          </div>
-          <div className="lp-admin-kpi">
-            <span>Deposits ({settings.requireDeposit ? `${settings.depositPercent}%` : "Off"})</span>
-            <strong>${kpis.totalDeposits}</strong>
-            <small>Required to lock in</small>
-          </div>
-          <div className="lp-admin-kpi">
-            <span>Remaining Balances</span>
-            <strong>${kpis.totalBalances}</strong>
-            <small>Due after proof approval</small>
-          </div>
-          <div className="lp-admin-kpi">
-            <span>Customer &amp; Proof Files</span>
-            <strong>{kpis.totalFiles}</strong>
-            <small>{formatBytes(kpis.totalBytes)} in .orders/</small>
-          </div>
-        </div>
+        {/* What the five metric tiles were replaced with.
 
-        {/* Navigation Tabs */}
-        <div className="lp-admin-tabs" role="tablist" aria-label="Admin sections">
-          {(
-            [
-              { id: "orders", label: `Purchases & Orders (${orders.length})` },
-              { id: "files", label: `Files & Photos (${allFiles.length})` },
-              { id: "emails", label: "Transactional Emails (4)" },
-              { id: "settings", label: "Deposit & Store Controls" },
-              { id: "catalog", label: `Catalog & Pricing (${CATALOG_PRODUCTS.length})` },
-              { id: "packaging", label: "Packaging & Unboxing" },
-              { id: "wrapping-paper", label: "Wrapping Paper (16)" },
-              { id: "wrapping-paper", label: "Wrapping Paper (16)" },
-              { id: "tax", label: "Sales Tax" },
-              { id: "activity", label: "Activity Log" },
-              { id: "tools", label: "Site Tools & Quick Launch" },
-              { id: "growth", label: "Growth & Marketing" },
-            ] as { id: AdminTab; label: string }[]
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              className={`lp-admin-tab${tab === t.id ? " is-active" : ""}`}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+            A dashboard is meant to answer a question you can act on. Total
+            purchases (1) and proof files (0) answer none, and deposits and
+            remaining balances were each mechanically half of order volume for
+            as long as the deposit stays at 50% — three tiles showing one
+            number. The figure worth having is the one that prompts a phone
+            call: money still owed. Counts of what needs doing live on the queue
+            itself, where the work is. */}
+        {kpis.totalBalances > 0 && (
+          <p className="lp-admin-collect">
+            <strong>${kpis.totalBalances}</strong> still to collect
+            {kpis.openQueue > 0 && ` · ${kpis.openQueue} order${kpis.openQueue === 1 ? "" : "s"} in the queue`}
+          </p>
+        )}
+
+        {/* Navigation.
+
+            Twelve tabs in one wrapping row, one of them duplicated, with the
+            orders you touch hourly sitting beside the sales-tax rate you touch
+            once a year. The count was never the problem — a visible menu is
+            recognition, not recall, and the old "seven items" rule is about
+            memory, not menus. What was wrong is that the row mixed frequencies,
+            wrapped onto two lines so nothing stayed where muscle memory left
+            it, and used phrases where a noun would do.
+
+            Five destinations now, in the order of how often they are opened,
+            with the once-a-year settings gathered behind one of them. Every
+            panel that existed still exists. */}
+        <nav className="lp-admin-nav" aria-label="Admin sections">
+          {ADMIN_NAV.map((group) => {
+            const active = group.tabs.some((t) => t.id === tab);
+            return (
+              <button
+                key={group.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                className={`lp-admin-navitem${active ? " is-active" : ""}`}
+                onClick={() => setTab(group.tabs[0].id)}
+              >
+                {group.label}
+                {group.id === "orders" && orders.length > 0 && (
+                  <span className="lp-admin-navcount">{orders.length}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* The group's own sections, shown only inside it, so configuration
+            never competes for space with the work. */}
+        {(() => {
+          const group = ADMIN_NAV.find((g) => g.tabs.some((t) => t.id === tab));
+          if (!group || group.tabs.length < 2) return null;
+          return (
+            <div className="lp-admin-subnav" role="tablist" aria-label={`${group.label} sections`}>
+              {group.tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  className={`lp-admin-subtab${tab === t.id ? " is-active" : ""}`}
+                  onClick={() => setTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
 
         {/* ================================================================
             TAB 1: PURCHASES & ORDERS
@@ -1483,13 +1549,6 @@ export function AdminDashboardClient({
                     >
                       Email Customer
                     </a>
-                    <button
-                      type="button"
-                      className="lp-admin-danger-btn"
-                      onClick={() => handleDeleteOrder(selectedOrder)}
-                    >
-                      Delete Order
-                    </button>
                   </div>
 
                   {/* Customer & Delivery Details */}
@@ -1785,6 +1844,71 @@ export function AdminDashboardClient({
                           </div>
                         ))}
                       </div>
+                    )}
+                  </div>
+
+                  {/* Danger zone.
+
+                      Everything above this line can be undone. Nothing below it
+                      can. It sits last, apart, and asks for the reference to be
+                      typed, because the one real risk in a screen used every
+                      day is the hand arriving before the eye does. */}
+                  <div className="lp-admin-danger-zone">
+                    {!dangerOpen ? (
+                      <button
+                        type="button"
+                        className="lp-admin-danger-toggle"
+                        onClick={() => setDangerOpen(true)}
+                      >
+                        Delete this order…
+                      </button>
+                    ) : (
+                      <>
+                        <h3>Delete {selectedOrder.reference}</h3>
+                        <p>
+                          This removes the order, {selectedOrder.files.length} uploaded file
+                          {selectedOrder.files.length === 1 ? "" : "s"}, the customer&apos;s photos
+                          and every build on it. It cannot be undone, and the customer keeps no
+                          copy. If you only want it out of the queue, cancel &amp; refund it
+                          instead — that keeps the record.
+                        </p>
+                        <label className="lp-admin-danger-field">
+                          <span>
+                            Type <code>{selectedOrder.reference}</code> to confirm
+                          </span>
+                          <input
+                            type="text"
+                            value={deleteConfirm}
+                            onChange={(e) => setDeleteConfirm(e.target.value)}
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder={selectedOrder.reference}
+                          />
+                        </label>
+                        <div className="lp-admin-danger-actions">
+                          <button
+                            type="button"
+                            className="lp-admin-danger-btn"
+                            disabled={
+                              deleteConfirm.trim().toUpperCase() !==
+                              selectedOrder.reference.toUpperCase()
+                            }
+                            onClick={() => handleDeleteOrder(selectedOrder)}
+                          >
+                            Delete permanently
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            onClick={() => {
+                              setDangerOpen(false);
+                              setDeleteConfirm("");
+                            }}
+                          >
+                            Keep it
+                          </button>
+                        </div>
+                      </>
                     )}
                   </div>
                 </div>
