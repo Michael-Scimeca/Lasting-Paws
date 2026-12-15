@@ -1308,26 +1308,38 @@ export function AdminDashboardClient({
                                           : "Normally it advances itself; use this to correct it"}
                                       </small>
                                     </button>
+                                    {/* One way to cancel, not two.
+
+                                        This used to flip the status straight to
+                                        cancelled, while a separate "Cancel &
+                                        refund…" button lower down opened the
+                                        form that records the refund amount, the
+                                        reason and the deposit's fate. Two
+                                        controls with near-identical names in
+                                        different places, and the quicker one
+                                        left exactly the record the Mail Order
+                                        Rule asks you to keep. Both now lead to
+                                        the form. */}
                                     <button
                                       type="button"
                                       role="menuitem"
                                       disabled={savingOrder}
                                       onClick={() => {
-                                        handleQuickStatus(
-                                          normalizedDraft === "cancelled"
-                                            ? "deposit_paid"
-                                            : "cancelled",
-                                        );
+                                        if (normalizedDraft === "cancelled") {
+                                          handleQuickStatus("deposit_paid");
+                                        } else {
+                                          setCancelOpen(true);
+                                        }
                                         setMoreOpen(false);
                                       }}
                                     >
                                       {normalizedDraft === "cancelled"
                                         ? "Reopen this order"
-                                        : "Cancel this order"}
+                                        : "Cancel & refund…"}
                                       <small>
                                         {normalizedDraft === "cancelled"
                                           ? "Puts it back in the queue at deposit paid"
-                                          : "Keeps the record — record the refund below"}
+                                          : "Records the refund, the reason and what you kept"}
                                       </small>
                                     </button>
                                   </div>
@@ -1667,15 +1679,6 @@ export function AdminDashboardClient({
                   })()}
 
                   <div className="lp-admin-action-bar">
-                    {!selectedOrder.cancellation && !cancelOpen && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost"
-                        onClick={() => setCancelOpen(true)}
-                      >
-                        Cancel &amp; refund…
-                      </button>
-                    )}
                     <a
                       className="btn btn-sm btn-ghost"
                       href={`mailto:${selectedOrder.email}?subject=${encodeURIComponent(
