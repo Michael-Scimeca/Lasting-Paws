@@ -32,6 +32,7 @@ import type {
   AdminOrderItem,
 } from "@/lib/admin/store";
 import { OrderFramePreview } from "./OrderFramePreview";
+import { serializeLayout } from "@/lib/frameArrange";
 
 const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -110,6 +111,23 @@ function depositStatusLabel(status: DepositPaymentStatus): string {
  * The build sheet reads its positions back out of the file this produces, so
  * both it and the download describe one and the same cut.
  */
+/**
+ * Real recess sizes for the serializer, so a re-positioned piece keeps the
+ * pocket the customer actually bought rather than the generic one.
+ */
+function layoutSizeOverrides(
+  item: AdminOrderItem
+): Partial<Record<string, { w: number; h: number }>> | undefined {
+  const out: Partial<Record<string, { w: number; h: number }>> = {};
+  const vial = item.personalization?.vialPocket?.match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/i);
+  if (vial) out.vial = { w: Number(vial[1]), h: Number(vial[2]) };
+  const photo = item.personalization?.photoAperture?.match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/i);
+  if (photo) out.photo = { w: Number(photo[1]), h: Number(photo[2]) };
+  const mm = item.personalization?.symbolMm;
+  if (mm && mm > 0) out.symbol = { w: mm, h: mm };
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function buildCutFileQuery(reference: string, item: AdminOrderItem): string {
   const c = item.frameConfig;
   const d = item.frameDimensions;
@@ -121,7 +139,25 @@ function buildCutFileQuery(reference: string, item: AdminOrderItem): string {
   if (item.personalization?.engravingNote) p.set("line", item.personalization?.engravingNote);
   if (c?.showClay && d?.clayDiscMm) p.set("disc", String(Math.round(d.clayDiscMm)));
   if (c?.symbolId && c.symbolId !== "none") p.set("symbol", c.symbolId);
-  if (item.personalization?.layout) p.set("layout", item.personalization?.layout);
+  /* The arrangement comes from frameConfig, which is what the preview draws and
+   * what the workshop edits. personalization.layout is the same thing frozen as
+   * a string at checkout, and it is only a fallback now, for orders placed
+   * before the build was stored. Reading the string first would mean a piece
+   * the workshop re-positioned looked right on screen and cut where the
+   * customer left it.
+   *
+   * Only when the layout was actually touched. layoutMm is filled in for every
+   * order, because it records where the pieces came to rest under the automatic
+   * layout as well as where anyone dragged them. Serializing it unconditionally
+   * would put a layout override on every order that never had one and push the
+   * cut file down its arranged branch, which places lettering by a different
+   * rule - a silent change to the file for orders nobody has touched. */
+  const arranged =
+    c?.layoutTouched && c?.layoutMm && d?.widthMm && d?.heightMm
+      ? serializeLayout(d.widthMm, d.heightMm, c.layoutMm, layoutSizeOverrides(item))
+      : undefined;
+  const layoutParam = arranged ?? item.personalization?.layout;
+  if (layoutParam) p.set("layout", layoutParam);
   if (item.personalization?.letteringStyle === "raised") p.set("style", "raised");
   if (item.personalization?.subLetteringStyle === "raised") p.set("subStyle", "raised");
   if (item.personalization?.symbolMm) p.set("symbolMm", String(item.personalization?.symbolMm));
