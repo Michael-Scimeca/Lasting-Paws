@@ -330,7 +330,22 @@ export function useFrameArrange({
   useEffect(() => {
     if (layout || host.w <= 0) return;
     const seeded = seedFromDom();
-    if (seeded) onLayoutChange(seeded, false);
+    if (!seeded) return;
+    /* The symbol is deliberately left out of this.
+     *
+     * Pinning a piece on first measure is right for the inserts: they sit in
+     * the top row and should not ride along when the name size or line height
+     * changes. The symbol is not one of them — it is a child of the lettering
+     * band itself. Pinning it holds it at the position the band had when the
+     * page first measured, so the moment the lettering reflows (a longer quote
+     * wrapping to a second line is enough) the band moves and the symbol does
+     * not, and it ends up sitting on the name having never been touched.
+     *
+     * Left unseeded it simply flows with the band, which is where the layout
+     * intends it to be. Dragging it seeds it on the spot, so a customer who
+     * does want it somewhere else still gets a stored position. */
+    delete seeded.symbol;
+    if (Object.keys(seeded).length > 0) onLayoutChange(seeded, false);
   }, [layout, host.w, seedFromDom, onLayoutChange]);
 
   /**
