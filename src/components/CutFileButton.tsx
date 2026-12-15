@@ -51,6 +51,11 @@ interface Props {
    * which carries geometry only, so it rides to the burn planner instead.
    */
   burnDarkness?: number;
+  /**
+   * The blank the order was actually placed for. Used to pick the size above,
+   * and to say so when the operator exports a different one.
+   */
+  blankMm?: { widthMm: number; heightMm: number };
 }
 
 /** Pulls "3.75 inch" or "95 mm" out of whatever the customer typed. */
@@ -70,9 +75,25 @@ function parseDiscMm(raw?: string): number | undefined {
 }
 
 /** Guesses the blank from the variant label, so the usual case is one click. */
-function guessPreset(variantLabel?: string): string {
+/**
+ * The blank this order was placed for.
+ *
+ * Measurements first, the label only as a fallback. Reading the size out of a
+ * label meant matching on the strings somebody happened to write: there was no
+ * case for the 12 x 14in clinic plaque, so a 305 x 356 mm order fell through to
+ * the 8 x 10 default and offered to cut it at 203 x 254 with nobody having
+ * touched anything. Millimetres cannot fall through.
+ */
+function orderedPreset(variantLabel?: string, blankMm?: { widthMm: number; heightMm: number }): string {
+  if (blankMm && blankMm.widthMm > 0 && blankMm.heightMm > 0) {
+    const exact = SIZE_PRESETS.find(
+      (p) => Math.abs(p.w - blankMm.widthMm) <= 1 && Math.abs(p.h - blankMm.heightMm) <= 1
+    );
+    if (exact) return exact.id;
+  }
   const v = (variantLabel ?? "").toLowerCase();
   if (v.includes("10×12") || v.includes("10x12")) return "10x12";
+  if (v.includes("12×14") || v.includes("12x14") || v.includes("clinic")) return "12x14";
   if (v.includes("6×8") || v.includes("6x8")) return "6x8";
   if (v.includes("5×7") || v.includes("5x7")) return "5x7";
   if (v.includes("round") || v.includes("tag")) return "tag";
@@ -93,9 +114,11 @@ export function CutFileButton({
   vialPocket,
   photoAperture,
   burnDarkness,
+  blankMm,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [presetId, setPresetId] = useState(() => guessPreset(variantLabel));
+  const ordered = orderedPreset(variantLabel, blankMm);
+  const [presetId, setPresetId] = useState(ordered);
   const [fontId, setFontId] = useState<EngravingFontId>("garamond");
   const [disc, setDisc] = useState<string>(() => String(parseDiscMm(pawMeasurement) ?? ""));
   const [symbolId, setSymbolId] = useState<EngravingSymbolId>("paw");
@@ -236,6 +259,14 @@ export function CutFileButton({
         </p>
       )}
 
+      {presetId !== ordered && (
+        <p className="lp-cut-warn">
+          This order was placed for the{" "}
+          {SIZE_PRESETS.find((p) => p.id === ordered)?.label ?? "ordered"} blank. You are
+          exporting a {preset.label} — the build sheet below still describes the blank that
+          was ordered, so the two do not agree.
+        </p>
+      )}
       {tooBig && (
         <p className="lp-cut-warn">
           {preset.w}×{preset.h} mm will not fit the Ray5&rsquo;s 400×400 mm bed.

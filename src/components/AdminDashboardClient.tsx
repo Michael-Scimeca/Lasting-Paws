@@ -1546,6 +1546,14 @@ export function AdminDashboardClient({
                                     vialPocket={item.personalization?.vialPocket}
                                     photoAperture={item.personalization?.photoAperture}
                                     burnDarkness={item.frameConfig?.burnDarkness}
+                                    blankMm={
+                                      item.frameDimensions
+                                        ? {
+                                            widthMm: item.frameDimensions.widthMm,
+                                            heightMm: item.frameDimensions.heightMm,
+                                          }
+                                        : undefined
+                                    }
                                   />
                                 )}
                                 {item.frameConfig && item.personalization.petName && (
