@@ -1019,6 +1019,10 @@
 }
 
 .engraveName {
+  /* The shared clash mark is an absolutely positioned ::after, so the
+     lettering has to be its containing block or the mark drifts to the
+     frame's corner. */
+  position: relative;
   font-size: calc(0.45 * var(--mfb-in));
   line-height: 1.04;
   max-width: 100%;
@@ -1065,6 +1069,7 @@
 }
 
 .engraveSub {
+  position: relative;
   font-size: calc(0.195 * var(--mfb-in));
   letter-spacing: 0.06em;
   opacity: 0.88;

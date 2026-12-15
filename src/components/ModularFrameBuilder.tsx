@@ -2097,6 +2097,8 @@ export function ModularFrameBuilder({
                                 finish={activeRaisedFinish}
                                 shadowConfig={activeRaisedShadow}
                                 strokeThicknessPx={strokeThickness}
+                                innerRef={arrange.textProps("name").ref}
+                                dataClash={arrange.textProps("name")["data-clash"]}
                                 className={styles.engraveName}
                                 textStyle={{
                                   fontFamily: activeFont.familyCss,
@@ -2109,6 +2111,7 @@ export function ModularFrameBuilder({
                               />
                             ) : (
                               <span
+                                {...arrange.textProps("name")}
                                 className={styles.engraveName}
                                 style={{
                                   fontFamily: activeFont.familyCss,
@@ -2143,6 +2146,8 @@ export function ModularFrameBuilder({
                                 finish={activeRaisedFinish}
                                 shadowConfig={activeRaisedShadow}
                                 strokeThicknessPx={strokeThickness}
+                                innerRef={arrange.textProps("sub").ref}
+                                dataClash={arrange.textProps("sub")["data-clash"]}
                                 className={`${styles.engraveSub} ${styles.engraveNameRaised}`}
                                 textStyle={{
                                   fontFamily:
@@ -2155,6 +2160,7 @@ export function ModularFrameBuilder({
                               />
                             ) : (
                               <span
+                                {...arrange.textProps("sub")}
                                 className={`${styles.engraveSub} ${isRaised
                                   ? isDarkBacker
                                     ? styles.engraveSubEngravedWalnut

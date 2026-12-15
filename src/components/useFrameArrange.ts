@@ -470,11 +470,13 @@ export function useFrameArrange({
    */
   const computeClashes = useCallback(() => {
     const bad = new Set<ArrangeId>();
+    /** Which lines of lettering the symbol is actually sitting on. */
+    const textHits = new Set<"name" | "sub">();
     const h = interiorRef.current;
-    if (!h) return { bad, reason: null as string | null };
+    if (!h) return { bad, textHits, reason: null as string | null };
     const hr = h.getBoundingClientRect();
     if (hr.width <= 0 || hr.height <= 0) {
-      return { bad, reason: null as string | null };
+      return { bad, textHits, reason: null as string | null };
     }
 
     /**
@@ -490,7 +492,7 @@ export function useFrameArrange({
     const frame = h.closest("[data-frame-box]") as HTMLElement | null;
     const fr = frame?.getBoundingClientRect();
     const pxPerMm = fr && fr.width > 0 && widthMm > 0 ? fr.width / widthMm : 0;
-    if (!fr || pxPerMm <= 0) return { bad, reason: null as string | null };
+    if (!fr || pxPerMm <= 0) return { bad, textHits, reason: null as string | null };
 
     /**
      * A piece's real cut footprint, in board millimetres.
@@ -548,10 +550,10 @@ export function useFrameArrange({
       }
     }
 
-    // The symbol is engraved, so it may sit close to a recess but not over
-    // one — there would be no surface left to burn. It cannot be dragged, so
-    // the fix is to resize it or move the lettering, and the mark says which.
+    // The symbol may sit close to a recess but not over one — there would be
+    // no surface left to burn, and appliqué would be glued onto a hole.
     let symbolOver = false;
+    let symbolOnText = false;
     const sym = boxes.get("symbol");
     if (sym) {
       for (const id of RECESSES) {
@@ -563,17 +565,82 @@ export function useFrameArrange({
           symbolOver = true;
         }
       }
+
+      /* The lettering is the other thing it must stay off. Burned over a
+       * burned name the two muddle into one dark patch; glued over it the
+       * appliqué hides the name outright. The union of the name and the dates
+       * is the footprint to clear. */
+      /* A line box is not the lettering. It carries the element's padding and
+       * the leading above and below the glyphs, which here is about 5 px at
+       * the top of the name alone — enough that the symbol in its own resting
+       * place overlapped the name's box by 0.8 px and everything went red
+       * before anyone had dragged anything. Deflate each line down to the ink
+       * it actually burns.
+       *
+       * Ink height is taken as 0.97 x the font size rather than measured on a
+       * canvas: every face offered here is a text face with ordinary ascent
+       * and descent, the figure is within half a pixel of the measured ink for
+       * the default name, and this runs inside a layout effect on every
+       * render, where a canvas measure per line would not pay for itself. */
+      const inkRect = (el: HTMLElement): DOMRect | null => {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return null;
+        const cs = getComputedStyle(el);
+        const fs = parseFloat(cs.fontSize) || 0;
+        const padT = parseFloat(cs.paddingTop) || 0;
+        const padB = parseFloat(cs.paddingBottom) || 0;
+        const padL = parseFloat(cs.paddingLeft) || 0;
+        const padR = parseFloat(cs.paddingRight) || 0;
+        const lineH = parseFloat(cs.lineHeight) || fs;
+        const ink = fs * 0.97;
+        const lead = Math.max(0, (lineH - ink) / 2);
+        const top = r.top + padT + lead;
+        const bottom = r.bottom - padB - lead;
+        if (bottom <= top) return null;
+        return new DOMRect(r.left + padL, top, Math.max(0, r.width - padL - padR), bottom - top);
+      };
+      /* Each line is judged on its own. Unioning the name and the dates into
+       * one block meant a symbol resting on the name turned the dates red as
+       * well, pointing at lettering that was never in the way. */
+      for (const part of ["name", "sub"] as const) {
+        const el = textRefs.current[part];
+        if (!el) continue;
+        const r = inkRect(el);
+        if (!r) continue;
+        const lineBox = {
+          xMm: (r.left + r.width / 2 - fr.left) / pxPerMm,
+          yMm: heightMm - (r.top + r.height / 2 - fr.top) / pxPerMm,
+          wMm: r.width / pxPerMm,
+          hMm: r.height / pxPerMm,
+        };
+        if (overlaps(sym, lineBox, MIN_ENGRAVE_CLEARANCE_MM)) {
+          bad.add("symbol");
+          textHits.add(part);
+          symbolOnText = true;
+        }
+      }
+
+      /* Now that it can be dragged it can also be dragged off the board. */
+      if (
+        layout?.symbol &&
+        outOfBounds(board, { xMm: sym.xMm, yMm: sym.yMm }, sym.wMm / 2, sym.hMm / 2)
+      ) {
+        bad.add("symbol");
+        anyOutside = true;
+      }
     }
 
     const reason = anyOutside
       ? "The pieces marked in red fall outside the frame — bring them back inside."
-      : symbolOver
-        ? "The symbol marked in red sits over a recess — make it smaller or move the lettering down."
-        : thinWall
-          ? `The pieces marked in red leave less than ${MIN_WALL_MM} mm of wood between them — move them apart a little.`
-          : null;
+      : symbolOnText
+        ? "The symbol is sitting on the lettering — drag it clear, or make it smaller."
+        : symbolOver
+          ? "The symbol marked in red sits over a recess — drag it clear, or make it smaller."
+          : thinWall
+            ? `The pieces marked in red leave less than ${MIN_WALL_MM} mm of wood between them — move them apart a little.`
+            : null;
 
-    return { bad, reason };
+    return { bad, textHits, reason };
   }, [board, cutSizes, heightMm, layout, widthMm]);
 
   /**
@@ -585,16 +652,20 @@ export function useFrameArrange({
    * result breaks that circle, and comparing before storing means a stable
    * arrangement stops re-rendering after one pass.
    */
-  const [clashState, setClashState] = useState<{ ids: string; warning: string | null }>({
-    ids: "",
-    warning: null,
-  });
+  const [clashState, setClashState] = useState<{
+    ids: string;
+    textIds: string;
+    warning: string | null;
+  }>({ ids: "", textIds: "", warning: null });
 
   useLayoutEffect(() => {
-    const { bad, reason } = computeClashes();
+    const { bad, textHits, reason } = computeClashes();
     const ids = [...bad].sort().join(",");
+    const textIds = [...textHits].sort().join(",");
     setClashState((prev) =>
-      prev.ids === ids && prev.warning === reason ? prev : { ids, warning: reason }
+      prev.ids === ids && prev.textIds === textIds && prev.warning === reason
+        ? prev
+        : { ids, textIds, warning: reason }
     );
   });
 
@@ -605,21 +676,28 @@ export function useFrameArrange({
   const warning = clashState.warning;
 
   /**
-   * The symbol takes part in collision checks but not in dragging.
+   * The lettering is measured so the symbol can be kept off it.
    *
-   * It is positioned by the lettering controls, so it gets a ref so it can be
-   * measured and the red mark so it can be seen, and nothing else.
+   * The name and the dates are measured separately and unioned rather than
+   * measuring the band that holds them, because the symbol is a child of that
+   * same band: measuring the band would mean the symbol always overlapped
+   * itself and everything would be permanently red.
    */
-  const symbolRef = useCallback((node: HTMLElement | null) => {
-    slotRefs.current.symbol = node;
-  }, []);
+  const textRefs = useRef<Record<"name" | "sub", HTMLElement | null>>({
+    name: null,
+    sub: null,
+  });
 
-  const symbolProps = useCallback(
-    () => ({
-      ref: symbolRef,
-      "data-clash": clashes.has("symbol") ? ("true" as const) : undefined,
+  const textProps = useCallback(
+    (part: "name" | "sub") => ({
+      ref: (node: HTMLElement | null) => {
+        textRefs.current[part] = node;
+      },
+      "data-clash": clashState.textIds.split(",").includes(part)
+        ? ("true" as const)
+        : undefined,
     }),
-    [clashes, symbolRef]
+    [clashState.textIds]
   );
 
   const slotProps = useCallback(
@@ -732,7 +810,7 @@ export function useFrameArrange({
     isCustom,
     interiorRef,
     slotProps,
-    symbolProps,
+    textProps,
     badgeStyle,
     beginArrange,
     reset,

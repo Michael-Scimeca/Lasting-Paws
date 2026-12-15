@@ -32,13 +32,25 @@ export function RaisedWoodText({
   textStyle,
   strokeThicknessPx = 0,
   className,
-}: RaisedWoodTextProps) {
+  innerRef,
+  dataClash,
+}: RaisedWoodTextProps & {
+  /** Lets the arrangement measure the raised lettering for collisions. */
+  innerRef?: (node: HTMLSpanElement | null) => void;
+  /** Paints the shared red clearance mark over the lettering. */
+  dataClash?: "true";
+}) {
   const extrusionShadow = buildRaised3DTextShadow(finish, shadowConfig);
   const faceHighlight = buildRaisedFaceHighlightFilter(finish, shadowConfig);
   const hasStroke = strokeThicknessPx > 0.02;
 
   return (
-    <span className={`${styles.wrap}${className ? ` ${className}` : ""}`} style={textStyle}>
+    <span
+      ref={innerRef}
+      data-clash={dataClash}
+      className={`${styles.wrap}${className ? ` ${className}` : ""}`}
+      style={textStyle}
+    >
       {/* Back 3D charred wood sidewall + directional studio cast shadow */}
       <span
         className={styles.backLayer}
