@@ -14,6 +14,7 @@ import type { JobPlan } from "libopenlaser/cam";
 import type { HandshakeResult } from "libopenlaser/machine";
 import type { Layer, MachineProfile, MaterialPreset, Project } from "libopenlaser/project";
 import { CUT_LAYERS } from "./cutLayers";
+import { inspectGcode, type GcodeReport } from "./gcodeInspect";
 import { customPresets } from "./ray5-presets";
 
 /** Optical power of the machine, which is what the published material tables key off. */
@@ -44,6 +45,15 @@ export interface BurnPlan {
   /** Blocking warnings must stop the run; the rest are advisory. */
   blocking: string[];
   advisory: string[];
+  /**
+   * The emitted G-code read back and checked on its own terms.
+   *
+   * CAM warns about what it could not translate; this catches what it translated
+   * perfectly into something that must not be run — a job laid out past the bed,
+   * a beam left lit at the end, a dwell with power on. The same check is exposed
+   * for files that never came through CAM at all.
+   */
+  fileCheck: GcodeReport;
 }
 
 function normaliseHex(color: string): string {
@@ -214,6 +224,16 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
         ]
       : [];
 
+  /* Read our own output back before it is allowed near the machine. The file is
+   * checked rather than the plan so the identical rules cover a file the operator
+   * loaded from the TF card or exported from LightBurn, which pass through none
+   * of the above. */
+  const fileCheck = inspectGcode(plan.gcode, {
+    bedWidth: profile.bedWidth,
+    bedHeight: profile.bedHeight,
+    maxS: profile.maxS,
+  });
+
   return {
     profile,
     plan,
@@ -221,8 +241,13 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
     blocking: [
       ...appliqueStop,
       ...plan.warnings.filter((w) => w.blocking).map((w) => w.message),
+      ...fileCheck.findings.filter((f) => f.severity === "stop").map((f) => f.message),
     ],
-    advisory: plan.warnings.filter((w) => !w.blocking).map((w) => w.message),
+    advisory: [
+      ...plan.warnings.filter((w) => !w.blocking).map((w) => w.message),
+      ...fileCheck.findings.filter((f) => f.severity !== "stop").map((f) => f.message),
+    ],
+    fileCheck,
   };
 }
 
@@ -230,7 +255,9 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
  * G-code that walks the job's outline so the operator can check placement before
  * anything burns. libopenlaser clamps framing to 5% power whatever the profile asks for.
  */
-export async function frameLines(burn: BurnPlan): Promise<string[] | null> {
+export async function frameLines(
+  burn: Pick<BurnPlan, "plan" | "profile">
+): Promise<string[] | null> {
   if (!burn.plan.bounds) return null;
   const { buildFrameGcode } = await import("libopenlaser/machine");
   return buildFrameGcode(burn.plan.bounds, burn.profile, burn.plan.yAxis);

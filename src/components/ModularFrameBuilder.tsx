@@ -1566,6 +1566,7 @@ export function ModularFrameBuilder({
       {/* Top Studio Switcher Header + Stage (Left Column) */}
       {showStage && (
         <>
+          {!readOnly && (
           <div className={styles.headerBar}>
             <div className={styles.headerLeft}>
               <span className={styles.liveDot} aria-hidden="true" />
@@ -1689,6 +1690,7 @@ export function ModularFrameBuilder({
               </button>
             </div>
           </div>
+          )}
 
           {/* Main 4:3 Stage: Either Dead-Flat Editable Frame or Studio Photo */}
           {viewMode === "photo" ? (
@@ -2246,46 +2248,50 @@ export function ModularFrameBuilder({
                 onPlayingChange={setWrapPlaying}
               />
 
-              <div className={styles.stageDepthControls} role="group" aria-label="3D wood depth and studio lighting">
-                <button
-                  type="button"
-                  className={`${styles.stageMiniBtn}${depthMode === "lit" ? ` ${styles.stageMiniBtnActive}` : ""}`}
-                  onClick={() => setDepthMode((m) => (m === "lit" ? "flat" : "lit"))}
-                  title="Toggle real millimeter 3D parallax depth and laser-cut wood shadows"
-                >
-                  {depthMode === "lit" ? "3D Depth: On" : "3D Depth: Flat"}
-                </button>
-                {depthMode === "lit" && (
-                  <button
-                    type="button"
-                    className={styles.stageMiniBtn}
-                    onClick={() =>
-                      setLightDir((d) => (d === "right" ? "left" : d === "left" ? "top" : "right"))
-                    }
-                    title="Cycle studio raking light angle"
-                  >
-                    Light: {lightDir === "right" ? "Right" : lightDir === "left" ? "Left" : "Top"}
-                  </button>
-                )}
-              </div>
+              {!readOnly && (
+                <>
+                  <div className={styles.stageDepthControls} role="group" aria-label="3D wood depth and studio lighting">
+                    <button
+                      type="button"
+                      className={`${styles.stageMiniBtn}${depthMode === "lit" ? ` ${styles.stageMiniBtnActive}` : ""}`}
+                      onClick={() => setDepthMode((m) => (m === "lit" ? "flat" : "lit"))}
+                      title="Toggle real millimeter 3D parallax depth and laser-cut wood shadows"
+                    >
+                      {depthMode === "lit" ? "3D Depth: On" : "3D Depth: Flat"}
+                    </button>
+                    {depthMode === "lit" && (
+                      <button
+                        type="button"
+                        className={styles.stageMiniBtn}
+                        onClick={() =>
+                          setLightDir((d) => (d === "right" ? "left" : d === "left" ? "top" : "right"))
+                        }
+                        title="Cycle studio raking light angle"
+                      >
+                        Light: {lightDir === "right" ? "Right" : lightDir === "left" ? "Left" : "Top"}
+                      </button>
+                    )}
+                  </div>
 
-              <div className={styles.stageBottomRight}>
-                <button
-                  type="button"
-                  aria-pressed={showScaleProps}
-                  className={`${styles.stageScaleBtn}${
-                    showScaleProps ? ` ${styles.stageScaleBtnActive}` : ""
-                  }`}
-                  onClick={() => setShowScaleProps((v) => !v)}
-                  title="Show or hide measurements, 5.5″ pen, and 3.37″ credit card"
-                >
-                  {showScaleProps ? "Hide Scale & Rulers" : "Show Scale & Rulers"}
-                </button>
-              </div>
+                  <div className={styles.stageBottomRight}>
+                    <button
+                      type="button"
+                      aria-pressed={showScaleProps}
+                      className={`${styles.stageScaleBtn}${
+                        showScaleProps ? ` ${styles.stageScaleBtnActive}` : ""
+                      }`}
+                      onClick={() => setShowScaleProps((v) => !v)}
+                      title="Show or hide measurements, 5.5″ pen, and 3.37″ credit card"
+                    >
+                      {showScaleProps ? "Hide Scale & Rulers" : "Show Scale & Rulers"}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
-          {viewMode === "builder" && restorable.length > 0 && autoRemoved.length === 0 && (
+          {!readOnly && viewMode === "builder" && restorable.length > 0 && autoRemoved.length === 0 && (
             <p className={styles.arrangeWarn} role="status">
               {`This size has room for the ${restorable
                 .map((k) =>
@@ -2298,7 +2304,7 @@ export function ModularFrameBuilder({
             </p>
           )}
 
-          {viewMode === "builder" && autoRemoved.length > 0 && (
+          {!readOnly && viewMode === "builder" && autoRemoved.length > 0 && (
             <p className={styles.arrangeWarn} role="status">
               {`There is not room on a ${dimensions?.widthIn ?? ""}″ × ${
                 dimensions?.heightIn ?? ""
@@ -2308,14 +2314,14 @@ export function ModularFrameBuilder({
             </p>
           )}
 
-          {viewMode === "builder" && arrange.warning && (
+          {!readOnly && viewMode === "builder" && arrange.warning && (
             <p className={styles.arrangeWarn} role="status">
               {arrange.warning}
             </p>
           )}
 
           {/* Exact Selected Physical Dimensions Bar */}
-          {viewMode === "builder" && dimensions && (
+          {!readOnly && viewMode === "builder" && dimensions && (
             <div className={styles.measureBar}>
               <span>
                 <strong>Selected size:</strong> {dimensions.imperialLabel} ({dimensions.metricLabel}) ·{" "}

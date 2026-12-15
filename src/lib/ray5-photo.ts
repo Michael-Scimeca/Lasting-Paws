@@ -13,6 +13,7 @@
 import type { JobPlan } from "libopenlaser/cam";
 import type { ImageSettings, MachineProfile, Project } from "libopenlaser/project";
 import { ray5Profile } from "./ray5";
+import { inspectGcode } from "./gcodeInspect";
 
 export interface PhotoPlanOptions {
   blob: Blob;
@@ -133,11 +134,20 @@ export async function planPhoto(options: PhotoPlanOptions): Promise<PhotoPlan> {
     assets: new Map([[assetId, source]]),
   });
 
+  const fileCheck = inspectGcode(plan.gcode, {
+    bedWidth: profile.bedWidth,
+    bedHeight: profile.bedHeight,
+    maxS: profile.maxS,
+  });
+
   return {
     plan,
     profile,
     pixels: { width: source.width, height: source.height },
-    blocking: plan.warnings.filter((w) => w.blocking).map((w) => w.message),
+    blocking: [
+      ...plan.warnings.filter((w) => w.blocking).map((w) => w.message),
+      ...fileCheck.findings.filter((f) => f.severity === "stop").map((f) => f.message),
+    ],
     advisory: plan.warnings.filter((w) => !w.blocking).map((w) => w.message),
   };
 }

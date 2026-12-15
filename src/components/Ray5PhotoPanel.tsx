@@ -226,13 +226,7 @@ export function Ray5PhotoPanel() {
   const runFrame = useCallback(async () => {
     if (!plan) return;
     setBusy("framing");
-    const lines = await frameLines({
-      plan: plan.plan,
-      profile: plan.profile,
-      layers: [],
-      blocking: [],
-      advisory: [],
-    });
+    const lines = await frameLines({ plan: plan.plan, profile: plan.profile });
     if (lines) await ray5.frame(lines);
     setBusy(null);
   }, [plan, ray5]);

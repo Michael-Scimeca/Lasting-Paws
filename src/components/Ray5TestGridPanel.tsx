@@ -66,13 +66,7 @@ export function Ray5TestGridPanel() {
   const runFrame = useCallback(async () => {
     if (!grid) return;
     setBusy("framing");
-    const lines = await frameLines({
-      plan: grid.plan,
-      profile: grid.profile,
-      layers: [],
-      blocking: [],
-      advisory: [],
-    });
+    const lines = await frameLines({ plan: grid.plan, profile: grid.profile });
     if (lines) await ray5.frame(lines);
     setBusy(null);
   }, [grid, ray5]);

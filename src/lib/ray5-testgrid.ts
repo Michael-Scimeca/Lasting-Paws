@@ -16,6 +16,7 @@ import type { PathData } from "libopenlaser/geometry";
 import type { MachineProfile, Project } from "libopenlaser/project";
 import { strokeText, strokeTextWidth } from "./strokeFont";
 import { ray5Profile } from "./ray5";
+import { inspectGcode } from "./gcodeInspect";
 
 /** A closed polygon as CAM wants it: a start point and straight segments back round. */
 function polygon(points: [number, number][], closed = true): PathData {
@@ -190,12 +191,21 @@ export async function buildTestGrid(options: TestGridOptions): Promise<TestGridR
 
   const plan = compileJob({ project: doc, profile, assets: new Map() });
 
+  const fileCheck = inspectGcode(plan.gcode, {
+    bedWidth: profile.bedWidth,
+    bedHeight: profile.bedHeight,
+    maxS: profile.maxS,
+  });
+
   return {
     plan,
     profile,
     widthMm,
     heightMm,
     cells,
-    blocking: plan.warnings.filter((w) => w.blocking).map((w) => w.message),
+    blocking: [
+      ...plan.warnings.filter((w) => w.blocking).map((w) => w.message),
+      ...fileCheck.findings.filter((f) => f.severity === "stop").map((f) => f.message),
+    ],
   };
 }
