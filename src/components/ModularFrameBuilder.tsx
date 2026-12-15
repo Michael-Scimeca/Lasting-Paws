@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { ENGRAVING_FONTS, type EngravingFontId } from "@/data/engraving-fonts";
 import { isRaisedSafeFont } from "@/data/lettering";
 import {
@@ -9,16 +9,41 @@ import {
   type EngravingSymbolId,
 } from "./EngravingSymbols";
 import { EngravingSymbolPicker } from "./EngravingSymbolPicker";
+import { RaisedWoodSymbol } from "./RaisedWoodSymbol";
 import { elementsForProduct, optionalElementCount } from "@/data/product-elements";
 import { symbolLegibilityNote, symbolSizeMmFor } from "@/lib/symbolLegibility";
+import { buildRaised3DDropShadow, isRaisedSafeSymbol } from "@/data/lettering";
+import {
+  deleteLook,
+  readLooks,
+  savedAgo,
+  saveLook,
+  type SavedLook,
+} from "@/lib/savedLooks";
 import { useFrameArrange } from "./useFrameArrange";
 import type { LayoutMm } from "@/lib/frameArrange";
-import { intakePhoto } from "@/lib/photoIntake";
+import { photoWindowAdvice, intakePhoto } from "@/lib/photoIntake";
+import {
+  DEFAULT_FUR_VIAL_ID,
+  FUR_VIAL_SIZES,
+  getFurVial,
+  vialFits,
+  vialPocketMm,
+  vialWallWouldBe,
+} from "@/data/furVials";
+import { MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
+import { defaultElements } from "@/lib/keepsakeLayout";
+import { boardFromMm, MIN_WALL_MM } from "@/lib/frameArrange";
 import { PhotoCropper } from "./PhotoCropper";
 import {
   computeStageScaleLayout,
+  computeInteriorFit,
+  DEFAULT_CLAY_DISC_IN,
   type PhysicalDimensions,
 } from "@/lib/dimensions";
+
+/** Real hardwood gallery moulding stock width, in inches, per side. */
+const MOULDING_IN = 0.75;
 import { WRAP_PAPERS, type WrapPaperId } from "@/data/wrap-papers";
 import {
   DEFAULT_RAISED_SHADOW,
@@ -741,6 +766,27 @@ export function ModularFrameBuilder({
   const [boxFraction, setBoxFraction] = useState({ x: 0.25, y: 0.14, w: 0.5, h: 0.72 });
   const [showScaleProps, setShowScaleProps] = useState(true);
 
+  /**
+   * Looks saved during this sitting.
+   *
+   * Read lazily rather than in an effect so the list is right on the first
+   * paint, and guarded for SSR inside the store itself.
+   */
+  const [looks, setLooks] = useState<SavedLook<ModularFrameConfig>[]>([]);
+  const [looksOpen, setLooksOpen] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    setLooks(readLooks<ModularFrameConfig>(productSlug));
+  }, [productSlug]);
+
+  const handleSaveLook = () => {
+    setLooks(saveLook(productSlug, formatModularFrameSummary(config), config));
+    // Brief acknowledgement: the list is behind a button, so without it there
+    // is no sign the click did anything.
+    setJustSaved(true);
+    window.setTimeout(() => setJustSaved(false), 1600);
+  };
+
   const activeWrapPaper =
     WRAP_PAPERS.find((p) => p.id === wrapPaperId) ?? WRAP_PAPERS[4];
 
@@ -819,6 +865,18 @@ export function ModularFrameBuilder({
   );
 
   const isRaised = config.letteringStyle === "raised";
+
+  /** Appliqué is only offered where it can physically be cut — see
+
+   *  isRaisedSafeSymbol: breed line art has 0.09mm features at 34mm, which as
+
+   *  wood are not thin but absent. */
+
+
+
+  const symbolIsRaised =
+
+    config.symbolStyle === "raised" && isRaisedSafeSymbol(config.symbolId);
   const raisedIncluded = isRaisedLetteringIncluded(productSlug);
   const activeRaisedFinish = useMemo(
     () => getRaisedLetterFinish(config.raisedFinish),
@@ -863,10 +921,14 @@ export function ModularFrameBuilder({
     0.42,
     (effectiveTransform === "uppercase" ? 0.8 : 0.63) + totalTrackingEm + strokeThickness * 0.04
   );
-  const desiredNameCqw = baseNameCqw * fontMult * (config.nameScale / 100);
-  const maxFitNameCqw = 82 / (longestWordLen * estGlyphEm);
-  const computedNameCqw = `${Math.max(3.2, Math.min(desiredNameCqw, maxFitNameCqw)).toFixed(2)}cqw`;
-  const computedSubCqw = `${(3.15 * (config.subScale / 100)).toFixed(2)}cqw`;
+  /* Engraved type is a real laser setting, so it is specified in inches and
+     does not ride the frame width. The only frame-dependent part is the cap
+     that stops a long name running off the opening, which is a real limit. */
+  const desiredNameIn = (baseNameCqw / 10) * fontMult * (config.nameScale / 100);
+  const maxFitNameIn = (0.82 * (dimensions?.widthIn ?? 10)) / (longestWordLen * estGlyphEm);
+  const computedNameIn = Math.max(0.32, Math.min(desiredNameIn, maxFitNameIn));
+  const computedNameCqw = `calc(${computedNameIn.toFixed(3)} * var(--mfb-in))`;
+  const computedSubCqw = `calc(${(0.315 * (config.subScale / 100)).toFixed(3)} * var(--mfb-in))`;
   const symBaseBoost =
     activeSymbolMeta.category === "breed"
       ? 1.45
@@ -874,9 +936,9 @@ export function ModularFrameBuilder({
         ? 1.2
         : 1;
   const symAspect = Math.max(0.65, Math.min(2.2, activeSymbolMeta.aspect ?? 1));
-  const symHeightCqwNum = 8.0 * symBaseBoost * (config.symbolScale / 100);
-  const computedSymHCqw = `${symHeightCqwNum.toFixed(2)}cqw`;
-  const computedSymWCqw = `${(symHeightCqwNum * symAspect).toFixed(2)}cqw`;
+  const symHeightIn = 0.8 * symBaseBoost * (config.symbolScale / 100);
+  const computedSymHCqw = `calc(${symHeightIn.toFixed(3)} * var(--mfb-in))`;
+  const computedSymWCqw = `calc(${(symHeightIn * symAspect).toFixed(3)} * var(--mfb-in))`;
 
   const burnOpacity = burnDarkness < 100 ? Number((0.48 + (burnDarkness / 100) * 0.52).toFixed(2)) : 1;
   const burnFilter =
@@ -893,24 +955,207 @@ export function ModularFrameBuilder({
         }
       : {};
 
-  // True-to-proportion clay disc scale relative to frame physical width
-  const clayScaleFactor = useMemo(() => {
-    if (!dimensions?.clayDiscIn || !dimensions.widthIn) return 1;
-    const ratio = (dimensions.clayDiscIn / dimensions.widthIn) / (3.75 / 10);
-    return Math.max(0.74, Math.min(1.18, ratio));
-  }, [dimensions]);
+  /* TRUE-SCALE MODEL
+     The clay disc, the fur vial, the photo frame and the collar are physical
+     objects. They are sized in real inches by the stylesheet via `--mfb-in`,
+     so they stay pixel-identical when the customer switches frame size — the
+     frame grows, the contents do not.
 
+     What CAN change is whether they still fit. The old layout hid that by
+     shrinking everything to the frame; now we measure it and say so. */
+  const clayDiscIn = dimensions?.clayDiscIn ?? DEFAULT_CLAY_DISC_IN;
+
+  // The name badge now reports the size actually being engraved, not a
+  // fraction of the frame that was never true.
   const estNameHeightIn = dimensions
-    ? Math.max(0.25, Math.round(dimensions.heightIn * 0.1 * (config.nameScale / 100) * 100) / 100)
+    ? Math.max(0.25, Math.round(computedNameIn * 0.72 * 100) / 100)
     : null;
   const estNameHeightMm = estNameHeightIn ? Math.round(estNameHeightIn * 25.4) : null;
   const frameW = dimensions?.widthIn ?? 10;
   const frameH = dimensions?.heightIn ?? 8;
   const frameWMm = dimensions?.widthMm ?? Math.round(frameW * 25.4);
   const frameHMm = dimensions?.heightMm ?? Math.round(frameH * 25.4);
+
+  const activeVial = getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID);
+  const vialPocket = vialPocketMm(activeVial);
+  /**
+   * The vial drawn at true scale against the piece.
+   *
+   * `cqw` resolves against the whole piece, whose width is `frameWMm`, so a
+   * 14 mm bottle on a 203 mm frame is 6.9cqw — the same ratio as the real
+   * thing. Without this the preview drew every size identically and a customer
+   * choosing 1 ml saw the 10 ml bottle.
+   */
+  const vialWidthCqw = frameWMm > 0 ? (activeVial.diameterMm / frameWMm) * 100 : 0;
+  const vialHeightCqw = frameWMm > 0 ? (activeVial.heightMm / frameWMm) * 100 : 0;
+
+  /**
+   * The wall this arrangement really leaves between the paw and the bottle.
+   *
+   * Measured from the drawn geometry rather than derived, because where the
+   * row centres the pieces depends on what else is on the board.
+   */
+  const [vialWall, setVialWall] = useState<
+    { wallMm: number; pocketWidthMm: number } | null
+  >(null);
+
+  /**
+   * Re-measure once the frame has finished moving.
+   *
+   * The piece animates over 240ms when the size changes, and the controls
+   * panel has no preview of its own to observe, so it stopped re-rendering
+   * while the frame was still in flight and kept a measurement taken
+   * mid-transition. On a 10x12 that left it offering the same short list as
+   * the 8x10 even though the larger piece has room to spare.
+   */
+  const [frameSettled, setFrameSettled] = useState(0);
+  useEffect(() => {
+    const frame = document.querySelector("[data-frame-box]");
+    if (!frame || typeof ResizeObserver === "undefined") return;
+    let last = frame.getBoundingClientRect().width;
+    const ro = new ResizeObserver(() => {
+      const w = frame.getBoundingClientRect().width;
+      if (Math.abs(w - last) < 0.5) return;
+      last = w;
+      setFrameSettled((n) => n + 1);
+    });
+    ro.observe(frame);
+    return () => ro.disconnect();
+  }, [frameWMm, frameHMm]);
+
+  useLayoutEffect(() => {
+    // Deliberately not gated on `section`. The picker is rendered by the
+    // controls instance, which has no preview DOM of its own, so gating this
+    // the way the other measurements are gated left the controls holding a
+    // null measurement and offering every size regardless. There is one
+    // preview on the page; both instances read the same one.
+    const frame = document.querySelector("[data-frame-box]");
+    if (!frame || !config.showClay || !config.showVial || frameWMm <= 0) {
+      setVialWall((cur) => (cur === null ? cur : null));
+      return;
+    }
+    const pxPerMm = frame.getBoundingClientRect().width / frameWMm;
+    const artOf = (el: Element | null) =>
+      (el?.querySelector(":scope > *:not(button)") as HTMLElement | null) ?? el;
+    const clay = artOf(frame.querySelector('[class*="slotClay"]'))?.getBoundingClientRect();
+    const vialEl = artOf(frame.querySelector('[class*="slotVial"]'))?.getBoundingClientRect();
+    if (!clay || !vialEl || pxPerMm <= 0) return;
+    const discMm = arrangeCutSizes.clay.wMm;
+    const pocketW = vialPocketMm(getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID)).widthMm;
+    const clayRight = (clay.left + clay.right) / 2 / pxPerMm + discMm / 2;
+    const pocketLeft = (vialEl.left + vialEl.right) / 2 / pxPerMm - pocketW / 2;
+    const wallMm = pocketLeft - clayRight;
+    if (!Number.isFinite(wallMm)) return;
+    setVialWall((cur) =>
+      cur && Math.abs(cur.wallMm - wallMm) < 0.2 && cur.pocketWidthMm === pocketW
+        ? cur
+        : { wallMm, pocketWidthMm: pocketW }
+    );
+    // frameSettled is read so this re-runs when the frame stops moving.
+    void frameSettled;
+  });
+
+  /** Sizes that physically fit this frame — tall enough, and not so wide that
+   *  they crowd the paw. */
+  const vialOptions = useMemo(() => {
+    const maxPocketH = Math.max(0, frameHMm * 0.26);
+    const activeId = config.vialSizeId ?? DEFAULT_FUR_VIAL_ID;
+    return FUR_VIAL_SIZES.filter((v) => {
+      if (!vialFits(v, maxPocketH)) return false;
+      // Never hide what is already chosen: it would vanish from under the
+      // customer mid-decision. The red mark covers that case instead.
+      if (v.id === activeId) return true;
+      if (!vialWall) return true;
+      return vialWallWouldBe(v, vialWall) >= MIN_WALL_MM - 0.05;
+    });
+  }, [frameHMm, config.vialSizeId, vialWall]);
+
+  /**
+   * The real photo window for this piece, and what an image needs to fill it.
+   * Taken from the same size table the cut list uses, so the figure quoted to
+   * the customer is the aperture that actually gets cut.
+   */
+  const photoAdvice = useMemo(() => {
+    const board = boardFromMm(frameWMm, frameHMm);
+    const el = defaultElements(board).find((e) => e.id === "photo");
+    if (!el) return null;
+    return {
+      wMm: el.widthMm,
+      hMm: el.heightMm,
+      ...photoWindowAdvice(el.widthMm, el.heightMm),
+    };
+  }, [frameWMm, frameHMm]);
   const maxWMm = dimensions?.maxWidthMm ?? frameWMm;
   const maxHMm = dimensions?.maxHeightMm ?? frameHMm;
   const isPortraitOrSquare = frameW / Math.max(frameH, 0.25) < 1.12;
+
+  /**
+   * The opening the preview actually draws, in inches.
+   *
+   * Measured rather than assumed, so the fit badge, the decision to wrap a
+   * row and the overflow check all work from the same rectangle the customer
+   * is looking at.
+   */
+  const [drawnOpeningIn, setDrawnOpeningIn] = useState<
+    { widthIn: number; heightIn: number } | undefined
+  >(undefined);
+
+  useLayoutEffect(() => {
+    if (section === "controls") return;
+    const frame = document.querySelector("[data-frame-box]");
+    const interior = frame?.querySelector('[class*="interior"]') as HTMLElement | null;
+    if (!frame || !interior || frameWMm <= 0) return;
+    const pxPerMm = frame.getBoundingClientRect().width / frameWMm;
+    if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) return;
+    const cs = getComputedStyle(interior);
+    const wIn =
+      (interior.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) /
+      pxPerMm /
+      25.4;
+    const hIn =
+      (interior.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) /
+      pxPerMm /
+      25.4;
+    if (!(wIn > 0) || !(hIn > 0)) return;
+    setDrawnOpeningIn((cur) =>
+      cur && Math.abs(cur.widthIn - wIn) < 0.02 && Math.abs(cur.heightIn - hIn) < 0.02
+        ? cur
+        : { widthIn: wIn, heightIn: hIn }
+    );
+  });
+
+  /* Do the real inserts actually fit the real opening? */
+  const interiorFit = useMemo(
+    () =>
+      computeInteriorFit({
+        frameWidthIn: frameW,
+        frameHeightIn: frameH,
+        mouldingIn: MOULDING_IN,
+        showClay: config.showClay,
+        showVial: config.showVial,
+        showPhoto: config.showPhoto,
+        clayDiscIn,
+        openingOverrideIn: drawnOpeningIn,
+        vialVariant: isTwineFurBox ? "twineBox" : "vial",
+        photoVariant:
+          config.photoFrameStyle === "oval"
+            ? "oval"
+            : config.photoFrameStyle === "arch"
+              ? "arch"
+              : "square",
+      }),
+    [
+      drawnOpeningIn,
+      frameW,
+      frameH,
+      config.showClay,
+      config.showVial,
+      config.showPhoto,
+      config.photoFrameStyle,
+      clayDiscIn,
+      isTwineFurBox,
+    ]
+  );
 
   const scaleLayout = useMemo(
     () => computeStageScaleLayout(frameWMm, frameHMm, showScaleProps, maxWMm, maxHMm),
@@ -943,11 +1188,212 @@ export function ModularFrameBuilder({
     walnut: styles.surfaceWalnut,
     charcoal: styles.surfaceCharcoal,
   };
+  /**
+   * What each recess really cuts as, so the red mark is judged on the hole
+   * rather than on the picture standing for it.
+   */
+  const arrangeCutSizes = useMemo(() => {
+    const discMm = Math.round(clayDiscIn * 25.4);
+    const pocket = vialPocketMm(getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID));
+    const photo = defaultElements(boardFromMm(frameWMm, frameHMm)).find(
+      (e) => e.id === "photo"
+    );
+    return {
+      clay: { wMm: discMm, hMm: discMm },
+      vial: { wMm: pocket.widthMm, hMm: pocket.heightMm },
+      ...(photo ? { photo: { wMm: photo.widthMm, hMm: photo.heightMm } } : {}),
+    };
+  }, [clayDiscIn, config.vialSizeId, frameWMm, frameHMm]);
+
+  /**
+   * Take off whatever the frame cannot actually hold.
+   *
+   * The inserts are physical and so is the opening: when the contents need
+   * more height than there is, something has to go. Until now nothing did —
+   * the collar was simply drawn hanging below the moulding, outside the piece
+   * entirely, which is not a thing that can be made.
+   *
+   * Measured after layout rather than predicted, because the lettering band's
+   * height depends on the font, the name and the line spacing, and guessing it
+   * was never going to hold. One item goes per pass, lowest priority first, so
+   * each pass strictly shrinks the contents and this settles.
+   */
+  const [autoRemoved, setAutoRemoved] = useState<string[]>([]);
+  /** What the builder took off by itself, as opposed to what the customer did. */
+  const autoOff = useRef<Set<"showCollar" | "showVial" | "showPhoto">>(new Set());
+  const [restorable, setRestorable] = useState<string[]>([]);
+  const lastSize = useRef({ w: frameWMm, h: frameHMm });
+
+  useEffect(() => {
+    const prev = lastSize.current;
+    const grew = frameWMm * frameHMm > prev.w * prev.h;
+    lastSize.current = { w: frameWMm, h: frameHMm };
+    setAutoRemoved([]);
+    // Only offer the pieces back on a bigger piece, where they stand a chance.
+    // Offering on a smaller one would hand the customer a button that undoes
+    // itself the moment they press it.
+    setRestorable(grew && autoOff.current.size > 0 ? [...autoOff.current] : []);
+  }, [frameWMm, frameHMm]);
+
+  const restoreRemoved = () => {
+    const keys = [...autoOff.current];
+    if (keys.length === 0) return;
+    autoOff.current.clear();
+    setRestorable([]);
+    onChange({ ...config, ...Object.fromEntries(keys.map((k) => [k, true])) });
+  };
+
+  useLayoutEffect(() => {
+    if (section === "controls") return;
+    const frame = document.querySelector("[data-frame-box]");
+    const interior = frame?.querySelector('[class*="interior"]') as HTMLElement | null;
+    if (!frame || !interior) return;
+    const ir = interior.getBoundingClientRect();
+    if (ir.height <= 0) return;
+
+    const last = interior.lastElementChild as HTMLElement | null;
+    if (!last) return;
+    const overflowPx = last.getBoundingClientRect().bottom - ir.bottom;
+    // A millimetre of slop: sub-pixel rounding should not strip a collar.
+    const tolerancePx = (frame.getBoundingClientRect().width / Math.max(frameWMm, 1)) * 1;
+    if (overflowPx <= tolerancePx) return;
+
+    // The paw and the lettering are the piece; everything else is an addition.
+    const order: {
+      key: "showCollar" | "showVial" | "showPhoto";
+      label: string;
+      sel: string;
+    }[] = [
+      { key: "showCollar", label: "collar", sel: '[class*="collarRow"]' },
+      { key: "showVial", label: "fur vial", sel: '[class*="slotVial"]' },
+      { key: "showPhoto", label: "photo", sel: '[class*="slotPhoto"]' },
+    ];
+
+    /**
+     * Would taking this off actually buy any height?
+     *
+     * Pieces share rows, so removing the one standing beside a taller
+     * neighbour frees nothing and the next pass just takes another. That is
+     * how a frame one item over its budget ended up stripped of three.
+     */
+    const frees = (sel: string) => {
+      const el = frame.querySelector(sel) as HTMLElement | null;
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const siblings = [...frame.querySelectorAll('[class*="slot"]')].filter((o) => {
+        if (o === el) return false;
+        const or = o.getBoundingClientRect();
+        // Same row: vertical centres within a few pixels of each other.
+        return Math.abs((or.top + or.bottom) / 2 - (r.top + r.bottom) / 2) < 8;
+      });
+      return siblings.every((o) => o.getBoundingClientRect().height < r.height - 1);
+    };
+
+    /**
+     * Pick the smallest removal that actually solves it.
+     *
+     * Taking items off in a fixed order cost two where one would do: on an
+     * 8 x 10 the collar frees 25 mm against a 44 mm overflow, so it went and
+     * the photo had to follow. The photo frees 74 mm and settles it on its
+     * own, leaving the collar on the piece.
+     */
+    const gapPx = (frame.getBoundingClientRect().width / Math.max(frameWMm, 1)) * 7.62;
+    const candidates = order
+      .filter((o) => config[o.key] && frees(o.sel))
+      .map((o) => {
+        const el = frame.querySelector(o.sel) as HTMLElement | null;
+        return { ...o, freesPx: el ? el.getBoundingClientRect().height + gapPx : 0 };
+      })
+      .filter((o) => o.freesPx > 0);
+    if (candidates.length === 0) return;
+
+    const sufficient = candidates
+      .filter((o) => o.freesPx >= overflowPx)
+      .sort((a, b) => a.freesPx - b.freesPx)[0];
+    const next =
+      sufficient ?? [...candidates].sort((a, b) => b.freesPx - a.freesPx)[0];
+
+    setAutoRemoved((prev) => (prev.includes(next.label) ? prev : [...prev, next.label]));
+    autoOff.current.add(next.key);
+    onChange({ ...config, [next.key]: false });
+  });
+
+  /**
+   * The cut footprint of a piece, as CSS the browser can scale itself.
+   *
+   * The red mark used to be sized from percentages captured when the layout
+   * was first seeded. Anything that changed a row's height afterwards — a
+   * wrap, a removed photo, a taller vial — left those percentages describing
+   * a slot that no longer existed, and the mark stretched into bars and ovals
+   * reaching well past the piece it was meant to be marking.
+   */
+  const cutFootprintVars = (id: "clay" | "vial" | "photo") => {
+    const cut = arrangeCutSizes[id as keyof typeof arrangeCutSizes];
+    if (!cut) return {};
+    return {
+      ["--cut-w" as string]: `calc(var(--mfb-in) * ${(cut.wMm / 25.4).toFixed(4)})`,
+      ["--cut-h" as string]: `calc(var(--mfb-in) * ${(cut.hMm / 25.4).toFixed(4)})`,
+    };
+  };
+
+  /**
+   * Where the symbol's ink actually sits inside its box.
+   *
+   * The art is drawn on a square canvas it rarely fills: the paw glyph covers
+   * about half the width and sits low, with empty canvas above. Marking the
+   * element's box therefore drew a square floating up and to one side of the
+   * symbol it was meant to be marking. Measured per symbol, because all 287
+   * are framed differently.
+   */
+  const [symbolInk, setSymbolInk] = useState<Record<string, string> | null>(null);
+
+  useLayoutEffect(() => {
+    if (section === "controls") return;
+    if (!config.symbolId || config.symbolId === "none") {
+      setSymbolInk((cur) => (cur === null ? cur : null));
+      return;
+    }
+    // The breed art is not an inline SVG — it is painted from an external
+    // asset, so there is no bounding box to read. Clearing is essential, not
+    // tidiness: leaving the previous symbol's figures in place measured the
+    // paw glyph and drew that box around a dog silhouette.
+    const clear = () => setSymbolInk((cur) => (cur === null ? cur : null));
+    const svg = document.querySelector(
+      '[data-frame-box] [class*="engraveSymbol"] svg'
+    ) as SVGSVGElement | null;
+    if (!svg) return clear();
+    const vb = svg.viewBox?.baseVal;
+    if (!vb || vb.width <= 0 || vb.height <= 0) return clear();
+    let b: DOMRect;
+    try {
+      b = svg.getBBox();
+    } catch {
+      return clear();
+    }
+    if (!(b.width > 0) || !(b.height > 0)) return clear();
+    const next = {
+      ["--sym-cx"]: `${(((b.x + b.width / 2 - vb.x) / vb.width) * 100).toFixed(2)}%`,
+      ["--sym-cy"]: `${(((b.y + b.height / 2 - vb.y) / vb.height) * 100).toFixed(2)}%`,
+      ["--sym-w"]: `${((b.width / vb.width) * 100).toFixed(2)}%`,
+      ["--sym-h"]: `${((b.height / vb.height) * 100).toFixed(2)}%`,
+    };
+    setSymbolInk((cur) =>
+      cur &&
+      cur["--sym-cx"] === next["--sym-cx"] &&
+      cur["--sym-cy"] === next["--sym-cy"] &&
+      cur["--sym-w"] === next["--sym-w"] &&
+      cur["--sym-h"] === next["--sym-h"]
+        ? cur
+        : next
+    );
+  }, [config.symbolId, section]);
+
   const arrange = useFrameArrange({
     widthMm: frameWMm,
     heightMm: frameHMm,
     layout: config.layoutMm,
     touched: !!config.layoutTouched,
+    cutSizes: arrangeCutSizes,
     onLayoutChange: (next, touched) =>
       onChange({
         ...config,
@@ -1097,6 +1543,63 @@ export function ModularFrameBuilder({
                   {showScaleProps ? "Hide Scale & Rulers" : "Show Scale & Rulers"}
                 </button>
               )}
+              {viewMode === "builder" && (
+                <button
+                  type="button"
+                  className={styles.scaleToggleBtn}
+                  onClick={handleSaveLook}
+                  title="Keep this arrangement for the rest of your visit"
+                >
+                  {justSaved ? "Saved ✓" : "Save Look"}
+                </button>
+              )}
+              {viewMode === "builder" && looks.length > 0 && (
+                <span className={styles.looksWrap}>
+                  <button
+                    type="button"
+                    aria-expanded={looksOpen}
+                    className={`${styles.scaleToggleBtn}${
+                      looksOpen ? ` ${styles.scaleToggleBtnActive}` : ""
+                    }`}
+                    onClick={() => setLooksOpen((v) => !v)}
+                    title="Go back to a look you saved earlier"
+                  >
+                    Saved Looks ({looks.length})
+                  </button>
+                  {looksOpen && (
+                    <span className={styles.looksMenu} role="menu">
+                      {looks.map((l) => (
+                        <span key={l.id} className={styles.looksItem}>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={styles.looksRestore}
+                            onClick={() => {
+                              onChange(l.config);
+                              setLooksOpen(false);
+                            }}
+                            title={l.label}
+                          >
+                            <span className={styles.looksLabel}>{l.label}</span>
+                            <span className={styles.looksWhen}>{savedAgo(l.savedAt)}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.looksDel}
+                            aria-label={`Forget this look`}
+                            title="Forget this look"
+                            onClick={() =>
+                              setLooks(deleteLook<ModularFrameConfig>(productSlug, l.id))
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </span>
+              )}
               {viewMode === "builder" && dimensions && arrange.isCustom && (
                 <button
                   type="button"
@@ -1239,7 +1742,16 @@ export function ModularFrameBuilder({
                   top: `${scaleLayout.piece.topPct}%`,
                   width: `${scaleLayout.piece.widthPct}%`,
                   height: `${scaleLayout.piece.heightPct}%`,
+                  /* One real inch, expressed in container units. Everything
+                     physical inside the frame is sized off this. */
+                  ["--mfb-frame-w" as string]: frameW,
+                  ["--mfb-clay-d" as string]: clayDiscIn,
+                  ["--mfb-fit" as string]: interiorFit.fitScale,
                 }}
+                /* The one element whose physical size is known exactly, so the
+                   arrange maths can calibrate millimetres from it instead of
+                   assuming what the interior spans. */
+                data-frame-box="true"
               >
                 {/* Architectural Dimension Callouts hugging exact physical frame edges */}
                 {dimensions && showScaleProps && (
@@ -1304,26 +1816,23 @@ export function ModularFrameBuilder({
                         {/* TOP DISPLAY ROW: Clay Paw, Fur Vial, Framed Pet Photo */}
                         {topCount > 0 && (
                           <div
-                            className={`${styles.topRow}${config.swapSides ? ` ${styles.topRowSwapped}` : ""}`}
+                            className={`${styles.topRow}${config.swapSides ? ` ${styles.topRowSwapped}` : ""}${
+                              interiorFit.rowCount > 1 ? ` ${styles.topRowWrap}` : ""
+                            }`}
                           >
                             {config.showClay && (
                               <div
                                 {...arrange.slotProps("clay")}
+                                style={{
+                                  ...(arrange.slotProps("clay").style ?? {}),
+                                  ...cutFootprintVars("clay"),
+                                }}
                                 className={`${styles.slot} ${styles.slotClay}${topCount === 1 ? ` ${styles.slotClaySolo}` : ""
                                   }${topCount === 3 ? ` ${styles.slotClayTriple}` : ""}`}
                               >
                                 {pieceDelete("the paw print", "showClay", "clay")}
                                 {config.pawMode === "clay" ? (
-                                  <div
-                                    className={styles.clayRecess}
-                                    style={{
-                                      transform:
-                                        Math.abs(clayScaleFactor - 1) > 0.02
-                                          ? `scale(${clayScaleFactor.toFixed(3)})`
-                                          : undefined,
-                                      transition: "transform 220ms ease",
-                                    }}
-                                  >
+                                  <div className={styles.clayRecess}>
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img
                                       src="/images/frame-builder/insert-clay-paw.png"
@@ -1356,6 +1865,15 @@ export function ModularFrameBuilder({
                                 className={`${styles.slot} ${styles.slotVial}${
                                   topCount === 1 ? ` ${styles.slotVialSolo}` : ""
                                 }${isTwineFurBox ? ` ${styles.slotVialTwineBox}` : ""}`}
+                                // True physical scale, so picking a size
+                                // actually changes what you are looking at.
+                                data-vial={activeVial.id}
+                                style={{
+                                  ...(arrange.slotProps("vial").style ?? {}),
+                                  ...cutFootprintVars("vial"),
+                                  ["--vial-w" as string]: `${vialWidthCqw.toFixed(2)}cqw`,
+                                  ["--vial-h" as string]: `${vialHeightCqw.toFixed(2)}cqw`,
+                                }}
                               >
                                 {pieceDelete("the fur vial", "showVial", "vial")}
                                 {isTwineFurBox ? (
@@ -1410,6 +1928,29 @@ export function ModularFrameBuilder({
                                       className={styles.vialImg}
                                       draggable={false}
                                     />
+                                    {/* The bottle is the only insert sold in
+                                        several sizes, and the control that
+                                        changes it sits a long way down the
+                                        page. Without this nothing on the piece
+                                        says a size was chosen, or that it
+                                        could be a different one. */}
+                                    {showScaleProps && (
+                                      <button
+                                        type="button"
+                                        className={styles.vialSizeTag}
+                                        title={`${activeVial.label} — click to change size`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const el = document.getElementById("lp-vial-size");
+                                          el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                          el?.querySelector<HTMLButtonElement>(
+                                            'button[aria-pressed="true"]'
+                                          )?.focus({ preventScroll: true });
+                                        }}
+                                      >
+                                        {activeVial.label.split(" · ")[0]}
+                                      </button>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -1418,6 +1959,10 @@ export function ModularFrameBuilder({
                             {config.showPhoto && (
                               <div
                                 {...arrange.slotProps("photo")}
+                                style={{
+                                  ...(arrange.slotProps("photo").style ?? {}),
+                                  ...cutFootprintVars("photo"),
+                                }}
                                 className={`${styles.slot} ${styles.slotPhoto}${topCount === 1 ? ` ${styles.slotPhotoSolo}` : ""
                                   }${topCount === 3 ? ` ${styles.slotPhotoTriple}` : ""}`}
                               >
@@ -1477,16 +2022,34 @@ export function ModularFrameBuilder({
                                   : ""
                                   }`}
                                 style={{
+                                  ...(symbolInk ?? {}),
                                   width: computedSymWCqw,
                                   height: computedSymHCqw,
                                   marginBottom: isStackedBand && symbolGap !== 0 ? `${symbolGap.toFixed(1)}cqw` : undefined,
                                   marginRight: !isStackedBand && symbolGap !== 0 ? `${symbolGap.toFixed(1)}cqw` : undefined,
-                                  opacity: burnOpacity,
-                                  filter: burnFilter,
+                                  // Appliqué is a piece of wood glued on, not a
+                                  // burn. RaisedWoodSymbol below renders it the
+                                  // way the raised name is rendered — grain
+                                  // clipped to the shape over an extruded
+                                  // sidewall — so the depth and the texture are
+                                  // its own and nothing is applied here.
+                                  ...(symbolIsRaised
+                                    ? { opacity: 1 }
+                                    : { opacity: burnOpacity, filter: burnFilter }),
                                 }}
                                 aria-hidden="true"
+                                {...arrange.symbolProps()}
+                                data-ink={symbolInk ? "true" : undefined}
                               >
-                                <EngravingSymbolSvg id={config.symbolId} />
+                                {symbolIsRaised ? (
+                                  <RaisedWoodSymbol
+                                    id={config.symbolId}
+                                    finish={activeRaisedFinish}
+                                    shadowConfig={activeRaisedShadow}
+                                  />
+                                ) : (
+                                  <EngravingSymbolSvg id={config.symbolId} />
+                                )}
                               </span>
                             )}
                             {isRaised ? (
@@ -1651,6 +2214,29 @@ export function ModularFrameBuilder({
             </div>
           )}
 
+          {viewMode === "builder" && restorable.length > 0 && autoRemoved.length === 0 && (
+            <p className={styles.arrangeWarn} role="status">
+              {`This size has room for the ${restorable
+                .map((k) =>
+                  k === "showCollar" ? "collar" : k === "showPhoto" ? "photo" : "fur vial"
+                )
+                .join(" and the ")} again. `}
+              <button type="button" className={styles.restoreBtn} onClick={restoreRemoved}>
+                Put it back
+              </button>
+            </p>
+          )}
+
+          {viewMode === "builder" && autoRemoved.length > 0 && (
+            <p className={styles.arrangeWarn} role="status">
+              {`There is not room on a ${dimensions?.widthIn ?? ""}″ × ${
+                dimensions?.heightIn ?? ""
+              }″ for the ${autoRemoved.join(" or the ")} alongside everything else, so ${
+                autoRemoved.length > 1 ? "they were" : "it was"
+              } taken off. A larger size fits more.`}
+            </p>
+          )}
+
           {viewMode === "builder" && arrange.warning && (
             <p className={styles.arrangeWarn} role="status">
               {arrange.warning}
@@ -1670,6 +2256,20 @@ export function ModularFrameBuilder({
               {config.showText && estNameHeightIn && estNameHeightMm && (
                 <span className={styles.measureBadge}>
                   Name ≈ {estNameHeightIn}″ ({estNameHeightMm} mm) tall
+                </span>
+              )}
+              {(config.showClay || config.showVial || config.showPhoto) && (
+                <span
+                  className={`${styles.measureBadge}${interiorFit.fits ? "" : ` ${styles.measureBadgeWarn}`}`}
+                  title={
+                    interiorFit.fits
+                      ? "The inserts fit the opening at their true physical size."
+                      : "The inserts are wider than the opening. Shown compressed — this will not assemble."
+                  }
+                >
+                  {interiorFit.fits
+                    ? `Contents ${interiorFit.requiredWidthIn}″ in a ${interiorFit.openingWidthIn}″ opening · ${interiorFit.slackIn}″ to spare`
+                    : `Won't fit — contents ${interiorFit.requiredWidthIn}″ vs ${interiorFit.openingWidthIn}″ opening · over by ${interiorFit.overflowIn}″`}
                 </span>
               )}
             </div>
@@ -2014,6 +2614,83 @@ export function ModularFrameBuilder({
                     );
                   })}
                 </div>
+
+                {/* Fur vial size. Only the sizes cork vials are actually sold
+                    in, filtered to those that fit this frame's recess. */}
+                {config.showVial && vialOptions.length > 0 && (
+                  <div className={styles.controlRow} id="lp-vial-size">
+                    <div className={styles.controlHead}>
+                      <span className={styles.controlLabel}>Fur vial size</span>
+                      <span className={styles.controlHint}>
+                        Pocket cut {vialPocket.widthMm} × {vialPocket.heightMm} mm
+                      </span>
+                    </div>
+                    <div className={styles.chipRow} role="group" aria-label="Choose fur vial size">
+                      {vialOptions.map((v) => {
+                        const active = activeVial.id === v.id;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            aria-pressed={active}
+                            className={`${styles.pillBtn}${active ? ` ${styles.pillBtnActive}` : ""}`}
+                            onClick={() => update({ vialSizeId: v.id })}
+                            title={v.note}
+                          >
+                            {v.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className={styles.controlHint}>{activeVial.note}</span>
+                  </div>
+                )}
+
+                {/* Symbol: engraved, or cut from 1/8" stock and glued proud.
+                    Offered only where the art can survive being a physical
+                    piece of wood — breed silhouettes cannot. */}
+                {config.symbolId !== "none" && isRaisedSafeSymbol(config.symbolId) && (
+                  <div className={styles.controlRow}>
+                    <div className={styles.controlHead}>
+                      <span className={styles.controlLabel}>Symbol style</span>
+                      <span className={styles.controlHint}>
+                        {symbolIsRaised
+                          ? "1/8″ laser-cut wood, glued proud"
+                          : "Burned into the backer"}
+                      </span>
+                    </div>
+                    <div className={styles.chipRow} role="group" aria-label="Choose symbol style">
+                      <button
+                        type="button"
+                        aria-pressed={!symbolIsRaised}
+                        className={`${styles.pillBtn}${!symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                        onClick={() => update({ symbolStyle: "engraved" })}
+                      >
+                        Engraved
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={symbolIsRaised}
+                        className={`${styles.pillBtn}${symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                        onClick={() =>
+                          update({
+                            symbolStyle: "raised",
+                            // Match the name's wood when it is already appliqué,
+                            // otherwise pick one that reads against the backer.
+                            raisedFinish:
+                              config.letteringStyle === "raised"
+                                ? config.raisedFinish
+                                : isDarkBacker
+                                  ? "birch"
+                                  : "walnut",
+                          })
+                        }
+                      >
+                        Raised 3D Wood
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Laser Engraved vs Raised 3D Wood Appliqué Toggle */}
                 <div className={styles.controlRow}>
@@ -2445,6 +3122,15 @@ export function ModularFrameBuilder({
                 />
                 {uploadedPhotoUrl ? "Change pet photo" : "Try your pet's photo"}
               </label>
+              {config.showPhoto && photoAdvice && (
+                <span className={styles.uploadHint}>
+                  Photo window is {photoAdvice.wMm} × {photoAdvice.hMm} mm, so the
+                  image needs at least {photoAdvice.minW} × {photoAdvice.minH} px
+                  ({MIN_LONG_SIDE_PX} px on the long side is the minimum we accept).{" "}
+                  {photoAdvice.comfortable} px or more leaves room to crop. JPEG, PNG
+                  or HEIC up to 12 MB — anything larger is resized for you.
+                </span>
+              )}
 
               {topCount >= 2 && (
                 <button
