@@ -317,10 +317,19 @@ export function ProductDetailClient({
 
   const buildPayload = () => {
     const baseNote = engravingNote.trim();
-    const layoutNote = isModularFrame
-      ? `[Frame layout: ${formatModularFrameSummary(frameConfig)}]`
-      : "";
-    const combinedNote = [baseNote, layoutNote].filter(Boolean).join(" — ");
+    /* The build used to be appended to the customer's quote as
+     * "[Frame layout: …]", because it was the only way to get it to the
+     * workshop. That string is engraving text as far as the cut file is
+     * concerned: it goes through as the second lettering line and gets burned
+     * into the plaque. On an 8x10 the combined line measured 214.5mm wide on a
+     * 203mm blank, so it ran off the board as well.
+     *
+     * The whole arrangement now travels on the order as frameConfig and the
+     * admin's build sheet reads it, so the note is the customer's words and
+     * nothing else. */
+    const buildSummary = isModularFrame
+      ? formatModularFrameSummary(frameConfig)
+      : undefined;
     const extraAddons =
       anyRaisedLettering
         ? [
@@ -346,7 +355,9 @@ export function ProductDetailClient({
       personalization: {
         petName: petName.trim(),
         dates: dates.trim(),
-        engravingNote: combinedNote,
+        engravingNote: baseNote,
+        /* Workshop-facing only. Never reaches the cut file. */
+        buildSummary,
         pawMeasurement: pawMeasurement.trim() || undefined,
         // Without this the arrangement dies at "Add to bag": the preview would
         // show one thing and the workshop would cut another.
@@ -839,8 +850,7 @@ export function ProductDetailClient({
                     </div>
                     <PawLink
                       href={`/shop/${item.slug}`}
-                      className="btn btn-ghost btn-sm"
-                      style={{ width: "100%", marginTop: 10 }}
+                      className="btn btn-sm lp-shop-card-view-btn"
                     >
                       View piece
                     </PawLink>

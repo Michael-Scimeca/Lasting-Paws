@@ -34,6 +34,13 @@ export interface CartItem {
     layout?: string;
     /** "raised" when the name is 1/8" appliqué rather than engraved. */
     letteringStyle?: string;
+    /** "raised" when the quote & dates line is appliqué rather than engraved. */
+    subLetteringStyle?: string;
+    /**
+     * The build in words, for the bench. Display only — it is deliberately
+     * kept out of engravingNote, which the cut file treats as text to burn.
+     */
+    buildSummary?: string;
     /** Engraved size of the symbol in mm — breed art needs far more than a paw glyph. */
     symbolMm?: number;
     /** "raised" when the symbol is 1/8" appliqué rather than engraved. */

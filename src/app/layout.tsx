@@ -35,7 +35,7 @@ import { CartProvider } from "@/components/CartProvider";
 import { CartDrawer } from "@/components/CartDrawer";
 import { getSession } from "@/lib/account/store";
 import { DevColorStudioLoader } from "@/components/DevColorStudioLoader";
-import { SITE_URL } from "@/lib/site";
+import { IS_PLACEHOLDER_DOMAIN, SITE_URL } from "@/lib/site";
 
 const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
@@ -241,6 +241,24 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  // Relative canonical: Next resolves "./" per route, so every page gets a
+  // self-referencing canonical without each one having to declare it.
+  alternates: {
+    canonical: "./",
+  },
+  robots: IS_PLACEHOLDER_DOMAIN
+    ? { index: false, follow: false }
+    : {
+        index: true,
+        follow: true,
+        googleBot: {
+          index: true,
+          follow: true,
+          "max-image-preview": "large",
+          "max-snippet": -1,
+          "max-video-preview": -1,
+        },
+      },
   title: {
     default: "Lasting Paws — Hand-engraved pet memorial keepsakes",
     template: "%s — Lasting Paws",

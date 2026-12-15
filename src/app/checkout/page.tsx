@@ -6,6 +6,7 @@ import { CheckoutClient } from "@/components/CheckoutClient";
 export const metadata: Metadata = {
   title: "Checkout",
   description: "Complete your Lasting Paws keepsake purchase. Free digital proof before engraving.",
+  robots: { index: false, follow: false },
 };
 
 export default function CheckoutPage() {

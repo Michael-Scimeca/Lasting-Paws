@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ProductDetailClient } from "@/components/ProductDetailClient";
 import { CATALOG_PRODUCTS, getProductBySlug, getRelatedProducts } from "@/data/catalog";
+import { absoluteUrl, BUSINESS_NAME, SITE_URL } from "@/lib/site";
 
 export function generateStaticParams() {
   return CATALOG_PRODUCTS.map((p) => ({ slug: p.slug }));
@@ -17,11 +18,71 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const product = getProductBySlug(slug);
-  if (!product) return { title: "Keepsake not found" };
+  if (!product) return { title: "Keepsake not found", robots: { index: false, follow: true } };
+  const url = absoluteUrl(`/shop/${product.slug}`);
+  const image = absoluteUrl(product.image);
+  const description = `${product.description} Materials: ${product.materials}`;
   return {
     title: `${product.name} (${product.priceDisplay})`,
-    description: `${product.description} Materials: ${product.materials}`,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      url,
+      title: `${product.name} — ${product.priceDisplay}`,
+      description: product.description,
+      images: [{ url: image, alt: product.alt }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} — ${product.priceDisplay}`,
+      description: product.description,
+      images: [image],
+    },
   };
+}
+
+/**
+ * Product + breadcrumb structured data, built from the catalog entry so it can
+ * never disagree with the page. No rating or review fields: nothing has been
+ * reviewed yet, and inventing them is exactly what gets rich results revoked.
+ */
+function buildSchemas(product: NonNullable<ReturnType<typeof getProductBySlug>>) {
+  const url = absoluteUrl(`/shop/${product.slug}`);
+
+  const productSchema = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    sku: product.id,
+    description: product.description,
+    image: [absoluteUrl(product.image)],
+    material: product.materials,
+    category: product.category,
+    url,
+    brand: { "@type": "Brand", name: BUSINESS_NAME },
+    offers: {
+      "@type": "Offer",
+      url,
+      priceCurrency: "USD",
+      price: product.basePrice.toFixed(2),
+      availability: "https://schema.org/InStock",
+      itemCondition: "https://schema.org/NewCondition",
+      seller: { "@id": `${SITE_URL}/#business` },
+    },
+  };
+
+  const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Keepsakes", item: absoluteUrl("/shop") },
+      { "@type": "ListItem", position: 3, name: product.name, item: url },
+    ],
+  };
+
+  return [productSchema, breadcrumbSchema];
 }
 
 export default async function ProductDetailPage({
@@ -37,6 +98,14 @@ export default async function ProductDetailPage({
 
   return (
     <>
+      {buildSchemas(product).map((schema, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+        />
+      ))}
+
       <SiteHeader />
       <main id="main">
         <Suspense fallback={null}>

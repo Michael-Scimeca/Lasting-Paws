@@ -15514,6 +15514,26 @@ h1, h2, h3, .card h3, .btn, .eyebrow {
   border-top: 1px solid var(--line);
 }
 
+.lp-pdp-related .lp-shop-card-top {
+  margin-bottom: 14px;
+}
+
+.lp-pdp-related .lp-shop-card-view-btn {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 9px 16px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid rgba(237, 228, 214, 0.36);
+  text-align: left;
+}
+
+.lp-pdp-related .lp-shop-card-view-btn:hover {
+  background: rgba(184, 146, 74, 0.12);
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
 /* Full Bag Page & Checkout */
 .lp-bag-page-empty {
   background: var(--surface);
@@ -20774,4 +20794,112 @@ select:not([multiple]) {
 .lp-lay-el.is-round .lp-lay-elDel {
   top: calc(14.6% - 9px);
   right: calc(14.6% - 9px);
+}
+
+/* ─── Admin: workshop build sheet ───────────────────────────────────────────
+   What the bench needs off a placed order: the piece in words, and every
+   operation with the millimetres it happens at. */
+.lp-admin-buildsheet {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(214, 178, 116, 0.22);
+  border-radius: 8px;
+  background: rgba(10, 10, 9, 0.35);
+}
+
+.lp-admin-buildsheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.lp-admin-buildsheet-head strong {
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #e8c98d;
+}
+
+.lp-admin-mini-btn {
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #e8c98d;
+  background: transparent;
+  border: 1px solid rgba(214, 178, 116, 0.45);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.lp-admin-mini-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.lp-admin-spec {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 2px 18px;
+  margin: 0 0 8px;
+}
+
+.lp-admin-spec > div {
+  display: flex;
+  gap: 6px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.lp-admin-spec dt {
+  color: rgba(236, 228, 214, 0.55);
+  white-space: nowrap;
+}
+
+.lp-admin-spec dd {
+  margin: 0;
+  color: #ece4d6;
+  font-weight: 600;
+}
+
+.lp-admin-cuttable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-admin-cuttable th {
+  text-align: left;
+  padding: 4px 8px 4px 0;
+  color: rgba(236, 228, 214, 0.5);
+  font-weight: 600;
+  border-bottom: 1px solid rgba(214, 178, 116, 0.2);
+}
+
+.lp-admin-cuttable td {
+  padding: 4px 8px 4px 0;
+  color: #ece4d6;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.lp-admin-buildsheet-note {
+  margin: 8px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: rgba(236, 228, 214, 0.5);
+}
+
+.lp-admin-buildsheet-error {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: #f0a08f;
+}
+
+/* An operation that falls outside the blank cannot be cut at all. */
+.lp-admin-offboard td {
+  color: #f0a08f;
+  font-weight: 700;
 }

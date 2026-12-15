@@ -206,8 +206,18 @@ export const DEFAULT_PAW_CONFIG: PawTransitionConfig = {
   slowLoadEnabled: true,
   slowLoadStyle: "swipeLoop",
   slowLoadMaxBats: 0,
-  slowLoadDelayMs: 220,
-  slowLoadBatMs: 540,
+  // 450ms, not 220. A warm route commits in 39-69ms and a cold one in
+  // 360-490ms, so at 220 almost every first visit to a page tripped the
+  // batting loop and the paw became the normal way the site moved rather
+  // than the exception. 450 clears the ordinary cold route and keeps the
+  // loop for pages that are genuinely making someone wait.
+  slowLoadDelayMs: 450,
+  // Shorter cycles, because this is the cost of starting at all: once a bat
+  // begins the page is committed to the rest of it, so a route landing just
+  // after the loop started still sat through most of 540ms. At 320 a late
+  // arrival is interrupted sooner and the whole thing reads as quicker,
+  // without changing when it triggers.
+  slowLoadBatMs: 320,
   slowLoadPauseMs: 80,
   slowLoadLungeRatio: 38,
   slowLoadRecoilRatio: 0,
@@ -1221,7 +1231,6 @@ export function getNavOrderIndex(rawPath: string): number {
   if (path === "/ideas") return 15;
   if (path === "/admin") return 16;
   if (path === "/depth-lab") return 17;
-  if (path === "/logos") return 17;
   return 20;
 }
 

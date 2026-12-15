@@ -28,7 +28,6 @@ export default function robots(): MetadataRoute.Robots {
           "/playbook",
           "/business/",
           "/ideas",
-          "/logos",
           "/style-guide",
           "/depth-lab",
           "/paw-transition",

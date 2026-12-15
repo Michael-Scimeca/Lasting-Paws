@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkshopBuildSheet } from "./WorkshopBuildSheet";
 import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { GrowthPlaybook } from "./GrowthPlaybook";
 import { CutFileButton } from "./CutFileButton";
@@ -28,6 +29,7 @@ import type {
   AdminSettings,
   DepositPaymentStatus,
   OrderWorkflowStatus,
+  AdminOrderItem,
 } from "@/lib/admin/store";
 
 const money = (n: number) =>
@@ -98,6 +100,34 @@ function statusTone(status: OrderWorkflowStatus): string {
 
 function depositStatusLabel(status: DepositPaymentStatus): string {
   return DEPOSIT_STATUSES.find((s) => s.value === status)?.label ?? status;
+}
+
+/**
+ * The exact query the Download SVG button uses, built from what the customer
+ * actually chose rather than from the operator's guesses.
+ *
+ * The build sheet reads its positions back out of the file this produces, so
+ * both it and the download describe one and the same cut.
+ */
+function buildCutFileQuery(reference: string, item: AdminOrderItem): string {
+  const c = item.frameConfig;
+  const d = item.frameDimensions;
+  const p = new URLSearchParams({ ref: reference, pet: item.personalization?.petName ?? "" });
+  if (c?.fontId) p.set("font", c.fontId);
+  if (d?.widthMm) p.set("w", String(d.widthMm));
+  if (d?.heightMm) p.set("h", String(d.heightMm));
+  if (item.personalization?.dates) p.set("dates", item.personalization?.dates);
+  if (item.personalization?.engravingNote) p.set("line", item.personalization?.engravingNote);
+  if (c?.showClay && d?.clayDiscMm) p.set("disc", String(Math.round(d.clayDiscMm)));
+  if (c?.symbolId && c.symbolId !== "none") p.set("symbol", c.symbolId);
+  if (item.personalization?.layout) p.set("layout", item.personalization?.layout);
+  if (item.personalization?.letteringStyle === "raised") p.set("style", "raised");
+  if (item.personalization?.subLetteringStyle === "raised") p.set("subStyle", "raised");
+  if (item.personalization?.symbolMm) p.set("symbolMm", String(item.personalization?.symbolMm));
+  if (item.personalization?.symbolStyle === "raised") p.set("symStyle", "raised");
+  if (item.personalization?.vialPocket) p.set("vial", item.personalization?.vialPocket);
+  if (item.personalization?.photoAperture) p.set("photo", item.personalization?.photoAperture);
+  return p.toString();
 }
 
 export function AdminDashboardClient({
@@ -804,6 +834,7 @@ export function AdminDashboardClient({
               { id: "catalog", label: `Catalog & Pricing (${CATALOG_PRODUCTS.length})` },
               { id: "packaging", label: "Packaging & Unboxing" },
               { id: "wrapping-paper", label: "Wrapping Paper (16)" },
+              { id: "wrapping-paper", label: "Wrapping Paper (16)" },
               { id: "tax", label: "Sales Tax" },
               { id: "activity", label: "Activity Log" },
               { id: "tools", label: "Site Tools & Quick Launch" },
@@ -1482,15 +1513,15 @@ export function AdminDashboardClient({
                                     <span>Pet Name:</span> <strong>{item.personalization.petName}</strong>
                                   </div>
                                 )}
-                                {item.personalization.dates && (
+                                {item.personalization?.dates && (
                                   <div>
-                                    <span>Dates:</span> <strong>{item.personalization.dates}</strong>
+                                    <span>Dates:</span> <strong>{item.personalization?.dates}</strong>
                                   </div>
                                 )}
-                                {item.personalization.engravingNote && (
+                                {item.personalization?.engravingNote && (
                                   <div>
                                     <span>Quote / Note:</span>{" "}
-                                    <strong>&ldquo;{item.personalization.engravingNote}&rdquo;</strong>
+                                    <strong>&ldquo;{item.personalization?.engravingNote}&rdquo;</strong>
                                   </div>
                                 )}
                                 {item.personalization.pawMeasurement && (
@@ -1503,17 +1534,27 @@ export function AdminDashboardClient({
                                   <CutFileButton
                                     reference={selectedOrder.reference}
                                     petName={item.personalization.petName}
-                                    dates={item.personalization.dates}
-                                    line={item.personalization.engravingNote}
+                                    dates={item.personalization?.dates}
+                                    line={item.personalization?.engravingNote}
                                     pawMeasurement={item.personalization.pawMeasurement}
                                     productSlug={item.productSlug}
                                     variantLabel={item.variantLabel}
-                                    layout={item.personalization.layout}
-                                    letteringStyle={item.personalization.letteringStyle}
-                                    symbolMm={item.personalization.symbolMm}
-                                    symbolStyle={item.personalization.symbolStyle}
-                                    vialPocket={item.personalization.vialPocket}
-                                    photoAperture={item.personalization.photoAperture}
+                                    layout={item.personalization?.layout}
+                                    letteringStyle={item.personalization?.letteringStyle}
+                                    symbolMm={item.personalization?.symbolMm}
+                                    symbolStyle={item.personalization?.symbolStyle}
+                                    vialPocket={item.personalization?.vialPocket}
+                                    photoAperture={item.personalization?.photoAperture}
+                                  />
+                                )}
+                                {item.frameConfig && item.personalization.petName && (
+                                  <WorkshopBuildSheet
+                                    config={item.frameConfig}
+                                    dimensions={item.frameDimensions}
+                                    cutFileQuery={buildCutFileQuery(
+                                      selectedOrder.reference,
+                                      item
+                                    )}
                                   />
                                 )}
                               </div>
@@ -2643,6 +2684,34 @@ export function AdminDashboardClient({
           </div>
         )}
 
+        {tab === "wrapping-paper" && (
+          <div className="lp-admin-panel">
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                gap: 12,
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <h2 style={{ margin: 0 }}>Print-Ready Wrapping Paper (16 Designs)</h2>
+                <p className="lp-admin-sub" style={{ marginTop: 6 }}>
+                  Matched to Lasting Paws&rsquo; memorial packaging palette — filter by animal
+                  (Dogs, Cats, Horses/Birds/Small Pets, or Universal), choose your print sheet size,
+                  and export press-ready tiled PNGs or print direct sheets.
+                </p>
+              </div>
+              <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
+                Open Full-Page Studio
+              </PawLink>
+            </div>
+            <AdminWrappingPaperClient />
+          </div>
+        )}
+
         {tab === "tools" && (
           <div className="lp-admin-settings-grid">
             <div className="lp-admin-panel">
@@ -2663,6 +2732,9 @@ export function AdminDashboardClient({
                 </PawLink>
                 <PawLink href="/admin/laser" className="btn btn-sm btn-ghost">
                   Laser Bench (Ray5)
+                </PawLink>
+                <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
+                  Wrapping Paper (16)
                 </PawLink>
                 <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
                   Wrapping Paper (16)
@@ -2819,7 +2891,6 @@ export function AdminDashboardClient({
               <div className="lp-admin-links-grid">
                 {[
                   { href: "/depth-lab", title: "Depth & Shadow Lab", desc: "8 lighting, bevel, debossed paw & depth presets" },
-                  { href: "/logos", title: "Brand Logo Studio", desc: "72 woodgrain tag & emblem concepts + live tuner" },
                   { href: "/paw-transition", title: "Paw Swipe Studio", desc: "Tune page swipe timing, arc & shadow" },
                   { href: "/clinics", title: "Clinic Referral Cards", desc: "26 printable clay-paw clinic cards & vet pitch" },
                   { href: "/playbook", title: "Clinic Playbook", desc: "Outreach scripts & Schaumburg clinic workflow" },

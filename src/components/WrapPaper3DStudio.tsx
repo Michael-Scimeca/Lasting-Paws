@@ -276,6 +276,8 @@ function updateWingMesh(
     outerSpanEnd: [number, number];
     /** Base thickness stack layer (so folded flaps never z-fight) */
     layerY: number;
+    /** Outward wall clearance outside the keepsake frame edges (prevents z-fighting with walnut sides) */
+    wallPad?: number;
     /** Elastic paper curl / bow strength while airborne */
     flex: number;
     /** Extra pinch toward center tip for diamond style (0 = trapezoid, 1 = triangle point) */
@@ -294,6 +296,7 @@ function updateWingMesh(
     outerSpanStart,
     outerSpanEnd,
     layerY,
+    wallPad = 0.014,
     flex,
     diamondPoint = false,
   } = opts;
@@ -303,39 +306,52 @@ function updateWingMesh(
   const uvAttr = geom.getAttribute("uv") as THREE.BufferAttribute;
 
   const f = clamp01(fold);
-  // Segment 1 (0..D) bends from 0 -> 90deg climbing the frame side wall;
-  // Segment 2 (D..wingLen) bends from 0 -> 90deg (total 180deg) laying across the frame face!
+  // Segment 1 (0..wallH) bends from 0 -> 90deg climbing the frame side wall;
+  // Segment 2 (wallH..wingLen) bends from 0 -> 90deg (total 180deg) laying across the frame face!
+  const wallBaseY = 0.003;
+  const wallH = D + 0.014;
+  const wallSegs = Math.min(3, Math.max(1, segU - 2));
+  const topSegs = Math.max(1, segU - wallSegs);
+  const topLen = Math.max(0.001, wingLen - wallH);
+
   const wallAngle = easeInOut(clamp01(f * 2.05)) * (Math.PI / 2);
   const topAngle = easeInOut(clamp01((f - 0.36) / 0.64)) * (Math.PI / 2);
   const totalAngle = wallAngle + topAngle;
   const airborne = Math.sin(f * Math.PI);
+  const layerOffset = layerY * clamp01((f - 0.4) / 0.45);
 
   const isHoriz = side === "left" || side === "right";
   const sign = side === "left" || side === "top" ? -1 : 1;
-  const hingeCoord = isHoriz ? (W / 2) * sign : (H / 2) * sign;
-  const baseHalfSpan = isHoriz ? H / 2 : W / 2;
+  const hingeCoord = isHoriz ? (W / 2 + wallPad) * sign : (H / 2 + wallPad) * sign;
+  const baseHalfSpan = (isHoriz ? H / 2 : W / 2) + wallPad;
 
   const tuckT = easeInOut(clamp01((f - 0.08) / 0.72));
   const spanMin = outerSpanStart[0] + (outerSpanEnd[0] - outerSpanStart[0]) * tuckT;
   const spanMax = outerSpanStart[1] + (outerSpanEnd[1] - outerSpanStart[1]) * tuckT;
+  const uWall = wallH / Math.max(0.001, wingLen);
 
   let idx = 0;
   for (let j = 0; j <= segV; j++) {
     const vNorm = j / segV; // 0..1 across width of flap
     const vCentered = vNorm * 2 - 1; // -1..1
 
-    for (let i = 0; i <= segU; i++) {
-      const uNorm = i / segU; // 0 = attached under frame edge, 1 = outer cut edge
-      const dist = uNorm * wingLen;
+    const edgeCoord = vCentered * baseHalfSpan;
+    const flatOuter = outerSpanStart[0] + (outerSpanStart[1] - outerSpanStart[0]) * vNorm;
+    const outerCoord = diamondPoint ? 0 : spanMin + (spanMax - spanMin) * vNorm;
+    const wallTopCross =
+      (edgeCoord + (flatOuter - edgeCoord) * uWall) * (1 - tuckT) + edgeCoord * tuckT;
 
-      // Cross-axis coordinate interpolates linearly from frame edge width -> outer tapered width
-      const edgeCoord = vCentered * baseHalfSpan;
-      const outerCoord = diamondPoint
-        ? 0
-        : spanMin + (spanMax - spanMin) * vNorm;
+    for (let i = 0; i <= segU; i++) {
+      // Dedicate i = 0..wallSegs to the vertical side wall so a vertex row lands
+      // EXACTLY on the top crease (dist = wallH) instead of chamfering across the frame corner.
+      const isWall = i <= wallSegs;
+      const t1 = isWall ? i / wallSegs : 1;
+      const t2 = isWall ? 0 : (i - wallSegs) / topSegs;
+      const dist = isWall ? t1 * wallH : wallH + t2 * topLen;
+      const uNorm = dist / Math.max(0.001, wingLen);
 
       // For UVs, ALWAYS use the flat unfolded sheet coordinates so the texture stays glued to the paper!
-      const flatCross = edgeCoord + (outerSpanStart[0] + (outerSpanStart[1] - outerSpanStart[0]) * vNorm - edgeCoord) * uNorm;
+      const flatCross = edgeCoord + (flatOuter - edgeCoord) * uNorm;
       const flatOut = hingeCoord + sign * dist;
       const flatX = isHoriz ? flatOut : flatCross;
       const flatZ = isHoriz ? flatCross : flatOut;
@@ -343,24 +359,25 @@ function updateWingMesh(
       const vTex = clamp01(1 - (flatZ + sheetHalfH) / (sheetHalfH * 2));
       uvAttr.setXY(idx, uTex, vTex);
 
-      // Actual 3D folded cross-axis coordinate
-      const curCross = edgeCoord + (outerCoord - edgeCoord) * uNorm;
+      // Keep the entire side wall at full box width once tucked so corner edges never expose walnut wood;
+      // taper into the trapezoid only along the top flap (i > wallSegs).
+      const curCross = isWall
+        ? flatCross + (edgeCoord - flatCross) * tuckT
+        : wallTopCross + (outerCoord - wallTopCross) * t2;
 
       // Actual 3D (outAxis, y) along the 2-segment hinged paper path
       let outAxis: number;
       let yPos: number;
 
-      if (dist <= D) {
-        // Side wall segment climbing from table (y = 0.004) up the frame thickness D
-        const s1 = dist;
-        outAxis = hingeCoord + sign * s1 * Math.cos(wallAngle);
-        yPos = 0.005 + s1 * Math.sin(wallAngle);
+      if (isWall) {
+        // Side wall segment climbing from bottom sheet up past the frame top edge
+        outAxis = hingeCoord + sign * dist * Math.cos(wallAngle);
+        yPos = wallBaseY + dist * Math.sin(wallAngle) + layerOffset * t1;
       } else {
-        // Top flap segment starting from the top lip of the side wall
-        const s2 = dist - D;
-        const cornerOut = hingeCoord + sign * D * Math.cos(wallAngle);
-        const cornerY = 0.005 + D * Math.sin(wallAngle) + layerY * clamp01((f - 0.4) / 0.45);
-        const t2 = s2 / Math.max(0.001, wingLen - D);
+        // Top flap segment starting from the crisp 90° top lip of the side wall
+        const s2 = dist - wallH;
+        const cornerOut = hingeCoord + sign * wallH * Math.cos(wallAngle);
+        const cornerY = wallBaseY + wallH * Math.sin(wallAngle) + layerOffset;
 
         // Elastic paper bow/curl: paper gently arches upward & lags at the free outer tip while moving!
         const bow = airborne * flex * (t2 * t2) * 0.42;
@@ -374,7 +391,7 @@ function updateWingMesh(
       // Soft paper resting height on table when flat (f ~ 0) with micro-crease ripple
       if (f < 0.04) {
         const ripple = Math.sin(uNorm * Math.PI) * Math.cos(vCentered * Math.PI) * 0.012 * (1 - f / 0.04);
-        yPos = Math.max(0.004, yPos + ripple);
+        yPos = Math.max(wallBaseY, yPos + ripple);
       }
 
       const px = isHoriz ? outAxis : curCross;
@@ -632,18 +649,18 @@ export function WrapPaper3DStudio({
     parcelPivot.add(parcelInner);
 
     // Center base sheet lying directly under the keepsake frame (becomes seamless top face after 180° flip)
-    const centerSheetGeom = new THREE.PlaneGeometry(W + 0.02, H + 0.02);
+    const centerSheetGeom = new THREE.PlaneGeometry(W + 0.036, H + 0.036);
     const cUv = centerSheetGeom.getAttribute("uv") as THREE.BufferAttribute;
     for (let k = 0; k < cUv.count; k++) {
       const u = cUv.getX(k);
       const v = cUv.getY(k);
-      const fx = (u - 0.5) * W;
-      const fz = (0.5 - v) * H;
+      const fx = (u - 0.5) * (W + 0.036);
+      const fz = (0.5 - v) * (H + 0.036);
       cUv.setXY(k, (fx + sheetHalfW) / (sheetHalfW * 2), 1 - (fz + sheetHalfH) / (sheetHalfH * 2));
     }
     const centerSheet = new THREE.Mesh(centerSheetGeom, paperMat);
     centerSheet.rotation.x = -Math.PI / 2;
-    centerSheet.position.y = 0.004;
+    centerSheet.position.y = 0.003;
     centerSheet.castShadow = true;
     centerSheet.receiveShadow = true;
     parcelInner.add(centerSheet);
@@ -653,6 +670,9 @@ export function WrapPaper3DStudio({
       color: "#4B2E1B",
       roughness: 0.72,
       metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
     });
     const frameFaceMat = new THREE.MeshStandardMaterial({
       color: "#ffffff",
@@ -667,7 +687,7 @@ export function WrapPaper3DStudio({
       walnutSideMat,
       walnutSideMat,
     ]);
-    frameMesh.position.set(0, 0.005 + D / 2, 0);
+    frameMesh.position.set(0, 0.008 + D / 2, 0);
     frameMesh.castShadow = true;
     frameMesh.receiveShadow = true;
     parcelInner.add(frameMesh);
@@ -728,7 +748,7 @@ export function WrapPaper3DStudio({
     });
     const tapeMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.34), tapeMat);
     tapeMesh.rotation.x = -Math.PI / 2;
-    tapeMesh.position.set(0, D + 0.055, -0.05);
+    tapeMesh.position.set(0, D + 0.068, -0.05);
     tapeMesh.visible = false;
     parcelInner.add(tapeMesh);
 
@@ -810,7 +830,7 @@ export function WrapPaper3DStudio({
       });
     };
 
-    waxGroup.position.set(0, D + 0.065, -0.05);
+    waxGroup.position.set(0, D + 0.078, -0.05);
     waxGroup.visible = false;
     parcelInner.add(waxGroup);
 
@@ -884,22 +904,22 @@ export function WrapPaper3DStudio({
       sheenColor: new THREE.Color("#FFE8AE"),
       sheenRoughness: 0.35,
     });
-    const ribV = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.018, H + 0.06), satinMat);
-    ribV.position.set(0, D + 0.052, 0);
+    const ribV = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.018, H + 0.08), satinMat);
+    ribV.position.set(0, D + 0.066, 0);
     ribV.castShadow = true;
-    const ribH = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.018, 0.28), satinMat);
-    ribH.position.set(0, D + 0.058, -0.05);
+    const ribH = new THREE.Mesh(new THREE.BoxGeometry(W + 0.08, 0.018, 0.28), satinMat);
+    ribH.position.set(0, D + 0.072, -0.05);
     ribH.castShadow = true;
     ribbonGroup.add(ribV, ribH);
     const bowCenter = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.22), satinMat);
-    bowCenter.position.set(0, D + 0.085, -0.05);
+    bowCenter.position.set(0, D + 0.099, -0.05);
     bowCenter.castShadow = true;
     ribbonGroup.add(bowCenter);
     for (const [ang, sx] of [[0.4, 1], [-0.4, 1], [0.4, -1], [-0.4, -1]]) {
       const loop = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.065, 10, 22), satinMat);
       loop.scale.set(1.3, 0.55, 0.65);
       loop.rotation.set(Math.PI / 2 - 0.25, 0, ang);
-      loop.position.set(sx * 0.26, D + 0.09, -0.05 + ang * 0.28);
+      loop.position.set(sx * 0.26, D + 0.104, -0.05 + ang * 0.28);
       loop.castShadow = true;
       ribbonGroup.add(loop);
     }
@@ -914,14 +934,14 @@ export function WrapPaper3DStudio({
       metalness: 0.0,
     });
     for (const dz of [-0.09, -0.01]) {
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, W + 0.08, 10), juteMat);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, W + 0.09, 10), juteMat);
       cord.rotation.z = Math.PI / 2;
-      cord.position.set(0, D + 0.058, dz);
+      cord.position.set(0, D + 0.072, dz);
       cord.castShadow = true;
       juteGroup.add(cord);
     }
     const knot = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), juteMat);
-    knot.position.set(0.18, D + 0.072, -0.05);
+    knot.position.set(0.18, D + 0.086, -0.05);
     knot.castShadow = true;
     juteGroup.add(knot);
     juteGroup.visible = false;
@@ -1002,35 +1022,35 @@ export function WrapPaper3DStudio({
         updateWingMesh(wingTop, {
           side: "top", W, H, D, wingLen: endH, sheetHalfW, sheetHalfH, fold: fT,
           outerSpanStart: fullSpanX, outerSpanEnd: [-W / 2 + W * 0.12, W / 2 - W * 0.12],
-          layerY: 0.008, flex: st.paperFlex,
+          layerY: 0.008, wallPad: 0.014, flex: st.paperFlex,
         });
         updateWingMesh(wingBottom, {
           side: "bottom", W, H, D, wingLen: endH, sheetHalfW, sheetHalfH, fold: fB,
           outerSpanStart: fullSpanX, outerSpanEnd: [-W / 2 + W * 0.12, W / 2 - W * 0.12],
-          layerY: 0.016, flex: st.paperFlex,
+          layerY: 0.016, wallPad: 0.014, flex: st.paperFlex,
         });
         const sideMiterTop = -sheetHalfH + (sheetHalfH - H / 2 + H * 0.16) * easeInOut(clamp01(fT * 1.2));
         const sideMiterBot = sheetHalfH - (sheetHalfH - H / 2 + H * 0.16) * easeInOut(clamp01(fB * 1.2));
         updateWingMesh(wingLeft, {
           side: "left", W, H, D, wingLen: sideW, sheetHalfW, sheetHalfH, fold: fL,
           outerSpanStart: [sideMiterTop, sideMiterBot], outerSpanEnd: [-H / 2 + H * 0.17, H / 2 - H * 0.17],
-          layerY: 0.025, flex: st.paperFlex,
+          layerY: 0.025, wallPad: 0.018, flex: st.paperFlex,
         });
         updateWingMesh(wingRight, {
           side: "right", W, H, D, wingLen: sideW, sheetHalfW, sheetHalfH, fold: fR,
           outerSpanStart: [sideMiterTop, sideMiterBot], outerSpanEnd: [-H / 2 + H * 0.17, H / 2 - H * 0.17],
-          layerY: 0.034, flex: st.paperFlex,
+          layerY: 0.034, wallPad: 0.018, flex: st.paperFlex,
         });
       } else {
         updateWingMesh(wingLeft, {
           side: "left", W, H, D, wingLen: isDiamond ? W * 0.68 + D : sideW, sheetHalfW, sheetHalfH, fold: fL,
           outerSpanStart: fullSpanZ, outerSpanEnd: sideTuckedZ,
-          layerY: isDiamond ? 0.018 : 0.008, flex: st.paperFlex, diamondPoint: isDiamond,
+          layerY: isDiamond ? 0.018 : 0.008, wallPad: 0.014, flex: st.paperFlex, diamondPoint: isDiamond,
         });
         updateWingMesh(wingRight, {
           side: "right", W, H, D, wingLen: isDiamond ? W * 0.68 + D : sideW, sheetHalfW, sheetHalfH, fold: fR,
           outerSpanStart: fullSpanZ, outerSpanEnd: sideTuckedZ,
-          layerY: isDiamond ? 0.026 : 0.016, flex: st.paperFlex, diamondPoint: isDiamond,
+          layerY: isDiamond ? 0.026 : 0.016, wallPad: 0.014, flex: st.paperFlex, diamondPoint: isDiamond,
         });
         const topStartL = -sheetHalfW + (sheetHalfW - W / 2 + W * 0.17) * easeInOut(clamp01(miterTuck[0] * 1.15));
         const topStartR = sheetHalfW - (sheetHalfW - W / 2 + W * 0.17) * easeInOut(clamp01(miterTuck[1] * 1.15));
@@ -1038,13 +1058,13 @@ export function WrapPaper3DStudio({
           side: "top", W, H, D, wingLen: isDiamond ? H * 0.62 + D : endH, sheetHalfW, sheetHalfH, fold: fT,
           outerSpanStart: isDiamond ? fullSpanX : [topStartL, topStartR],
           outerSpanEnd: endTrapezoidX,
-          layerY: isDiamond ? 0.035 : 0.025, flex: st.paperFlex, diamondPoint: isDiamond,
+          layerY: isDiamond ? 0.035 : 0.025, wallPad: 0.018, flex: st.paperFlex, diamondPoint: isDiamond,
         });
         updateWingMesh(wingBottom, {
           side: "bottom", W, H, D, wingLen: isDiamond ? H * 0.62 + D : endH, sheetHalfW, sheetHalfH, fold: fB,
           outerSpanStart: isDiamond ? fullSpanX : [topStartL, topStartR],
           outerSpanEnd: endTrapezoidX,
-          layerY: isDiamond ? 0.008 : 0.034, flex: st.paperFlex, diamondPoint: isDiamond,
+          layerY: isDiamond ? 0.008 : 0.034, wallPad: 0.018, flex: st.paperFlex, diamondPoint: isDiamond,
         });
       }
 
@@ -1060,7 +1080,7 @@ export function WrapPaper3DStudio({
       if (waxGroup.visible) {
         const sc = 0.25 + 0.75 * eFin;
         waxGroup.scale.set(sc, sc, sc);
-        waxGroup.position.set(0, D + 0.065 + (1 - eFin) * 0.45, isVertFirst ? 0 : -0.05);
+        waxGroup.position.set(0, D + 0.078 + (1 - eFin) * 0.45, isVertFirst ? 0 : -0.05);
       }
 
       ribbonGroup.visible = st.finish === "satin-ribbon" && eFin > 0.01;

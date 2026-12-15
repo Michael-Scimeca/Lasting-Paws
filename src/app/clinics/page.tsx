@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PawLink } from "@/components/PawTransitionProvider";
 import { ClinicAnswersLab10 } from "@/components/ClinicAnswersLab10";
 import { ClinicsHeroLayouts10 } from "@/components/ClinicsHeroLayouts10";
+import { absoluteUrl, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "For veterinary teams",
@@ -15,12 +16,12 @@ const serviceSchema = {
   "@context": "https://schema.org",
   "@type": "Service",
   name: "Veterinary clinic keepsake program",
-  provider: { "@id": "https://lastingpaws.example/#business" },
+  provider: { "@id": `${SITE_URL}/#business` },
   serviceType: "Pet memorial keepsakes for veterinary practices",
   areaServed: { "@type": "AdministrativeArea", name: "Chicago metropolitan area" },
   description:
     "Free referral cards, wholesale clinic-edition keepsakes and remembrance-wall plates for veterinary practices. No referral fees, commissions or revenue share.",
-  url: "https://lastingpaws.example/clinics",
+  url: absoluteUrl("/clinics"),
 };
 
 export default function ClinicsPage() {

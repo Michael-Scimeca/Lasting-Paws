@@ -5,17 +5,18 @@ import { LiveHomeHero } from "@/components/LiveHomeHero";
 import { HomeKeepsakesCatalog } from "@/components/HomeKeepsakesCatalog";
 import { KeepingThemGuide } from "@/components/KeepingThemGuide";
 import { KeepsakeRouter } from "@/components/KeepsakeRouter";
+import { absoluteUrl, CONTACT_EMAIL, SITE_URL } from "@/lib/site";
 
 const localBusinessSchema = {
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
-  "@id": "https://lastingpaws.example/#business",
+  "@id": `${SITE_URL}/#business`,
   name: "Lasting Paws",
   description:
     "Hand-engraved pet memorial keepsakes — cases that hold a clay paw print, a lock of fur and the collar together, plus plaques, ornaments and engraved tags.",
-  url: "https://lastingpaws.example/",
-  image: "https://lastingpaws.example/og-image.png",
-  email: "hello@lastingpaws.example",
+  url: `${SITE_URL}/`,
+  image: absoluteUrl("/og-image.png"),
+  email: CONTACT_EMAIL,
   telephone: "+1-000-000-0000",
   priceRange: "$18–$110",
   address: {

@@ -6,6 +6,7 @@ import { SignInForm } from "@/components/SignInForm";
 
 export const metadata: Metadata = {
   title: "Sign in",
+  robots: { index: false, follow: false },
   description:
     "See your Lasting Paws orders, check a proof and track production. No password — we email you a six-digit code.",
 };

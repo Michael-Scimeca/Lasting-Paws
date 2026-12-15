@@ -1,3 +1,5 @@
+import type { ModularFrameConfig } from "@/components/ModularFrameBuilder";
+import type { PhysicalDimensions } from "@/lib/dimensions";
 import { promises as fs } from "fs";
 import path from "path";
 import { calculateDeposit, type PaymentMethod, type PaymentPlan } from "@/lib/deposit";
@@ -104,6 +106,13 @@ export interface AdminOrderItem {
     layout?: string;
     /** "raised" when the name is 1/8" appliqué rather than engraved. */
     letteringStyle?: string;
+    /** "raised" when the quote & dates line is appliqué rather than engraved. */
+    subLetteringStyle?: string;
+    /**
+     * The build in words, for the bench. Display only — it is deliberately
+     * kept out of engravingNote, which the cut file treats as text to burn.
+     */
+    buildSummary?: string;
     /** Engraved size of the symbol in mm. */
     symbolMm?: number;
     /** "raised" when the symbol is 1/8" appliqué rather than engraved. */
@@ -113,6 +122,14 @@ export interface AdminOrderItem {
     /** Photo aperture as "58x56" in mm, when the piece has a window. */
     photoAperture?: string;
   };
+  /**
+   * The arrangement the customer built, carried through from the cart so the
+   * workshop sheet can describe the piece and default the cut file to what was
+   * actually ordered rather than to the operator's guesses.
+   */
+  frameConfig?: ModularFrameConfig;
+  /** Physical size of the blank that build was arranged on. */
+  frameDimensions?: PhysicalDimensions;
 }
 
 export interface AdminOrderRecord {

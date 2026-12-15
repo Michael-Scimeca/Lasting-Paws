@@ -1,0 +1,311 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { ModularFrameConfig } from "./ModularFrameBuilder";
+import type { PhysicalDimensions } from "@/lib/dimensions";
+import { CUT_LAYERS } from "@/lib/cutLayers";
+import { getFurVial, vialPocketMm } from "@/data/furVials";
+import { ENGRAVING_FONTS } from "@/data/engraving-fonts";
+
+interface Props {
+  /** The query string the cut-file endpoint is called with, minus the leading ?. */
+  cutFileQuery: string;
+  config?: ModularFrameConfig;
+  dimensions?: PhysicalDimensions;
+}
+
+interface CutOp {
+  label: string;
+  layer: "engrave" | "cut" | "score" | "applique";
+  /** Millimetres from the top-left of the blank, which is the laser's origin. */
+  xMm: number;
+  yMm: number;
+  wMm: number;
+  hMm: number;
+  round: boolean;
+  /** True when the operation falls outside the blank — it cannot be cut. */
+  offBoard?: boolean;
+}
+
+const LAYER_OF: Record<string, CutOp["layer"]> = {
+  [CUT_LAYERS.engrave.toLowerCase()]: "engrave",
+  [CUT_LAYERS.cut.toLowerCase()]: "cut",
+  [CUT_LAYERS.score.toLowerCase()]: "score",
+  [CUT_LAYERS.applique.toLowerCase()]: "applique",
+};
+
+const LAYER_LABEL: Record<CutOp["layer"], string> = {
+  engrave: "Engrave (black)",
+  cut: "Cut (red)",
+  score: "Score (blue)",
+  applique: "Appliqué (green)",
+};
+
+/**
+ * What the workshop needs off a placed order: the piece as the customer
+ * arranged it, in words, and every operation with the millimetres it happens at.
+ *
+ * The positions are read back out of the cut file itself rather than recomputed
+ * here. The same endpoint the Download SVG button points at is fetched, the
+ * returned SVG is measured with getBBox, and its user units are millimetres by
+ * construction — so the table and the file on the bed cannot disagree. Working
+ * them out a second time in this component would be a second implementation of
+ * the layout, and the first time the two drifted the bench would be cutting
+ * from numbers that were never true.
+ */
+export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) {
+  const [ops, setOps] = useState<CutOp[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const measure = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/cutfile?${cutFileQuery}`, { cache: "no-store" });
+      if (!res.ok) {
+        setError(`Cut file endpoint returned ${res.status}.`);
+        setOps(null);
+        return;
+      }
+      const svgText = await res.text();
+
+      // getBBox only reports on rendered elements, so the file is mounted
+      // off-screen rather than parsed as a string. Its user units are mm.
+      const holder = document.createElement("div");
+      holder.setAttribute(
+        "style",
+        "position:absolute;left:-10000px;top:0;width:0;height:0;overflow:hidden"
+      );
+      holder.innerHTML = svgText;
+      document.body.appendChild(holder);
+
+      const found: CutOp[] = [];
+      try {
+        const svg = holder.querySelector("svg");
+        if (!svg) {
+          setError("The cut file came back without an <svg> root.");
+          return;
+        }
+        const widthMm = Number(svg.getAttribute("width")?.replace(/[^0-9.]/g, "")) || 0;
+        const heightMm = Number(svg.getAttribute("height")?.replace(/[^0-9.]/g, "")) || 0;
+
+        const colourOf = (el: Element): CutOp["layer"] => {
+          const stroke = (el.getAttribute("stroke") || "").toLowerCase();
+          const fill = (el.getAttribute("fill") || "").toLowerCase();
+          const parentFill = (el.parentElement?.getAttribute("fill") || "").toLowerCase();
+          return (
+            LAYER_OF[stroke] ?? LAYER_OF[fill] ?? LAYER_OF[parentFill] ?? "engrave"
+          );
+        };
+
+        const nameFor = (el: Element, layer: CutOp["layer"], i: number): string => {
+          const tag = el.tagName.toLowerCase();
+          if (tag === "circle") return "Clay paw recess";
+          if (tag === "rect") {
+            const w = Number(el.getAttribute("width")) || 0;
+            const h = Number(el.getAttribute("height")) || 0;
+            if (Math.abs(w - widthMm) < 1 && Math.abs(h - heightMm) < 1) return "Blank outline";
+            return h > w ? "Fur vial pocket" : "Photo aperture";
+          }
+          if (tag === "g") return "Symbol";
+          if (layer === "applique") return "Raised lettering";
+          return i === 0 ? "Lettering" : "Lettering (line)";
+        };
+
+        const targets = [...svg.querySelectorAll("circle, rect, path, g")].filter(
+          (el) => !(el.tagName.toLowerCase() === "path" && el.closest("g"))
+        );
+        const rootCtm = svg.getScreenCTM();
+        targets.forEach((el, i) => {
+          const g = el as SVGGraphicsElement;
+          let box: DOMRect;
+          try {
+            box = g.getBBox();
+          } catch {
+            return;
+          }
+          if (!(box.width > 0) || !(box.height > 0)) return;
+
+          /* getBBox reports in the element's OWN coordinates, before its
+           * transform. The symbol is drawn inside a <g> that translates and
+           * scales it, so taken raw it came out 48.8mm wide for a 14mm symbol
+           * and sitting at the wrong corner of the board. Mapping the box
+           * through the element's matrix puts it back into the blank's
+           * millimetres, which is what the bench needs. */
+          const ctm = g.getScreenCTM();
+          let x = box.x;
+          let y = box.y;
+          let w = box.width;
+          let h = box.height;
+          if (ctm && rootCtm) {
+            const toRoot = rootCtm.inverse().multiply(ctm);
+            const corners = [
+              new DOMPoint(box.x, box.y).matrixTransform(toRoot),
+              new DOMPoint(box.x + box.width, box.y).matrixTransform(toRoot),
+              new DOMPoint(box.x, box.y + box.height).matrixTransform(toRoot),
+              new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(toRoot),
+            ];
+            const xs = corners.map((c) => c.x);
+            const ys = corners.map((c) => c.y);
+            x = Math.min(...xs);
+            y = Math.min(...ys);
+            w = Math.max(...xs) - x;
+            h = Math.max(...ys) - y;
+          }
+
+          const layer = colourOf(el);
+          found.push({
+            label: nameFor(el, layer, i),
+            layer,
+            xMm: x,
+            yMm: y,
+            wMm: w,
+            hMm: h,
+            round: el.tagName.toLowerCase() === "circle",
+            offBoard:
+              x < -0.5 || y < -0.5 || x + w > widthMm + 0.5 || y + h > heightMm + 0.5,
+          });
+        });
+      } finally {
+        holder.remove();
+      }
+
+      found.sort((a, b) => a.yMm - b.yMm);
+      setOps(found);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not read the cut file.");
+      setOps(null);
+    } finally {
+      setBusy(false);
+    }
+  }, [cutFileQuery]);
+
+  useEffect(() => {
+    setOps(null);
+    setError(null);
+  }, [cutFileQuery]);
+
+  const vial = config?.showVial ? getFurVial(config.vialSizeId) : null;
+  const pocket = vial ? vialPocketMm(vial) : null;
+  const font = ENGRAVING_FONTS.find((f) => f.id === config?.fontId);
+
+  const spec: Array<[string, string]> = [];
+  if (dimensions) {
+    spec.push(["Blank", `${dimensions.imperialLabel} · ${dimensions.widthMm} × ${dimensions.heightMm} mm`]);
+  }
+  if (config) {
+    spec.push(["Outer moulding", config.frameWood]);
+    spec.push(["Backer board", config.backerWood]);
+    const pieces = [
+      config.showClay && "clay paw recess",
+      config.showVial && "fur vial pocket",
+      config.showPhoto && "photo aperture",
+      config.showCollar && "collar slots",
+    ].filter(Boolean) as string[];
+    spec.push(["Pieces", pieces.length ? pieces.join(", ") : "lettering only"]);
+    if (config.showPhoto) {
+      spec.push(["Photo frame", `${config.photoFrameStyle} · ${config.photoFrameFinish}`]);
+    }
+    if (config.showCollar) spec.push(["Collar", config.collarStyle]);
+    if (pocket) {
+      spec.push([
+        "Fur vial",
+        `${vial?.label ?? config.vialSizeId} · pocket ${pocket.widthMm} × ${pocket.heightMm} mm`,
+      ]);
+    }
+    spec.push(["Lettering font", font?.label ?? config.fontId]);
+    spec.push([
+      "Name",
+      config.letteringStyle === "raised"
+        ? `raised appliqué · ${config.raisedFinish}`
+        : "engraved",
+    ]);
+    spec.push([
+      "Quote & dates",
+      config.subLetteringStyle === "raised"
+        ? `raised appliqué · ${config.raisedFinish}`
+        : "engraved",
+    ]);
+    if (config.symbolId && config.symbolId !== "none") {
+      spec.push([
+        "Symbol",
+        `${config.symbolId} · ${config.symbolScale}% · ${
+          config.symbolStyle === "raised" ? "raised appliqué" : "engraved"
+        }`,
+      ]);
+    }
+    spec.push(["Arrangement", config.layoutTouched ? "customer's own" : "automatic"]);
+    if (config.burnDarkness && config.burnDarkness !== 100) {
+      spec.push(["Burn darkness", `${config.burnDarkness}% (preview only — not in the cut file)`]);
+    }
+  }
+
+  return (
+    <div className="lp-admin-buildsheet">
+      <div className="lp-admin-buildsheet-head">
+        <strong>Workshop build sheet</strong>
+        <button type="button" className="lp-admin-mini-btn" onClick={measure} disabled={busy}>
+          {busy ? "Reading cut file…" : ops ? "Re-read cut file" : "Show cut positions"}
+        </button>
+      </div>
+
+      {spec.length > 0 && (
+        <dl className="lp-admin-spec">
+          {spec.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {error && <p className="lp-admin-buildsheet-error">{error}</p>}
+
+      {ops && ops.length > 0 && (
+        <>
+          <table className="lp-admin-cuttable">
+            <thead>
+              <tr>
+                <th>Operation</th>
+                <th>Layer</th>
+                <th>Centre X</th>
+                <th>Centre Y</th>
+                <th>Size</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ops.map((o, i) => (
+                <tr key={`${o.label}-${i}`} className={o.offBoard ? "lp-admin-offboard" : undefined}>
+                  <td>
+                    {o.label}
+                    {o.offBoard && " — OFF THE BLANK"}
+                  </td>
+                  <td>{LAYER_LABEL[o.layer]}</td>
+                  <td>{(o.xMm + o.wMm / 2).toFixed(1)} mm</td>
+                  <td>{(o.yMm + o.hMm / 2).toFixed(1)} mm</td>
+                  <td>
+                    {o.round
+                      ? `⌀ ${o.wMm.toFixed(1)} mm`
+                      : `${o.wMm.toFixed(1)} × ${o.hMm.toFixed(1)} mm`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="lp-admin-buildsheet-note">
+            Measured from the cut file itself, origin top-left of the blank. Appliqué
+            runs on its own sheet of 1/8&Prime; stock — not in the same pass as the backer.
+          </p>
+        </>
+      )}
+
+      {ops && ops.length === 0 && (
+        <p className="lp-admin-buildsheet-error">
+          The cut file came back with nothing measurable on it.
+        </p>
+      )}
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Your profile & orders",
   description: "Your Lasting Paws profile information, active orders, proofs, and past orders.",
+  robots: { index: false, follow: false },
 };
 
 export default async function AccountPage() {
