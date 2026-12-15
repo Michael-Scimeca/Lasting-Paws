@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_LEVELS,
+  DEFAULT_UNSHARP,
+  type PrepOptions,
+  type PrepReport,
+} from "@/lib/photoPrep";
 import type { DitherAlgorithm, ImageSettings } from "libopenlaser/project";
 import { formatDuration, frameLines } from "@/lib/ray5";
 import { photoPreview, planPhoto, readPhotoSize, type PhotoPlan } from "@/lib/ray5-photo";
@@ -61,6 +67,19 @@ export function Ray5PhotoPanel() {
   const [power, setPower] = useState(40);
   const [minPower, setMinPower] = useState(0);
   const [settings, setSettings] = useState<ImageSettings>(BASE_SETTINGS);
+  const [autoLevelsOn, setAutoLevelsOn] = useState(true);
+  const [sharpenOn, setSharpenOn] = useState(true);
+  const [sharpenAmount, setSharpenAmount] = useState(DEFAULT_UNSHARP.amount);
+  const [prepReport, setPrepReport] = useState<PrepReport | null>(null);
+  /* Memoised on the three values that define it. A fresh object every render
+   * would re-proof the photo on every keystroke elsewhere in the panel. */
+  const prep: PrepOptions = useMemo(
+    () => ({
+      levels: autoLevelsOn ? DEFAULT_LEVELS : null,
+      unsharp: sharpenOn ? { ...DEFAULT_UNSHARP, amount: sharpenAmount } : null,
+    }),
+    [autoLevelsOn, sharpenOn, sharpenAmount]
+  );
   const [plan, setPlan] = useState<PhotoPlan | null>(null);
   const [busy, setBusy] = useState<
     null | "loading" | "previewing" | "compiling" | "framing" | "burning" | "cutting"
@@ -125,14 +144,16 @@ export function Ray5PhotoPanel() {
     setBusy("previewing");
     ray5.setError(null);
     try {
-      const { width, height, burn } = await photoPreview(
+      const { width, height, burn, prep: report } = await photoPreview(
         file,
         settings,
         power,
         minPower,
         widthMm,
-        heightMm
+        heightMm,
+        prep
       );
+      setPrepReport(report);
       const canvas = canvasRef.current;
       if (!canvas) return;
       canvas.width = width;
@@ -154,13 +175,13 @@ export function Ray5PhotoPanel() {
     } finally {
       setBusy(null);
     }
-  }, [file, settings, power, minPower, widthMm, heightMm, ray5]);
+  }, [file, settings, power, minPower, widthMm, heightMm, prep, ray5]);
 
   // Re-proof whenever anything that changes the burn changes.
   useEffect(() => {
     if (file) void preview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, settings, power, minPower, widthMm, heightMm]);
+  }, [file, settings, power, minPower, widthMm, heightMm, prep]);
 
   const cutBackground = useCallback(async () => {
     const source = original;
@@ -213,6 +234,7 @@ export function Ray5PhotoPanel() {
         minPower,
         passes: 1,
         settings,
+        prep,
       });
       setPlan(next);
     } catch (e) {
@@ -334,6 +356,57 @@ export function Ray5PhotoPanel() {
           <input type="range" min={0.1} max={3} step={0.05} value={settings.gamma} onChange={(e) => update({ gamma: Number(e.target.value) })} />
         </label>
       </div>
+
+      {/* These two run before the dither. Gamma, brightness and contrast above are
+          the right knobs once a picture is in range; these are what get it there. */}
+      <div className="lp-cut-row">
+        <label className="lp-ray5-check">
+          <input
+            type="checkbox"
+            checked={autoLevelsOn}
+            onChange={(e) => {
+              setAutoLevelsOn(e.target.checked);
+              setPlan(null);
+            }}
+          />
+          <span>Auto levels</span>
+        </label>
+        <label className="lp-ray5-check">
+          <input
+            type="checkbox"
+            checked={sharpenOn}
+            onChange={(e) => {
+              setSharpenOn(e.target.checked);
+              setPlan(null);
+            }}
+          />
+          <span>Sharpen</span>
+        </label>
+        <label>
+          <span>Sharpen amount</span>
+          <input
+            type="range"
+            min={0}
+            max={1.2}
+            step={0.05}
+            value={sharpenAmount}
+            disabled={!sharpenOn}
+            onChange={(e) => {
+              setSharpenAmount(Number(e.target.value));
+              setPlan(null);
+            }}
+          />
+        </label>
+      </div>
+
+      {prepReport && prepReport.levelsApplied && (
+        <p className="lp-cut-note">
+          {prepReport.alreadyFullRange
+            ? "This photo already uses the full tonal range, so auto levels changed nothing."
+            : `Auto levels took black from ${prepReport.black} and white from ${prepReport.white} ` +
+              `out to the full range. Near-white is forced to bare wood so the grain is not stippled.`}
+        </p>
+      )}
 
       {saved.length > 0 && (
         <p className="lp-cut-note">

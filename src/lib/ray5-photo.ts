@@ -14,6 +14,7 @@ import type { JobPlan } from "libopenlaser/cam";
 import type { ImageSettings, MachineProfile, Project } from "libopenlaser/project";
 import { ray5Profile } from "./ray5";
 import { inspectGcode } from "./gcodeInspect";
+import { preparePhotoPixels, type PrepOptions, type PrepReport } from "./photoPrep";
 
 export interface PhotoPlanOptions {
   blob: Blob;
@@ -30,12 +31,19 @@ export interface PhotoPlanOptions {
   minPower: number;
   passes: number;
   settings: ImageSettings;
+  /**
+   * Levels and sharpening, applied to the pixels before the dither sees them.
+   * The preview runs the identical pass, which is the only thing that keeps the
+   * proof on screen and the burn on the wood the same picture.
+   */
+  prep: PrepOptions;
 }
 
 export interface PhotoPlan {
   plan: JobPlan;
   profile: MachineProfile;
   pixels: { width: number; height: number };
+  prep: PrepReport;
   blocking: string[];
   advisory: string[];
 }
@@ -58,14 +66,19 @@ export async function photoPreview(
   power: number,
   minPower: number,
   widthMm: number,
-  heightMm: number
-): Promise<{ width: number; height: number; burn: Uint8ClampedArray }> {
+  heightMm: number,
+  prep: PrepOptions
+): Promise<{ width: number; height: number; burn: Uint8ClampedArray; prep: PrepReport }> {
   const [{ ditherPreview }, { decodeImage }] = await Promise.all([
     import("libopenlaser/cam"),
     import("libopenlaser/import"),
   ]);
   const source = await decodeImage(blob);
-  return ditherPreview(source, settings, { power, minPower }, widthMm, heightMm);
+  const report = preparePhotoPixels(source.data, source.width, source.height, prep);
+  return {
+    ...ditherPreview(source, settings, { power, minPower }, widthMm, heightMm),
+    prep: report,
+  };
 }
 
 export async function planPhoto(options: PhotoPlanOptions): Promise<PhotoPlan> {
@@ -79,6 +92,10 @@ export async function planPhoto(options: PhotoPlanOptions): Promise<PhotoPlan> {
 
   const profile = await ray5Profile();
   const source = await I.decodeImage(options.blob);
+  /* In place, and before compileJob: CAM reads the pixels out of the asset map
+   * below rather than re-decoding the blob, so this is the one point where the
+   * burn and the proof cannot drift apart. */
+  const prep = preparePhotoPixels(source.data, source.width, source.height, options.prep);
 
   const assetId = makeId();
   const layerId = makeId();
@@ -144,6 +161,7 @@ export async function planPhoto(options: PhotoPlanOptions): Promise<PhotoPlan> {
     plan,
     profile,
     pixels: { width: source.width, height: source.height },
+    prep,
     blocking: [
       ...plan.warnings.filter((w) => w.blocking).map((w) => w.message),
       ...fileCheck.findings.filter((f) => f.severity === "stop").map((f) => f.message),
