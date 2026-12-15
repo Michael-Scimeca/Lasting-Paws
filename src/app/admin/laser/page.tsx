@@ -3,6 +3,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PawLink } from "@/components/PawTransitionProvider";
 import { Ray5PhotoPanel } from "@/components/Ray5PhotoPanel";
 import { Ray5TestGridPanel } from "@/components/Ray5TestGridPanel";
+import { Ray5KerfCombPanel } from "@/components/Ray5KerfCombPanel";
 
 export const metadata = {
   title: "Laser bench — admin",
@@ -51,6 +52,17 @@ export default function LaserBenchPage() {
             </p>
             <div style={{ marginTop: 24 }}>
               <Ray5TestGridPanel />
+            </div>
+
+            <h2 style={{ marginTop: 44 }}>Kerf</h2>
+            <p style={{ maxWidth: 680, color: "var(--ink-soft)" }}>
+              The beam removes a channel about its own width, so a clay recess cut on its own
+              line comes out a kerf too big and the disc sits loose in it. Published figures for
+              a 10&nbsp;W diode run anywhere from 0.08 to 0.35&nbsp;mm — a range wide enough to be
+              no use. Cut the comb on your own stock and measure it instead.
+            </p>
+            <div style={{ marginTop: 16 }}>
+              <Ray5KerfCombPanel />
             </div>
 
             <h2 style={{ marginTop: 44 }}>Photo engraving</h2>

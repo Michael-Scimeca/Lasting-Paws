@@ -99,6 +99,13 @@ export function CutFileButton({
   const [fontId, setFontId] = useState<EngravingFontId>("garamond");
   const [disc, setDisc] = useState<string>(() => String(parseDiscMm(pawMeasurement) ?? ""));
   const [symbolId, setSymbolId] = useState<EngravingSymbolId>("paw");
+  /* Kerf is a property of this beam on this stock, not of the order, so it is
+   * remembered across orders rather than re-typed for every piece. */
+  const [kerf, setKerf] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return window.localStorage.getItem("lp_kerf_mm") ?? "";
+  });
+  const kerfMm = Math.min(1, Math.max(0, Number(kerf) || 0));
 
   const preset = SIZE_PRESETS.find((p) => p.id === presetId) ?? SIZE_PRESETS[0];
   const discMm = Number(disc) || 0;
@@ -124,10 +131,11 @@ export function CutFileButton({
     if (symbolStyle === "raised") p.set("symStyle", "raised");
     if (vialPocket) p.set("vial", vialPocket);
     if (photoAperture) p.set("photo", photoAperture);
+    if (kerfMm > 0) p.set("kerf", String(kerfMm));
     return `/api/admin/cutfile?${p.toString()}`;
   }, [
     reference, petName, dates, line, fontId, preset, discMm, symbolId,
-    layout, letteringStyle, symbolMm, symbolStyle, vialPocket, photoAperture,
+    layout, letteringStyle, symbolMm, symbolStyle, vialPocket, photoAperture, kerfMm,
   ]);
 
   if (!open) {
@@ -201,7 +209,32 @@ export function CutFileButton({
             placeholder="none"
           />
         </label>
+        <label>
+          <span>Kerf mm</span>
+          <input
+            type="number"
+            min={0}
+            max={1}
+            step={0.01}
+            value={kerf}
+            onChange={(e) => {
+              setKerf(e.target.value);
+              if (typeof window !== "undefined") {
+                window.localStorage.setItem("lp_kerf_mm", e.target.value);
+              }
+            }}
+            placeholder="0"
+          />
+        </label>
       </div>
+
+      {kerfMm > 0 && (
+        <p className="lp-cut-note">
+          Recesses are drawn {kerfMm} mm smaller so they cut to size — don&rsquo;t add kerf
+          again in LightBurn. Measure it with the comb test on the laser bench rather than
+          guessing; it changes with the stock and with focus.
+        </p>
+      )}
 
       {tooBig && (
         <p className="lp-cut-warn">

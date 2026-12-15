@@ -212,6 +212,26 @@ export interface CutFileSpec {
   photoApertureMm?: { wMm: number; hMm: number };
   /** Outline of the blank, cut rather than engraved. */
   includeOutline?: boolean;
+  /**
+   * Measured kerf of the beam on this material, mm. Default 0 = geometry at its
+   * true size, which is what every file did before this existed.
+   *
+   * The beam is not a pencil line: it removes a channel about its own width, so a
+   * recess cut along its own outline comes out a full kerf wider than drawn, and
+   * the clay disc that should press in sits loose. Recesses are therefore cut
+   * half a kerf INSIDE their line, which is exact here because the file knows
+   * what each shape is for - every recess is a hole, so the direction is never
+   * guessed at the way a generic path offset would have to.
+   *
+   * The blank's own outline is deliberately left on its true line. It is the
+   * reference edge the moulding is built to, and growing it by half a kerf would
+   * put the file at negative coordinates, where the gantry cannot follow it.
+   *
+   * Appliqué is not compensated either: those pieces are glued proud of the
+   * backer rather than pressed into anything, so a kerf of slack has nowhere to
+   * show.
+   */
+  kerfMm?: number;
   /** The symbol the customer picked, rendered from the same source as the preview. */
   symbolId?: EngravingSymbolId;
   symbolSizeMm?: number;
@@ -251,6 +271,17 @@ export interface CutFileSpec {
   symbolStyle?: "engraved" | "raised";
 }
 
+/**
+ * A recess drawn half a kerf inside its true size on every side.
+ *
+ * Clamped at zero rather than allowed to invert: a pocket narrower than the beam
+ * cannot be cut at all, and a negative width would emit geometry that silently
+ * traces the wrong shape instead of failing.
+ */
+function kerfHole(sizeMm: number, kerfMm: number): number {
+  return Math.max(0, sizeMm - kerfMm);
+}
+
 export function buildCutFileSvg(spec: CutFileSpec): string {
   const {
     reference,
@@ -264,6 +295,7 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     vialPocketMm,
     photoApertureMm,
     includeOutline = true,
+    kerfMm = 0,
     symbolId,
     symbolSizeMm = 14,
     nameSizeMm = 18,
@@ -302,7 +334,8 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     if (clay && clayDiscMm) {
       body.push(
         `  <circle cx="${clay.xMm.toFixed(2)}" cy="${flipY(clay.yMm).toFixed(2)}" ` +
-          `r="${(clayDiscMm / 2).toFixed(2)}" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
+          `r="${(kerfHole(clayDiscMm, kerfMm) / 2).toFixed(2)}" fill="none" ` +
+          `stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
       );
     }
 
@@ -315,8 +348,9 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
       const x = pos.xMm - size.wMm / 2;
       const yTop = flipY(pos.yMm) - size.hMm / 2;
       body.push(
-        `  <rect x="${x.toFixed(2)}" y="${yTop.toFixed(2)}" ` +
-          `width="${size.wMm.toFixed(2)}" height="${size.hMm.toFixed(2)}" rx="1.5" ` +
+        `  <rect x="${(x + kerfMm / 2).toFixed(2)}" y="${(yTop + kerfMm / 2).toFixed(2)}" ` +
+          `width="${kerfHole(size.wMm, kerfMm).toFixed(2)}" ` +
+          `height="${kerfHole(size.hMm, kerfMm).toFixed(2)}" rx="1.5" ` +
           `fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
       );
     }
@@ -369,15 +403,21 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
       const rowCy = top + rowH / 2;
       let x = cx - rowW / 2;
       for (const p of row) {
+        /* The row was laid out from the true sizes above and only the cut line
+         * moves here, so taking a kerf out of a recess never shifts its
+         * neighbour or re-wraps the row. */
         if (p.round) {
           body.push(
             `  <circle cx="${(x + p.wMm / 2).toFixed(2)}" cy="${rowCy.toFixed(2)}" ` +
-              `r="${(p.wMm / 2).toFixed(2)}" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
+              `r="${(kerfHole(p.wMm, kerfMm) / 2).toFixed(2)}" fill="none" ` +
+              `stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
           );
         } else {
           body.push(
-            `  <rect x="${x.toFixed(2)}" y="${(rowCy - p.hMm / 2).toFixed(2)}" ` +
-              `width="${p.wMm.toFixed(2)}" height="${p.hMm.toFixed(2)}" rx="1.5" ` +
+            `  <rect x="${(x + kerfMm / 2).toFixed(2)}" ` +
+              `y="${(rowCy - p.hMm / 2 + kerfMm / 2).toFixed(2)}" ` +
+              `width="${kerfHole(p.wMm, kerfMm).toFixed(2)}" ` +
+              `height="${kerfHole(p.hMm, kerfMm).toFixed(2)}" rx="1.5" ` +
               `fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
           );
         }
@@ -444,6 +484,11 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
 <!-- Lasting Paws cut file — ${reference} — ${petName} — generated ${stamp} UTC
      Real size: ${widthMm} x ${heightMm} mm. Import into LightBurn at 1:1.
      Layers by colour: black = engrave (fill), red = cut, blue = score.${
+       kerfMm > 0
+         ? `\n     KERF COMPENSATED ${kerfMm} mm: every recess is drawn half a kerf inside` +
+           `\n     its true size so it cuts to size. Do NOT add kerf again in LightBurn.`
+         : ""
+     }${
        raisedName || raisedSymbol
          ? "\n     GREEN = RAISED APPLIQUE. Run the green layer ALONE against a separate\n" +
            "     sheet of 1/8\" stock, not the backer. Whatever is on it is NOT engraved\n" +

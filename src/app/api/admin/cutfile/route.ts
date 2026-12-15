@@ -81,6 +81,9 @@ export async function GET(request: NextRequest) {
     clayDiscMm: q.get("disc") ? num(q.get("disc"), 0) || undefined : undefined,
     uppercaseName: fontMeta?.uppercase ?? q.get("upper") === "1",
     nameSizeMm: num(q.get("nameMm"), 18),
+    /* Clamped: a kerf wider than 1 mm is not a diode beam, it is a typo, and it
+     * would silently shrink every recess past usefulness. */
+    kerfMm: Math.min(1, Math.max(0, num(q.get("kerf"), 0))),
   };
 
   const { layout, layoutSizes } = parseLayout(q.get("layout"), spec.widthMm, spec.heightMm);
