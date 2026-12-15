@@ -214,15 +214,16 @@ export function useFrameArrange({
    * The remove button is skipped; it is injected as the slot's first child.
    */
   /**
-   * The symbol is measured for collisions but is not part of the arrangement.
+   * Every piece in the arrangement can be placed, the symbol included.
    *
-   * It has no stored position and never carries a drag offset, so letting it
-   * into the natural-position bookkeeping left a piece whose on-screen place
-   * could never match its recorded one: every pass saw a change, bumped the
+   * The symbol used to be excluded, and the reason was real: it was rendered
+   * through a props helper that applied no transform, so its on-screen place
+   * could never match its recorded one. Every pass saw a change, bumped the
    * version and rendered again, until React stopped it at "maximum update
-   * depth".
+   * depth". It now goes through the same slotProps as everything else, so it
+   * carries its offset like any other piece and the bookkeeping settles.
    */
-  const isPlaceable = (id: ArrangeId) => id !== "symbol";
+  const isPlaceable = (_id: ArrangeId) => true;
 
   const artOf = (el: HTMLElement): HTMLElement =>
     (el.querySelector(":scope > *:not(button)") as HTMLElement | null) ?? el;

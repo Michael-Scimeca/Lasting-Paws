@@ -324,6 +324,10 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     // Lettering sits below whatever the customer left lowest, so an arrangement
     // that fills the top of the board does not have the name cut through it.
     const lowestBottom = Object.entries(arranged).reduce((lowest, [id, pos]) => {
+      // The symbol is engraved or glued on, not a recess the name has to clear,
+      // and the customer may well have placed it beside the lettering on
+      // purpose. Letting it push the name down would undo their arrangement.
+      if (id === "symbol" || id === "text") return lowest;
       const h = id === "clay" && clayDiscMm ? clayDiscMm : layoutSizes?.[id]?.hMm ?? 0;
       return Math.max(lowest, flipY(pos.yMm) + h / 2);
     }, 0);
@@ -389,8 +393,16 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
   }
 
   if (symbolId && symbolId !== "none") {
-    const sy = y - nameSizeMm - symbolSizeMm - 4;
-    const group = symbolGroup(symbolId, cx, sy, symbolSizeMm, raisedSymbol);
+    /* The symbol can be dragged like any other piece, so an arrangement that
+     * carries it wins. Without this the preview showed it where the customer
+     * put it and the machine burned it centred above the name — the same
+     * silent disagreement the vial and photo used to have. */
+    const placed = arranged?.symbol;
+    const scx = placed ? placed.xMm : cx;
+    const sy = placed
+      ? flipY(placed.yMm) - symbolSizeMm / 2
+      : y - nameSizeMm - symbolSizeMm - 4;
+    const group = symbolGroup(symbolId, scx, sy, symbolSizeMm, raisedSymbol);
     if (group) body.push(group);
   }
 

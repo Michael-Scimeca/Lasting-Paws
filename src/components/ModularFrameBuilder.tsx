@@ -1433,6 +1433,11 @@ export function ModularFrameBuilder({
       }),
   });
 
+  /* The symbol is placed like every other piece: same drag, same arrow-key
+   * nudge, same clash tint. Read once so the style merge below can put the
+   * slot's transform back after the symbol's own sizing. */
+  const symbolSlot = arrange.slotProps("symbol");
+
   /**
    * Remove one piece straight from the preview.
    *
@@ -2052,6 +2057,8 @@ export function ModularFrameBuilder({
                                     : styles.engraveSubEngravedBirch
                                   : ""
                                   }`}
+                                aria-hidden="true"
+                                {...symbolSlot}
                                 style={{
                                   ...(symbolInk ?? {}),
                                   width: computedSymWCqw,
@@ -2067,9 +2074,10 @@ export function ModularFrameBuilder({
                                   ...(symbolIsRaised
                                     ? { opacity: 1 }
                                     : { opacity: burnOpacity, filter: burnFilter }),
+                                  // The drag offset and cursor come from the
+                                  // slot, and must not be lost to the merge.
+                                  ...symbolSlot.style,
                                 }}
-                                aria-hidden="true"
-                                {...arrange.symbolProps()}
                                 data-ink={symbolInk ? "true" : undefined}
                               >
                                 {symbolIsRaised ? (

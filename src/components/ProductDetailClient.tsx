@@ -355,7 +355,23 @@ export function ProductDetailClient({
               activeDimensions?.widthMm ?? 0,
               activeDimensions?.heightMm ?? 0,
               frameConfig.layoutMm,
-              vialPocketOverride ? { vial: vialPocketOverride } : undefined
+              {
+                ...(vialPocketOverride ? { vial: vialPocketOverride } : {}),
+                // The symbol's footprint is the art at the chosen scale, which
+                // only this side knows; without it the drag is serialised with
+                // no size and dropped.
+                ...(frameConfig.symbolId && frameConfig.symbolId !== "none"
+                  ? {
+                      symbol: (() => {
+                        const mm = symbolSizeMmFor(
+                          frameConfig.symbolId,
+                          frameConfig.symbolScale
+                        );
+                        return { w: mm, h: mm };
+                      })(),
+                    }
+                  : {}),
+              }
             )
           : undefined,
         // The pocket travels on its own so the automatic layout can cut it

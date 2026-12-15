@@ -15,7 +15,7 @@ function num(v: string | null, fallback: number): number {
 }
 
 /** Pieces a customer is allowed to position. Anything else is ignored. */
-const ARRANGEABLE = new Set(["clay", "vial", "photo"]);
+const ARRANGEABLE = new Set(["clay", "vial", "photo", "symbol"]);
 
 /**
  * Parse a customer arrangement off the query string.

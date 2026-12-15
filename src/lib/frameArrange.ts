@@ -197,7 +197,10 @@ export function serializeLayout(
   );
 
   const parts: string[] = [];
-  for (const id of ["clay", "vial", "photo"] as const) {
+  // The symbol is draggable too, and its size is not one of defaultElements'
+  // recesses — it depends on the chosen art and scale — so it only travels
+  // when the caller supplies it through sizeOverrides.
+  for (const id of ["clay", "vial", "photo", "symbol"] as const) {
     const pos = layout[id];
     const size = sizeOverrides?.[id] ?? sizes.get(id);
     if (!pos || !size) continue;
