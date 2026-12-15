@@ -506,7 +506,12 @@ export function useFrameArrange({
     const boxOf = (id: ArrangeId) => {
       const el = slotRefs.current[id];
       if (!el) return null;
-      const ar = artOf(el).getBoundingClientRect();
+      /* artOf() takes a slot's first non-button child, which is the artwork
+       * for every piece that is dragged. The collar is not one of those: its
+       * first child is the narrow brass slot at the left-hand end, so artOf
+       * measured a sliver at the edge of the board and the strap itself was
+       * never in the way of anything. Its own box is the strap. */
+      const ar = (id === "collar" ? el : artOf(el)).getBoundingClientRect();
       if (ar.width <= 0 || ar.height <= 0) return null;
       const cut = cutSizes?.[id];
       return {
@@ -522,7 +527,8 @@ export function useFrameArrange({
 
     const RECESSES: ArrangeId[] = ["clay", "vial", "photo"];
     const boxes = new Map<ArrangeId, ReturnType<typeof boxOf>>();
-    for (const id of [...RECESSES, "symbol" as ArrangeId]) boxes.set(id, boxOf(id));
+    for (const id of [...RECESSES, "symbol" as ArrangeId, "collar" as ArrangeId])
+      boxes.set(id, boxOf(id));
 
     let anyOutside = false;
     for (const id of RECESSES) {
@@ -554,6 +560,7 @@ export function useFrameArrange({
     // no surface left to burn, and appliqué would be glued onto a hole.
     let symbolOver = false;
     let symbolOnText = false;
+    let symbolOnCollar = false;
     const sym = boxes.get("symbol");
     if (sym) {
       for (const id of RECESSES) {
@@ -620,6 +627,15 @@ export function useFrameArrange({
         }
       }
 
+      /* The collar is the last thing in its way. Burned under the strap the
+       * mark is simply hidden; glued there the strap no longer lies flat. */
+      const collar = boxes.get("collar");
+      if (collar && overlaps(sym, collar, MIN_ENGRAVE_CLEARANCE_MM)) {
+        bad.add("symbol");
+        bad.add("collar");
+        symbolOnCollar = true;
+      }
+
       /* Now that it can be dragged it can also be dragged off the board. */
       if (
         layout?.symbol &&
@@ -634,11 +650,13 @@ export function useFrameArrange({
       ? "The pieces marked in red fall outside the frame — bring them back inside."
       : symbolOnText
         ? "The symbol is sitting on the lettering — drag it clear, or make it smaller."
-        : symbolOver
-          ? "The symbol marked in red sits over a recess — drag it clear, or make it smaller."
-          : thinWall
-            ? `The pieces marked in red leave less than ${MIN_WALL_MM} mm of wood between them — move them apart a little.`
-            : null;
+        : symbolOnCollar
+          ? "The symbol is sitting on the collar — drag it clear, or make it smaller."
+          : symbolOver
+            ? "The symbol marked in red sits over a recess — drag it clear, or make it smaller."
+            : thinWall
+              ? `The pieces marked in red leave less than ${MIN_WALL_MM} mm of wood between them — move them apart a little.`
+              : null;
 
     return { bad, textHits, reason };
   }, [board, cutSizes, heightMm, layout, widthMm]);
@@ -687,6 +705,27 @@ export function useFrameArrange({
     name: null,
     sub: null,
   });
+
+  /**
+   * The collar is measured but not placed.
+   *
+   * It is a strap threaded through two brass slots at the foot of the board,
+   * sized by its own row rather than dragged, so it needs a ref to be measured
+   * and the red mark to be seen, and nothing else. Without this the symbol
+   * could be dropped straight onto the leather, where it would be burned into
+   * wood the strap then covers, or glued onto the strap itself.
+   */
+  const collarRef = useCallback((node: HTMLElement | null) => {
+    slotRefs.current.collar = node;
+  }, []);
+
+  const collarProps = useCallback(
+    () => ({
+      ref: collarRef,
+      "data-clash": clashes.has("collar") ? ("true" as const) : undefined,
+    }),
+    [clashes, collarRef]
+  );
 
   const textProps = useCallback(
     (part: "name" | "sub") => ({
@@ -811,6 +850,7 @@ export function useFrameArrange({
     interiorRef,
     slotProps,
     textProps,
+    collarProps,
     badgeStyle,
     beginArrange,
     reset,

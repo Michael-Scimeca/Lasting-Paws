@@ -2188,7 +2188,7 @@ export function ModularFrameBuilder({
                         {config.showCollar && (
                           <div className={styles.collarRow}>
                             {pieceDelete("the collar strap", "showCollar")}
-                            <div className={styles.collarWrap}>
+                            <div {...arrange.collarProps()} className={styles.collarWrap}>
                               <span className={styles.collarSlotLeft} aria-hidden="true" />
                               {/* Flush on wood: raking directional shadow cast by the proud collar */}
                               {/* eslint-disable-next-line @next/next/no-img-element */}
