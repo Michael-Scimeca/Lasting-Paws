@@ -214,16 +214,23 @@ export function useFrameArrange({
    * The remove button is skipped; it is injected as the slot's first child.
    */
   /**
-   * Every piece in the arrangement can be placed, the symbol included.
+   * Which pieces take part in placement, as opposed to merely being measured.
    *
-   * The symbol used to be excluded, and the reason was real: it was rendered
-   * through a props helper that applied no transform, so its on-screen place
-   * could never match its recorded one. Every pass saw a change, bumped the
-   * version and rendered again, until React stopped it at "maximum update
-   * depth". It now goes through the same slotProps as everything else, so it
-   * carries its offset like any other piece and the bookkeeping settles.
+   * This has to be an explicit list rather than "everything with a ref".
+   * slotRefs also holds pieces that are only measured for clearance — the
+   * collar is one — and a piece that is bookkept but carries no stored
+   * position and no transform can never have its on-screen place match its
+   * recorded one: every pass sees a change, bumps the version and renders
+   * again, until React stops it at "maximum update depth". That is what
+   * happened the moment the collar got a ref while this returned true for
+   * everything.
+   *
+   * The symbol belongs here because it goes through the same slotProps as the
+   * recesses and so carries its offset like them. The collar does not: it is
+   * a strap in a fixed row, measured only so the symbol can be kept off it.
    */
-  const isPlaceable = (_id: ArrangeId) => true;
+  const PLACEABLE = new Set<ArrangeId>(["clay", "vial", "photo", "symbol"]);
+  const isPlaceable = (id: ArrangeId) => PLACEABLE.has(id);
 
   const artOf = (el: HTMLElement): HTMLElement =>
     (el.querySelector(":scope > *:not(button)") as HTMLElement | null) ?? el;
