@@ -6,6 +6,7 @@ import type { PhysicalDimensions } from "@/lib/dimensions";
 import { CUT_LAYERS } from "@/lib/cutLayers";
 import { getFurVial, vialPocketMm } from "@/data/furVials";
 import { ENGRAVING_FONTS } from "@/data/engraving-fonts";
+import { buildBenchSheet } from "@/lib/printSheet";
 
 interface Props {
   /** The query string the cut-file endpoint is called with, minus the leading ?. */
@@ -244,12 +245,109 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
     }
   }
 
+  const [printing, setPrinting] = useState(false);
+
+  /**
+   * Opens the bench copy in the print dialog: the sheet, then the piece at 1:1.
+   *
+   * The cut file is fetched again rather than reusing anything held here, so the
+   * template on paper is the same drawing the laser is handed. The window is
+   * written and printed rather than downloaded because the browser's own dialog
+   * is where "Save as PDF" lives anyway, and going through it keeps the scale
+   * setting in front of the operator, which is the one thing that can quietly
+   * ruin a template.
+   */
+  const printSheet = useCallback(async () => {
+    setPrinting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/cutfile?${cutFileQuery}`, { cache: "no-store" });
+      if (!res.ok) {
+        setError(`Cut file endpoint returned ${res.status}, so there is nothing to print.`);
+        return;
+      }
+      const svgText = await res.text();
+      /* The blank comes from the query, not from the order's own dimensions.
+       * The cut-file panel lets the operator switch blanks, and when they do the
+       * SVG that comes back is the new size while the order still records the
+       * old one. Sizing the template from the order would then crop the drawing
+       * to the wrong rectangle and print a template that is quietly short. */
+      const q = new URLSearchParams(cutFileQuery);
+      const qNum = (k: string, fallback: number) => {
+        const v = Number(q.get(k));
+        return Number.isFinite(v) && v > 0 ? v : fallback;
+      };
+      const html = buildBenchSheet({
+        reference: q.get("ref") || "LP-DRAFT",
+        petName: q.get("pet") || "",
+        spec,
+        ops,
+        svg: svgText,
+        widthMm: qNum("w", dimensions?.widthMm ?? 203),
+        heightMm: qNum("h", dimensions?.heightMm ?? 254),
+      });
+      /* An iframe rather than a pop-up window. The obvious version opens a tab
+       * and prints that, and it works right up until the browser's pop-up
+       * blocker takes it - which it does on any click the page made rather than
+       * the operator, and on plenty it did. Printing a same-document frame needs
+       * no permission, leaves no tab to close, and prints exactly this frame. */
+      const frame = document.createElement("iframe");
+      frame.setAttribute(
+        "style",
+        "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0"
+      );
+      frame.setAttribute("aria-hidden", "true");
+      frame.title = "Bench sheet for printing";
+      document.body.appendChild(frame);
+
+      const doc = frame.contentDocument;
+      const win = frame.contentWindow;
+      if (!doc || !win) {
+        frame.remove();
+        setError("The print view could not be created in this browser.");
+        return;
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      /* The frame is torn down after the dialog closes, not on a timer: a long
+       * look at the preview must not pull the document out from under it. */
+      let done = false;
+      const cleanup = () => {
+        if (done) return;
+        done = true;
+        window.setTimeout(() => frame.remove(), 500);
+      };
+      win.addEventListener("afterprint", cleanup);
+      // Safari and some Chrome builds fire afterprint on the parent instead.
+      window.addEventListener("afterprint", cleanup, { once: true });
+
+      // Give the SVG a frame to lay out before the dialog freezes rendering.
+      await new Promise((r) => window.setTimeout(r, 250));
+      win.focus();
+      win.print();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPrinting(false);
+    }
+  }, [cutFileQuery, ops, spec, dimensions]);
+
   return (
     <div className="lp-admin-buildsheet">
       <div className="lp-admin-buildsheet-head">
         <strong>Workshop build sheet</strong>
         <button type="button" className="lp-admin-mini-btn" onClick={measure} disabled={busy}>
           {busy ? "Reading cut file…" : ops ? "Re-read cut file" : "Show cut positions"}
+        </button>
+        <button
+          type="button"
+          className="lp-admin-mini-btn"
+          onClick={printSheet}
+          disabled={printing || busy}
+        >
+          {printing ? "Preparing…" : "Print for the bench"}
         </button>
       </div>
 
