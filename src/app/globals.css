@@ -21258,3 +21258,69 @@ select:not([multiple]) {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+
+/* Queue chips: the shape of the day, without opening a menu. */
+.lp-admin-queues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 14px;
+}
+.lp-admin-queue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 11px;
+  border: 1px solid var(--lp-rule, rgba(0, 0, 0, 0.14));
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--lp-ink-soft, #6b6257);
+  cursor: pointer;
+}
+.lp-admin-queue span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.lp-admin-queue:hover {
+  border-color: var(--lp-ink-soft, #6b6257);
+  color: var(--lp-ink, #2b2520);
+}
+.lp-admin-queue.is-empty {
+  opacity: 0.45;
+}
+.lp-admin-queue.is-active {
+  border-color: transparent;
+  background: var(--lp-ink, #2b2520);
+  color: #fff;
+  opacity: 1;
+}
+.lp-admin-queue.is-active span {
+  opacity: 0.85;
+}
+
+/* A late order says so on its own row. */
+.lp-admin-order-row.is-overdue {
+  box-shadow: inset 3px 0 0 #b4432f;
+}
+.lp-admin-order-row-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lp-admin-row-risk {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.lp-admin-row-risk.is-overdue {
+  color: #b4432f;
+}
+.lp-admin-row-risk.is-due_soon {
+  color: #a8863f;
+}

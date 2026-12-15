@@ -23,6 +23,7 @@ import { classifyEmail, EMAIL_PLAN } from "@/lib/emails/classification";
 import { calculateDeposit, PAYMENT_METHOD_LABELS } from "@/lib/deposit";
 import { rateOn, summarizeByMonth, summarizeByState, taxForOrder } from "@/lib/tax";
 import { morrStateFor, refundDueBy, RISK_LABEL } from "@/lib/morr";
+import { sortByUrgency } from "@/lib/admin/orderSort";
 import type {
   AdminOrderFile,
   AdminOrderRecord,
@@ -770,10 +771,61 @@ export function AdminDashboardClient({
     };
   }, [orders]);
 
+  /**
+   * The queues the day is actually worked in.
+   *
+   * The status dropdown listed every workflow stage and defaulted to "All",
+   * which meant the shape of the day — how much is waiting on a proof, how much
+   * is cut and waiting to go out — was invisible until you opened the menu and
+   * picked one. A worklist should answer "what do I do next" on sight, so the
+   * stages are grouped into the four things that are actually done differently,
+   * each carrying its count, and the counts are visible without clicking.
+   */
+  type OrderQueue = { id: string; label: string; match: (o: AdminOrderRecord) => boolean };
+  const QUEUES: OrderQueue[] = useMemo<OrderQueue[]>(
+    () => [
+      { id: "all", label: "All", match: () => true },
+      {
+        id: "needs_proof",
+        label: "Needs a proof",
+        match: (o) => o.status === "new" || o.status === "deposit_paid",
+      },
+      {
+        id: "waiting",
+        label: "Waiting on customer",
+        match: (o) => o.status === "proof_sent",
+      },
+      {
+        id: "to_make",
+        label: "To make",
+        match: (o) => o.status === "approved" || o.status === "engraving",
+      },
+      {
+        id: "to_send",
+        label: "To send",
+        match: (o) => o.status === "ready_pickup",
+      },
+      {
+        id: "done",
+        label: "Done",
+        match: (o) =>
+          o.status === "shipped" || o.status === "completed" || Boolean(o.cancellation),
+      },
+    ],
+    [],
+  );
+
+  const queueCounts = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const q of QUEUES) out[q.id] = orders.filter((o) => q.match(o)).length;
+    return out;
+  }, [orders, QUEUES]);
+
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (statusFilter !== "all" && o.status !== statusFilter) return false;
+    const queue = QUEUES.find((x) => x.id === statusFilter);
+    const matched = orders.filter((o) => {
+      if (queue && statusFilter !== "all" && !queue.match(o)) return false;
       if (!q) return true;
       const hay = [
         o.reference,
@@ -787,7 +839,10 @@ export function AdminDashboardClient({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [orders, orderSearch, statusFilter]);
+
+    // Overdue first, then nearest ship-by. See sortByUrgency for the rule.
+    return sortByUrgency(matched);
+  }, [orders, orderSearch, statusFilter, QUEUES]);
 
   const allFiles = useMemo(() => orders.flatMap((o) => o.files), [orders]);
 
@@ -1018,19 +1073,24 @@ export function AdminDashboardClient({
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                 />
-                <select
-                  className="lp-admin-select"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  aria-label="Filter by status"
-                >
-                  <option value="all">All statuses</option>
-                  {WORKFLOW_STATUSES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+              </div>
+
+              <div className="lp-admin-queues" role="tablist" aria-label="Order queues">
+                {QUEUES.map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={statusFilter === q.id}
+                    className={`lp-admin-queue${statusFilter === q.id ? " is-active" : ""}${
+                      queueCounts[q.id] === 0 ? " is-empty" : ""
+                    }`}
+                    onClick={() => setStatusFilter(q.id)}
+                  >
+                    {q.label}
+                    <span>{queueCounts[q.id]}</span>
+                  </button>
+                ))}
               </div>
 
               {filteredOrders.length === 0 ? (
@@ -1052,11 +1112,18 @@ export function AdminDashboardClient({
                       .map((i) => i.personalization?.petName)
                       .filter(Boolean)
                       .join(", ");
+                    /* The ship-by clock, on the card. It already drove the sort
+                       order and the banner above; a row that is late should say
+                       so where you are looking, not only in a banner you may
+                       have scrolled past. */
+                    const risk = morrStateFor(ord);
                     return (
                       <button
                         key={ord.folder}
                         type="button"
-                        className={`lp-admin-order-row${active ? " is-active" : ""}`}
+                        className={`lp-admin-order-row${active ? " is-active" : ""}${
+                          risk.risk === "overdue" ? " is-overdue" : ""
+                        }`}
                         onClick={() => selectOrder(ord)}
                       >
                         <div className="lp-admin-order-row-top">
@@ -1080,7 +1147,16 @@ export function AdminDashboardClient({
                             {ord.files.length} {ord.files.length === 1 ? "file" : "files"}
                           </span>
                         </div>
-                        <div className="lp-admin-order-row-date">{formatDate(ord.receivedAt)}</div>
+                        <div className="lp-admin-order-row-date">
+                          <span>{formatDate(ord.receivedAt)}</span>
+                          {(risk.risk === "overdue" || risk.risk === "due_soon") && (
+                            <span className={`lp-admin-row-risk is-${risk.risk}`}>
+                              {risk.risk === "overdue"
+                                ? `${Math.abs(risk.daysRemaining ?? 0)}d overdue`
+                                : `ships in ${risk.daysRemaining}d`}
+                            </span>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
