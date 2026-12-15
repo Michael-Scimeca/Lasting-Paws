@@ -20,7 +20,7 @@ import { customPresets } from "./ray5-presets";
 const RAY5_WATTS = 10;
 
 /** Which operation a cut-file colour stands for. Mirrors CUT_LAYERS in lib/cutLayers.ts. */
-export type BurnRole = "engrave" | "cut" | "score";
+export type BurnRole = "engrave" | "cut" | "score" | "applique";
 
 export interface PlannedLayer {
   id: string;
@@ -50,11 +50,20 @@ function normaliseHex(color: string): string {
   return color.trim().toLowerCase();
 }
 
-/** Black burns, red cuts, blue scores — anything else is treated as an engrave. */
+/**
+ * Black burns, red cuts, blue scores, green is appliqué — anything else engraves.
+ *
+ * Appliqué used to fall through to the engrave branch, because this only knew red
+ * and blue. That was the worst available outcome: the raised name is a stroke and
+ * would have been traced at engrave power instead of cut, and a raised symbol or
+ * date line is a filled path, so it would have been raster-burned straight into
+ * the customer's backer — the one surface in the job that cannot be re-cut.
+ */
 function roleForColor(color: string): BurnRole {
   const hex = normaliseHex(color);
   if (hex === normaliseHex(CUT_LAYERS.cut)) return "cut";
   if (hex === normaliseHex(CUT_LAYERS.score)) return "score";
+  if (hex === normaliseHex(CUT_LAYERS.applique)) return "applique";
   return "engrave";
 }
 
@@ -141,7 +150,10 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
   const planned: PlannedLayer[] = [];
   for (const layer of doc.layers) {
     const role = roleForColor(layer.color);
-    const presetId = role === "cut" ? cutPresetId : engravePresetId;
+    // Appliqué cuts clean through 1/8" stock, so it takes the cut settings, not
+    // the engrave ones.
+    const presetId =
+      role === "cut" || role === "applique" ? cutPresetId : engravePresetId;
 
     // Settings found on the bench win when chosen, and are resolved first: an id starting
     // "own-" is never a library preset.
@@ -184,11 +196,32 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
   const profile = await ray5Profile();
   const plan = compileJob({ project: doc, profile, assets: new Map() });
 
+  /* Appliqué is cut from a separate sheet of 1/8" stock. Running it in the same
+   * pass as the backer would cut letter shapes into the customer's blank, so the
+   * operator has to swap material and run it on its own. That is a stop, not a
+   * note: it is not recoverable once it has burned. */
+  const appliqueLayers = planned.filter((l) => l.role === "applique");
+  const backerLayers = planned.filter((l) => l.role !== "applique");
+  const appliqueStop =
+    appliqueLayers.length > 0 && backerLayers.length > 0
+      ? [
+          `This file has ${appliqueLayers.length} appliqué layer` +
+            `${appliqueLayers.length === 1 ? "" : "s"} (raised wood) alongside ` +
+            `${backerLayers.length} backer layer` +
+            `${backerLayers.length === 1 ? "" : "s"}. Appliqué runs on its own ` +
+            `sheet of 1/8" stock — run the backer layers first, then change ` +
+            `material and run the appliqué on its own.`,
+        ]
+      : [];
+
   return {
     profile,
     plan,
     layers: planned,
-    blocking: plan.warnings.filter((w) => w.blocking).map((w) => w.message),
+    blocking: [
+      ...appliqueStop,
+      ...plan.warnings.filter((w) => w.blocking).map((w) => w.message),
+    ],
     advisory: plan.warnings.filter((w) => !w.blocking).map((w) => w.message),
   };
 }
