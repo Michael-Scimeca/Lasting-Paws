@@ -15,6 +15,17 @@ import {
 import { innerArea } from "@/lib/keepsakeLayout";
 
 interface Options {
+  /**
+   * A replayed order rather than a piece being arranged.
+   *
+   * Without this the preview still rendered every drag handle: invisible, but
+   * focusable and carrying role="button". A keyboard user tabbed through three
+   * phantom controls per thumbnail, and in the bag the whole preview sits
+   * inside a real button, so a role="button" inside a <button> was invalid
+   * markup and React said so as a hydration error on every page with the
+   * drawer on it.
+   */
+  readOnly?: boolean;
   widthMm: number;
   heightMm: number;
   layout?: LayoutMm;
@@ -63,6 +74,7 @@ export function useFrameArrange({
   touched = false,
   cutSizes,
   onLayoutChange,
+  readOnly = false,
 }: Options) {
   const board = useMemo(() => boardFromMm(widthMm, heightMm), [widthMm, heightMm]);
   const area = useMemo(() => innerArea(board), [board]);
@@ -869,6 +881,28 @@ export function useFrameArrange({
       const dyIn = pos ? (natY - pos.yMm) / 25.4 : 0;
 
       const clash = clashes.has(id);
+      if (readOnly) {
+        // Position only: nothing here can be dragged, focused or clicked.
+        return {
+          ...base,
+          "data-clash": clash ? "true" : undefined,
+          style: {
+            ...(pos?.artWPct && pos?.artHPct
+              ? {
+                  ["--clash-x" as string]: `${((100 - pos.artWPct) / 2).toFixed(2)}%`,
+                  ["--clash-y" as string]: `${((100 - pos.artHPct) / 2).toFixed(2)}%`,
+                }
+              : {}),
+            ...(pos
+              ? {
+                  transform:
+                    `translate3d(calc(var(--mfb-in) * ${dxIn.toFixed(4)}),` +
+                    ` calc(var(--mfb-in) * ${dyIn.toFixed(4)}), 0)`,
+                }
+              : {}),
+          },
+        };
+      }
       return {
         ...base,
         "data-clash": clash ? "true" : undefined,

@@ -16,7 +16,7 @@ interface OrderFramePreviewProps {
   fallbackImage: string;
   alt: string;
   /** How big a box to draw it in. The drawing scales; it does not re-flow. */
-  size?: "receipt" | "bag" | "drawer";
+  size?: "receipt" | "bag" | "drawer" | "bench";
 }
 
 /**

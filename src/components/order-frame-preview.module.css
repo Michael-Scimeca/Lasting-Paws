@@ -48,3 +48,11 @@
 .drawer {
   --box-w: 78;
 }
+
+/* The workshop copy. Bigger than the customer-facing thumbnails on purpose:
+   this is the one the bench checks the piece against before cutting, and at
+   60px - the size of the catalogue photo it replaces - a dragged paw and a
+   centred one look identical. */
+.bench {
+  --box-w: 164;
+}

@@ -31,6 +31,7 @@ import type {
   OrderWorkflowStatus,
   AdminOrderItem,
 } from "@/lib/admin/store";
+import { OrderFramePreview } from "./OrderFramePreview";
 
 const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -1490,9 +1491,31 @@ export function AdminDashboardClient({
                     <div className="lp-admin-items-stack">
                       {selectedOrder.items.map((item, idx) => (
                         <div key={item.lineId || idx} className="lp-admin-item-card">
-                          {item.image && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-admin-item-img" />
+                          {/* The catalogue photograph is a picture of a different
+                              plaque with another pet's name on it. The bench needs
+                              to see the piece this customer actually built - which
+                              wood, which inserts, and where they dragged them - so
+                              the stored build is replayed instead, and the photo is
+                              only the fallback for orders placed before builds were
+                              kept. */}
+                          {item.frameConfig ? (
+                            <OrderFramePreview
+                              config={item.frameConfig}
+                              dimensions={item.frameDimensions}
+                              productSlug={item.productSlug ?? ""}
+                              productName={item.productName}
+                              petName={item.personalization?.petName ?? ""}
+                              dates={item.personalization?.dates ?? ""}
+                              engravingNote={item.personalization?.engravingNote ?? ""}
+                              fallbackImage={item.image ?? ""}
+                              alt={`${item.productName} as the customer arranged it`}
+                              size="bench"
+                            />
+                          ) : (
+                            item.image && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-admin-item-img" />
+                            )
                           )}
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div className="lp-admin-item-head">

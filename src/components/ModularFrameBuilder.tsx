@@ -1435,6 +1435,7 @@ export function ModularFrameBuilder({
     layout: config.layoutMm,
     touched: !!config.layoutTouched,
     cutSizes: arrangeCutSizes,
+    readOnly,
     onLayoutChange: (next, touched) =>
       onChange({
         ...config,
