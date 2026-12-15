@@ -2880,16 +2880,16 @@ export function ModularFrameBuilder({
                 {/* Dates line: its own choice, not the name's */}
                 <div className={styles.controlRow}>
                   <div className={styles.controlHead}>
-                    <span className={styles.controlLabel}>Dates lettering style</span>
+                    <span className={styles.controlLabel}>Quote &amp; dates style</span>
                     <span className={styles.controlHint}>
                       {subIsRaised
                         ? "Cut proud in the same stock as the name"
                         : subFitsRaised
                           ? "Incised into the backer"
-                          : `Raised needs ${subRaisedMinScale}% dates size`}
+                          : `Raised needs ${subRaisedMinScale}% line size`}
                     </span>
                   </div>
-                  <div className={styles.chipRow} role="group" aria-label="Choose dates lettering style">
+                  <div className={styles.chipRow} role="group" aria-label="Choose quote and dates lettering style">
                     <button
                       type="button"
                       aria-pressed={!subIsRaised}
@@ -2931,13 +2931,13 @@ export function ModularFrameBuilder({
                         });
                       }}
                     >
-                      Raised 3D Wood Dates
+                      Raised 3D Wood
                     </button>
                   </div>
                   {subIsRaised && !subFitsRaised && (
                     <div className={styles.craftTip}>
                       <span>
-                        At {config.subScale}% the dates are{" "}
+                        At {config.subScale}% this line is{" "}
                         {(subFontIn * 25.4).toFixed(1)} mm tall, under the{" "}
                         {(RAISED_MIN_FONT_IN * 25.4).toFixed(1)} mm a 1/8&Prime;
                         applique letter needs to survive weeding.
@@ -2972,7 +2972,7 @@ export function ModularFrameBuilder({
 
                   <label className={styles.sizeControl}>
                     <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Dates &amp; line</span>
+                      <span className={styles.controlLabel}>Quote &amp; dates size</span>
                       <span className={styles.sizeVal}>{config.subScale}%</span>
                     </span>
                     <input
@@ -3051,7 +3051,7 @@ export function ModularFrameBuilder({
 
                   <label className={styles.sizeControl}>
                     <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Dates &amp; line spacing</span>
+                      <span className={styles.controlLabel}>Quote &amp; dates spacing</span>
                       <span className={styles.sizeVal}>
                         {subGap === 0 ? "Auto" : `${subGap > 0 ? "+" : ""}${subGap.toFixed(1)}`}
                       </span>
@@ -3089,7 +3089,7 @@ export function ModularFrameBuilder({
 
                   <label className={styles.sizeControl}>
                     <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Dates letter spacing</span>
+                      <span className={styles.controlLabel}>Quote &amp; dates tracking</span>
                       <span className={styles.sizeVal}>
                         {subLetterSpacingOffset === 0
                           ? "Auto"
