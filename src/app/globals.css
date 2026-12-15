@@ -21324,3 +21324,82 @@ select:not([multiple]) {
 .lp-admin-row-risk.is-due_soon {
   color: #a8863f;
 }
+
+
+/* More actions: the exceptions, one click away from the action. */
+.lp-admin-more {
+  position: relative;
+  display: inline-block;
+}
+.lp-admin-more-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+.lp-admin-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 41;
+  min-width: 290px;
+  padding: 5px;
+  border: 1px solid var(--lp-rule, rgba(0, 0, 0, 0.14));
+  border-radius: 7px;
+  background: var(--lp-paper, #fffdf8);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  text-align: left;
+}
+.lp-admin-more-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  font-size: 0.87rem;
+  color: var(--lp-ink, #2b2520);
+  text-align: left;
+  cursor: pointer;
+}
+.lp-admin-more-menu button:hover:not(:disabled) {
+  background: var(--lp-sand, rgba(0, 0, 0, 0.06));
+}
+.lp-admin-more-menu button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.lp-admin-more-menu small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--lp-ink-soft, #6b6257);
+}
+
+/* Shown only when there is something to save. */
+.lp-admin-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 22px;
+  padding: 11px 14px;
+  border: 1px solid var(--lp-gold, #a8863f);
+  border-radius: 7px;
+  background: var(--lp-paper, #fffdf8);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.13);
+  font-size: 0.88rem;
+}
+.lp-admin-savebar > div {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}

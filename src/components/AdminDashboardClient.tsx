@@ -225,6 +225,7 @@ export function AdminDashboardClient({
    * It lives here because the build sheet does the checking and the send panel
    * owns the Burn button, and neither is the other's parent. */
   const [proofState, setProofState] = useState<Record<string, { needed: number; done: number }>>({});
+  const [moreOpen, setMoreOpen] = useState(false);
   const [dangerOpen, setDangerOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [settings, setSettings] = useState<AdminSettings>(initialSettings);
@@ -424,7 +425,8 @@ export function AdminDashboardClient({
     setDraftDepositStatus(ord.depositStatus);
     setDraftTracking(ord.trackingNumber);
     setDraftNotes(ord.adminNotes);
-    // A danger zone left open on one order must not greet you on the next.
+    // A menu or danger zone left open on one order must not greet you on the next.
+    setMoreOpen(false);
     setDangerOpen(false);
     setDeleteConfirm("");
   };
@@ -844,6 +846,24 @@ export function AdminDashboardClient({
     return sortByUrgency(matched);
   }, [orders, orderSearch, statusFilter, QUEUES]);
 
+  /**
+   * Whether the two free-text fields hold unsaved edits.
+   *
+   * Everything else on this screen writes the moment you click it; tracking and
+   * notes wait for a button. Two save models in one pane is how a change gets
+   * lost — you type, you move on, and nothing told you the typing was different
+   * from the clicking. Rather than make these save on their own (a half-typed
+   * tracking number would auto-mark the order shipped), the screen now says so:
+   * the bar appears when there is something to save and not before.
+   */
+  const orderDirty = useMemo(() => {
+    if (!selectedOrder) return false;
+    return (
+      draftTracking.trim() !== (selectedOrder.trackingNumber ?? "").trim() ||
+      draftNotes.trim() !== (selectedOrder.adminNotes ?? "").trim()
+    );
+  }, [selectedOrder, draftTracking, draftNotes]);
+
   const allFiles = useMemo(() => orders.flatMap((o) => o.files), [orders]);
 
   const filteredFiles = useMemo(() => {
@@ -1247,26 +1267,73 @@ export function AdminDashboardClient({
                                 Move to {nextStage.label}
                               </button>
                             )}
-                            <button
-                              type="button"
-                              className={`lp-admin-cancel-pill${manualWorkflowMode ? " is-active" : ""}`}
-                              onClick={() => setManualWorkflowMode((m) => !m)}
-                              title="Unlock manual stage and payment status overrides"
-                            >
-                              {manualWorkflowMode ? "Lock Auto Mode" : "Manual Override"}
-                            </button>
-                            <button
-                              type="button"
-                              className={`lp-admin-cancel-pill${normalizedDraft === "cancelled" ? " is-active" : ""}`}
-                              disabled={savingOrder}
-                              onClick={() =>
-                                handleQuickStatus(
-                                  normalizedDraft === "cancelled" ? "deposit_paid" : "cancelled",
-                                )
-                              }
-                            >
-                              {normalizedDraft === "cancelled" ? "Reopen Order" : "Cancel Order"}
-                            </button>
+                            {/* The rare and the reversible should not look like
+                                the thing you do every time. Moving to the next
+                                stage is the action; unlocking manual control and
+                                cancelling the order are exceptions, so they live
+                                one click further away. */}
+                            <div className="lp-admin-more">
+                              <button
+                                type="button"
+                                className={`lp-admin-cancel-pill${moreOpen ? " is-active" : ""}`}
+                                aria-expanded={moreOpen}
+                                aria-haspopup="menu"
+                                onClick={() => setMoreOpen((m) => !m)}
+                              >
+                                More actions
+                              </button>
+                              {moreOpen && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="lp-admin-more-scrim"
+                                    aria-label="Close menu"
+                                    onClick={() => setMoreOpen(false)}
+                                  />
+                                  <div className="lp-admin-more-menu" role="menu">
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setManualWorkflowMode((m) => !m);
+                                        setMoreOpen(false);
+                                      }}
+                                    >
+                                      {manualWorkflowMode
+                                        ? "Lock the stage back to auto"
+                                        : "Set the stage manually…"}
+                                      <small>
+                                        {manualWorkflowMode
+                                          ? "Go back to advancing on proof, approval and tracking"
+                                          : "Normally it advances itself; use this to correct it"}
+                                      </small>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      disabled={savingOrder}
+                                      onClick={() => {
+                                        handleQuickStatus(
+                                          normalizedDraft === "cancelled"
+                                            ? "deposit_paid"
+                                            : "cancelled",
+                                        );
+                                        setMoreOpen(false);
+                                      }}
+                                    >
+                                      {normalizedDraft === "cancelled"
+                                        ? "Reopen this order"
+                                        : "Cancel this order"}
+                                      <small>
+                                        {normalizedDraft === "cancelled"
+                                          ? "Puts it back in the queue at deposit paid"
+                                          : "Keeps the record — record the refund below"}
+                                      </small>
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
 
@@ -1600,14 +1667,6 @@ export function AdminDashboardClient({
                   })()}
 
                   <div className="lp-admin-action-bar">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={handleSaveOrder}
-                      disabled={savingOrder}
-                    >
-                      {savingOrder ? "Saving..." : "Save Tracking & Notes"}
-                    </button>
                     {!selectedOrder.cancellation && !cancelOpen && (
                       <button
                         type="button"
@@ -1922,6 +1981,37 @@ export function AdminDashboardClient({
                       </div>
                     )}
                   </div>
+
+                  {/* Unsaved changes say so, where you can act on them.
+
+                      Replaces a permanent "Save Tracking & Notes" button that
+                      looked the same whether or not there was anything to save,
+                      and sat in a row three screens below the fields it saved. */}
+                  {orderDirty && (
+                    <div className="lp-admin-savebar" role="status">
+                      <span>Unsaved changes to tracking and notes</span>
+                      <div>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={() => {
+                            setDraftTracking(selectedOrder.trackingNumber ?? "");
+                            setDraftNotes(selectedOrder.adminNotes ?? "");
+                          }}
+                        >
+                          Discard
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={handleSaveOrder}
+                          disabled={savingOrder}
+                        >
+                          {savingOrder ? "Saving…" : "Save"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Danger zone.
 
