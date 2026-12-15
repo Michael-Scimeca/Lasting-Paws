@@ -4,6 +4,7 @@ import { PawLink } from "@/components/PawTransitionProvider";
 import { Ray5PhotoPanel } from "@/components/Ray5PhotoPanel";
 import { Ray5TestGridPanel } from "@/components/Ray5TestGridPanel";
 import { Ray5KerfCombPanel } from "@/components/Ray5KerfCombPanel";
+import { Ray5LibraryImport } from "@/components/Ray5LibraryImport";
 
 export const metadata = {
   title: "Laser bench — admin",
@@ -52,6 +53,17 @@ export default function LaserBenchPage() {
             </p>
             <div style={{ marginTop: 24 }}>
               <Ray5TestGridPanel />
+            </div>
+
+            <h2 style={{ marginTop: 44 }}>Import settings from LightBurn</h2>
+            <p style={{ maxWidth: 680, color: "var(--ink-soft)" }}>
+              Most settings that suit this machine were worked out by somebody else and
+              published as a <code>.clb</code> material library. Drop one here rather than
+              retyping it off a forum post. Nothing is saved until you have looked at it —
+              a library written for a CO2 reads perfectly and would be ruinous to run.
+            </p>
+            <div style={{ marginTop: 16 }}>
+              <Ray5LibraryImport />
             </div>
 
             <h2 style={{ marginTop: 44 }}>Kerf</h2>
