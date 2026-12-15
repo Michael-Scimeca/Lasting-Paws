@@ -15,6 +15,7 @@ import type { ImageSettings, MachineProfile, Project } from "libopenlaser/projec
 import { ray5Profile } from "./ray5";
 import { inspectGcode } from "./gcodeInspect";
 import { preparePhotoPixels, type PrepOptions, type PrepReport } from "./photoPrep";
+import { applyScanOffset } from "./scanOffset";
 
 export interface PhotoPlanOptions {
   blob: Blob;
@@ -37,6 +38,12 @@ export interface PhotoPlanOptions {
    * proof on screen and the burn on the wood the same picture.
    */
   prep: PrepOptions;
+  /**
+   * Measured bidirectional ghosting on the wood, mm. 0 leaves the file alone.
+   * Applied after compiling, because it is a correction to where the head
+   * actually goes rather than anything about the picture.
+   */
+  scanOffsetMm: number;
 }
 
 export interface PhotoPlan {
@@ -44,6 +51,8 @@ export interface PhotoPlan {
   profile: MachineProfile;
   pixels: { width: number; height: number };
   prep: PrepReport;
+  /** Raster rows moved by the scan-offset correction, and rows it declined to move. */
+  scan: { shifted: number; skipped: number };
   blocking: string[];
   advisory: string[];
 }
@@ -145,11 +154,17 @@ export async function planPhoto(options: PhotoPlanOptions): Promise<PhotoPlan> {
   );
 
   // CAM reads pixels from this map rather than from the asset blob.
-  const plan = compileJob({
+  const compiled = compileJob({
     project: doc,
     profile,
     assets: new Map([[assetId, source]]),
   });
+
+  /* The correction goes on last and the file is then checked as corrected, so
+   * the bed test sees the lines that will really run rather than the ones that
+   * were compiled. */
+  const scan = applyScanOffset(compiled.gcode, options.scanOffsetMm);
+  const plan = { ...compiled, gcode: scan.lines };
 
   const fileCheck = inspectGcode(plan.gcode, {
     bedWidth: profile.bedWidth,
@@ -162,6 +177,7 @@ export async function planPhoto(options: PhotoPlanOptions): Promise<PhotoPlan> {
     profile,
     pixels: { width: source.width, height: source.height },
     prep,
+    scan: { shifted: scan.rowsShifted, skipped: scan.rowsSkipped },
     blocking: [
       ...plan.warnings.filter((w) => w.blocking).map((w) => w.message),
       ...fileCheck.findings.filter((f) => f.severity === "stop").map((f) => f.message),

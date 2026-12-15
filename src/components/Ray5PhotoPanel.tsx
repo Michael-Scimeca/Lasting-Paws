@@ -71,6 +71,12 @@ export function Ray5PhotoPanel() {
   const [sharpenOn, setSharpenOn] = useState(true);
   const [sharpenAmount, setSharpenAmount] = useState(DEFAULT_UNSHARP.amount);
   const [prepReport, setPrepReport] = useState<PrepReport | null>(null);
+  /* Belongs to the machine at a given speed, not to this photo, so it is kept
+   * on the bench the way kerf is. */
+  const [scanOffset, setScanOffset] = useState<string>(() =>
+    typeof window === "undefined" ? "" : window.localStorage.getItem("lp_scan_offset_mm") ?? ""
+  );
+  const scanOffsetMm = Math.min(1, Math.max(0, Number(scanOffset) || 0));
   /* Memoised on the three values that define it. A fresh object every render
    * would re-proof the photo on every keystroke elsewhere in the panel. */
   const prep: PrepOptions = useMemo(
@@ -235,6 +241,7 @@ export function Ray5PhotoPanel() {
         passes: 1,
         settings,
         prep,
+        scanOffsetMm,
       });
       setPlan(next);
     } catch (e) {
@@ -398,6 +405,37 @@ export function Ray5PhotoPanel() {
           />
         </label>
       </div>
+
+      <div className="lp-cut-row">
+        <label>
+          <span>Scan offset mm</span>
+          <input
+            type="number"
+            min={0}
+            max={1}
+            step={0.01}
+            value={scanOffset}
+            onChange={(e) => {
+              setScanOffset(e.target.value);
+              setPlan(null);
+              if (typeof window !== "undefined") {
+                window.localStorage.setItem("lp_scan_offset_mm", e.target.value);
+              }
+            }}
+            placeholder="0"
+          />
+        </label>
+      </div>
+
+      <p className="lp-cut-note">
+        Burn a solid block and look along the edges. If they read doubled or embossed, that is
+        the head lagging on alternate passes — measure the width of the ghosting and enter it
+        here. It grows with speed, so it belongs to a speed as much as to the machine. Nothing
+        is corrected at 0.
+        {plan && plan.scan.shifted > 0
+          ? ` Last compile moved ${plan.scan.shifted.toLocaleString()} rows.`
+          : ""}
+      </p>
 
       {prepReport && prepReport.levelsApplied && (
         <p className="lp-cut-note">
