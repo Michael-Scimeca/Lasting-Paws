@@ -56,6 +56,8 @@ interface Props {
    * and to say so when the operator exports a different one.
    */
   blankMm?: { widthMm: number; heightMm: number };
+  /** Set while the engraving has not been proofed; holds the Burn button. */
+  gateReason?: string | null;
 }
 
 /** Pulls "3.75 inch" or "95 mm" out of whatever the customer typed. */
@@ -115,6 +117,7 @@ export function CutFileButton({
   photoAperture,
   burnDarkness,
   blankMm,
+  gateReason,
 }: Props) {
   const [open, setOpen] = useState(false);
   const ordered = orderedPreset(variantLabel, blankMm);
@@ -297,10 +300,10 @@ export function CutFileButton({
         cutFileUrl={href}
         reference={reference}
         engraveDarknessPercent={burnDarkness}
-        blockedReason={
+blockedReason={
           tooBig
             ? `${preset.w}\u00d7${preset.h} mm will not fit the Ray5's 400\u00d7400 mm bed.`
-            : null
+            : (gateReason ?? null)
         }
       />
     </div>

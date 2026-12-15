@@ -181,6 +181,10 @@ export function AdminDashboardClient({
   const [tab, setTab] = useState<AdminTab>("orders");
   const sampleEmails = useMemo(() => getAllSampleEmails(), []);
   const [orders, setOrders] = useState<AdminOrderRecord[]>(initialOrders);
+  /* Whether each line's engraving has been proofed, keyed by order and item.
+   * It lives here because the build sheet does the checking and the send panel
+   * owns the Burn button, and neither is the other's parent. */
+  const [proofState, setProofState] = useState<Record<string, { needed: number; done: number }>>({});
   const [settings, setSettings] = useState<AdminSettings>(initialSettings);
 
   const [selectedFolder, setSelectedFolder] = useState<string | null>(
@@ -1614,6 +1618,16 @@ export function AdminDashboardClient({
                                           }
                                         : undefined
                                     }
+                                    gateReason={(() => {
+                                      const st = proofState[`${selectedOrder.folder}:${idx}`];
+                                      if (!st || st.needed === 0) return null;
+                                      if (st.done >= st.needed) return null;
+                                      return (
+                                        `The engraving has not been proofed. Open Show cut positions ` +
+                                        `on this line and read each line of text against the drawing ` +
+                                        `(${st.done} of ${st.needed} checked).`
+                                      );
+                                    })()}
                                   />
                                 )}
                                 {item.frameConfig && (
@@ -1630,6 +1644,16 @@ export function AdminDashboardClient({
                                 )}
                                 {item.frameConfig && item.personalization.petName && (
                                   <WorkshopBuildSheet
+                                    onProofChange={(st) =>
+                                      setProofState((prev) => {
+                                        const key = `${selectedOrder.folder}:${idx}`;
+                                        const was = prev[key];
+                                        if (was && was.needed === st.needed && was.done === st.done) {
+                                          return prev;
+                                        }
+                                        return { ...prev, [key]: st };
+                                      })
+                                    }
                                     config={item.frameConfig}
                                     dimensions={item.frameDimensions}
                                     cutFileQuery={buildCutFileQuery(

@@ -8,12 +8,19 @@ import { getFurVial, vialPocketMm } from "@/data/furVials";
 import { ENGRAVING_FONTS } from "@/data/engraving-fonts";
 import { buildBenchSheet } from "@/lib/printSheet";
 import { CutLayerView } from "./CutLayerView";
+import { LAYER_DISPLAY, RUN_ORDER, type CutLayerRole } from "@/lib/cutLayers";
 
 interface Props {
   /** The query string the cut-file endpoint is called with, minus the leading ?. */
   cutFileQuery: string;
   config?: ModularFrameConfig;
   dimensions?: PhysicalDimensions;
+  /**
+   * Reports whether the engraving has been proofed, so the page can hold the
+   * Burn button until it has. Reported rather than enforced here: this
+   * component knows what was checked, the send panel owns the machine.
+   */
+  onProofChange?: (state: { needed: number; done: number }) => void;
 }
 
 interface CutOp {
@@ -36,6 +43,15 @@ const LAYER_OF: Record<string, CutOp["layer"]> = {
   [CUT_LAYERS.applique.toLowerCase()]: "applique",
 };
 
+/**
+ * Millimetres without the noise. 152.4 rather than 152.40, 88 rather than
+ * 88.00 — a number is read across a workshop, and trailing zeros that carry no
+ * information are just more to read.
+ */
+function trim(mm: number): string {
+  return String(Math.round(mm * 10) / 10);
+}
+
 const LAYER_LABEL: Record<CutOp["layer"], string> = {
   engrave: "Engrave (black)",
   cut: "Cut (red)",
@@ -55,7 +71,12 @@ const LAYER_LABEL: Record<CutOp["layer"], string> = {
  * the layout, and the first time the two drifted the bench would be cutting
  * from numbers that were never true.
  */
-export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) {
+export function WorkshopBuildSheet({
+  cutFileQuery,
+  config,
+  dimensions,
+  onProofChange,
+}: Props) {
   const [ops, setOps] = useState<CutOp[] | null>(null);
   /** The cut file itself, kept so each layer can be drawn on its own. */
   const [svgText, setSvgText] = useState<string | null>(null);
@@ -187,10 +208,14 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
     }
   }, [cutFileQuery]);
 
+  /* Every tick is against one particular file. Change the build, the blank or
+   * the text and the thing that was checked no longer exists, so the checks go
+   * with it rather than carrying a stale approval onto a different piece. */
   useEffect(() => {
     setOps(null);
     setSvgText(null);
     setShowLayers(false);
+    setChecked(new Set());
     setError(null);
   }, [cutFileQuery]);
 
@@ -253,6 +278,7 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
   }
 
   const [printing, setPrinting] = useState(false);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
 
   /**
    * Opens the bench copy in the print dialog: the sheet, then the piece at 1:1.
@@ -341,6 +367,32 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
     }
   }, [cutFileQuery, ops, spec, dimensions]);
 
+  /* What the file will burn as words, to read the drawing against. A glyph the
+   * font could not supply, or a name that came out mirrored, both look like a
+   * name until someone compares them letter by letter. */
+  const q = new URLSearchParams(cutFileQuery);
+  const proofItems = [
+    { key: "pet", label: "Name", value: q.get("pet") ?? "" },
+    { key: "dates", label: "Dates", value: q.get("dates") ?? "" },
+    { key: "line", label: "Quote", value: q.get("line") ?? "" },
+  ].filter((i) => i.value.trim().length > 0);
+  const allChecked = proofItems.length > 0 && proofItems.every((i) => checked.has(i.key));
+
+  const usedLayers = RUN_ORDER.filter((l) => (ops ?? []).some((o) => o.layer === l));
+  const unusedLayers = RUN_ORDER.filter((l) => !usedLayers.includes(l));
+  /* Run order, not file order: engrave and score before cut, because once the
+   * blank is cut free it can shift and anything burned after that lands wrong.
+   * Appliqué last, on its own material. */
+  const runOrdered = [...(ops ?? [])].sort(
+    (a, b) => RUN_ORDER.indexOf(a.layer) - RUN_ORDER.indexOf(b.layer) || a.yMm - b.yMm
+  );
+
+  const needed = proofItems.length;
+  const done = proofItems.filter((i) => checked.has(i.key)).length;
+  useEffect(() => {
+    onProofChange?.({ needed, done });
+  }, [needed, done, onProofChange]);
+
   return (
     <div className="lp-admin-buildsheet">
       <div className="lp-admin-buildsheet-head">
@@ -373,30 +425,92 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
 
       {ops && ops.length > 0 && (
         <>
+          {/* The proof, first and large.
+              A 150px thumbnail cannot tell you whether the name is right, and
+              the name is the one thing on a memorial that must be. So the
+              engraved layer gets its own panel at full width, dark on paper,
+              with what the customer typed printed underneath to read it
+              against - line by line, rather than from memory. Proofreading
+              catches only about seven in ten real-word errors, and a misspelled
+              pet name is still a plausible name, so the comparison has to be
+              deliberate and the run has to wait for it. */}
+          <div className="lp-admin-proof">
+            <div className="lp-admin-proof-head">
+              <strong>Proof the engraving</strong>
+              <span>
+                Read each line against what the customer typed. The burn cannot be undone.
+              </span>
+            </div>
+            {svgText && (
+              <CutLayerView
+                svgText={svgText}
+                layer="engrave"
+                widthMm={dimensions?.widthMm ?? 203}
+                heightMm={dimensions?.heightMm ?? 254}
+                boxPx={520}
+                annotate={false}
+                orientation
+                crop
+              />
+            )}
+            <ul className="lp-admin-proof-items">
+              {proofItems.map((it) => (
+                <li key={it.key}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={checked.has(it.key)}
+                      onChange={(e) => {
+                        const next = new Set(checked);
+                        if (e.target.checked) next.add(it.key);
+                        else next.delete(it.key);
+                        setChecked(next);
+                      }}
+                    />
+                    <span className="lp-admin-proof-label">{it.label}</span>
+                    <span className="lp-admin-proof-value">{it.value}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p className={allChecked ? "lp-admin-proof-ok" : "lp-admin-proof-wait"}>
+              {allChecked
+                ? "Checked. This piece is cleared to cut."
+                : `${proofItems.length - checked.size} of ${proofItems.length} still to check — Burn stays disabled until all are.`}
+            </p>
+          </div>
+
           <table className="lp-admin-cuttable">
             <thead>
               <tr>
-                <th>Operation</th>
+                <th>Op</th>
                 <th>Layer</th>
+                <th>What</th>
                 <th>Centre X</th>
                 <th>Centre Y</th>
                 <th>Size</th>
               </tr>
             </thead>
             <tbody>
-              {ops.map((o, i) => (
+              {runOrdered.map((o, i) => (
                 <tr key={`${o.label}-${i}`} className={o.offBoard ? "lp-admin-offboard" : undefined}>
+                  {/* Numbered in tens, the way a shop traveller is, so a step
+                      can be slipped in later without renumbering the rest. */}
+                  <td>{(i + 1) * 10}</td>
+                  <td>
+                    <span className="lp-admin-badge" data-layer={o.layer}>
+                      {LAYER_DISPLAY[o.layer].badge}
+                    </span>{" "}
+                    {LAYER_DISPLAY[o.layer].label}
+                  </td>
                   <td>
                     {o.label}
                     {o.offBoard && " — OFF THE BLANK"}
                   </td>
-                  <td>{LAYER_LABEL[o.layer]}</td>
-                  <td>{(o.xMm + o.wMm / 2).toFixed(1)} mm</td>
-                  <td>{(o.yMm + o.hMm / 2).toFixed(1)} mm</td>
-                  <td>
-                    {o.round
-                      ? `⌀ ${o.wMm.toFixed(1)} mm`
-                      : `${o.wMm.toFixed(1)} × ${o.hMm.toFixed(1)} mm`}
+                  <td className="lp-admin-num">{trim(o.xMm + o.wMm / 2)}</td>
+                  <td className="lp-admin-num">{trim(o.yMm + o.hMm / 2)}</td>
+                  <td className="lp-admin-num">
+                    {o.round ? `⌀ ${trim(o.wMm)}` : `${trim(o.wMm)} × ${trim(o.hMm)}`}
                   </td>
                 </tr>
               ))}
@@ -415,41 +529,65 @@ export function WorkshopBuildSheet({ cutFileQuery, config, dimensions }: Props) 
           </div>
 
           {showLayers && svgText && (
-            <div className="lp-admin-layers">
-              {(["engrave", "cut", "score", "applique"] as const).map((layer) => {
-                const ofLayer = ops.filter((o) => o.layer === layer);
-                return (
-                  <figure key={layer} className="lp-admin-layer">
-                    <CutLayerView
-                      svgText={svgText}
-                      colour={CUT_LAYERS[layer]}
-                      widthMm={dimensions?.widthMm ?? 203}
-                      heightMm={dimensions?.heightMm ?? 254}
-                    />
-                    <figcaption>
-                      <strong>{LAYER_LABEL[layer]}</strong>
-                      {ofLayer.length === 0 ? (
-                        <span className="lp-admin-layer-none"> — not used</span>
-                      ) : (
+            <>
+              <div className="lp-admin-layers">
+                {usedLayers.map((layer) => {
+                  const ofLayer = ops.filter((o) => o.layer === layer);
+                  return (
+                    <figure
+                      key={layer}
+                      className="lp-admin-layer"
+                      data-wide={layer === "engrave" ? "true" : undefined}
+                      data-separate={layer === "applique" ? "true" : undefined}
+                    >
+                      <CutLayerView
+                        svgText={svgText}
+                        layer={layer}
+                        widthMm={dimensions?.widthMm ?? 203}
+                        heightMm={dimensions?.heightMm ?? 254}
+                        boxPx={layer === "engrave" ? 300 : 170}
+                      />
+                      <figcaption>
+                        <strong>
+                          <span className="lp-admin-badge" data-layer={layer}>
+                            {LAYER_DISPLAY[layer].badge}
+                          </span>{" "}
+                          {LAYER_DISPLAY[layer].label}
+                        </strong>
+                        {layer === "applique" && (
+                          <span className="lp-admin-layer-sep"> — separate 1/8&Prime; stock</span>
+                        )}
                         <ul>
                           {ofLayer.map((o, i) => (
-                            <li key={`${o.label}-${i}`} className={o.offBoard ? "lp-admin-offboard" : undefined}>
-                              {o.label}{" "}
-                              {o.round
-                                ? `⌀ ${o.wMm.toFixed(1)}`
-                                : `${o.wMm.toFixed(1)} × ${o.hMm.toFixed(1)}`}{" "}
-                              mm at {(o.xMm + o.wMm / 2).toFixed(1)},{" "}
-                              {(o.yMm + o.hMm / 2).toFixed(1)}
+                            <li
+                              key={`${o.label}-${i}`}
+                              className={o.offBoard ? "lp-admin-offboard" : undefined}
+                            >
+                              {o.label} {o.round ? `⌀ ${trim(o.wMm)}` : `${trim(o.wMm)} × ${trim(o.hMm)}`} mm
+                              at {trim(o.xMm + o.wMm / 2)}, {trim(o.yMm + o.hMm / 2)}
                               {o.offBoard && " — OFF THE BLANK"}
                             </li>
                           ))}
                         </ul>
-                      )}
-                    </figcaption>
-                  </figure>
-                );
-              })}
-            </div>
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+              {unusedLayers.length > 0 && (
+                <p className="lp-admin-unused">
+                  Not used on this piece:{" "}
+                  {unusedLayers.map((l) => (
+                    <span key={l} className="lp-admin-chip">
+                      {LAYER_DISPLAY[l].badge} {LAYER_DISPLAY[l].label}
+                    </span>
+                  ))}
+                </p>
+              )}
+              <p className="lp-admin-buildsheet-note">
+                All layer views are drawn at the same scale, in run order.
+              </p>
+            </>
           )}
           <p className="lp-admin-buildsheet-note">
             Measured from the cut file itself, origin top-left of the blank. Appliqué

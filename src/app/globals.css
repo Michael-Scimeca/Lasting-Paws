@@ -20943,38 +20943,154 @@ select:not([multiple]) {
   background: rgba(0, 0, 0, 0.18);
 }
 
-/* Each cut-file layer drawn on its own, with its millimetres beside it. */
+/* ── Build sheet: proof, operations table and layer views ───────────────── */
+
+.lp-admin-proof {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.26);
+}
+.lp-admin-proof-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.lp-admin-proof-head span {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.lp-admin-proof-items {
+  list-style: none;
+  margin: 12px 0 8px;
+  padding: 0;
+}
+.lp-admin-proof-items li {
+  margin-bottom: 6px;
+}
+.lp-admin-proof-items label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+}
+.lp-admin-proof-label {
+  flex: 0 0 62px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lp-admin-proof-value {
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.lp-admin-proof-ok {
+  color: #7fc08a;
+  font-size: 0.85rem;
+  margin: 0;
+}
+.lp-admin-proof-wait {
+  color: #c9a227;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* Numbers in a column the eye can run down. */
+.lp-admin-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The layer's letter, so hue is never the only thing carrying the meaning. */
+.lp-admin-badge {
+  display: inline-block;
+  min-width: 1.25em;
+  padding: 0 0.3em;
+  border-radius: 3px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1a1310;
+  background: #cfc8bf;
+}
+.lp-admin-badge[data-layer="engrave"] { background: #d9d2c8; }
+.lp-admin-badge[data-layer="cut"] { background: #d55e00; color: #fff; }
+.lp-admin-badge[data-layer="score"] { background: #0072b2; color: #fff; }
+.lp-admin-badge[data-layer="applique"] { background: #009e73; color: #04281f; }
+
 .lp-admin-layers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 14px;
   margin-top: 12px;
 }
 .lp-admin-layer {
   margin: 0;
   display: flex;
-  gap: 12px;
+  /* Stacked by default: in one grid column the drawing left only about 70px
+     for the measurements, which wrapped every line five deep. Full width under
+     the drawing is readable at any card size. */
+  flex-direction: column;
+  gap: 14px;
   align-items: flex-start;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.22);
 }
+/* Engrave carries detail that has to be read, so it gets the room. The other
+   panels are an inventory and stay the same size as each other. */
+.lp-admin-layer[data-wide="true"] {
+  grid-column: span 2;
+  flex-direction: row;
+}
+@media (max-width: 760px) {
+  .lp-admin-layer[data-wide="true"] {
+    grid-column: auto;
+    flex-direction: column;
+  }
+}
+.lp-admin-layer[data-separate="true"] {
+  border-style: dashed;
+  border-color: #009e73;
+}
 .lp-admin-layerview {
   flex: 0 0 auto;
   line-height: 0;
+}
+.lp-admin-layerview svg {
+  border-radius: 4px;
 }
 .lp-admin-layer figcaption {
   font-size: 0.78rem;
   min-width: 0;
 }
 .lp-admin-layer figcaption ul {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   padding-left: 14px;
 }
 .lp-admin-layer figcaption li {
-  margin-bottom: 2px;
+  margin-bottom: 3px;
+  font-variant-numeric: tabular-nums;
 }
-.lp-admin-layer-none {
+.lp-admin-layer-sep {
+  color: #009e73;
+}
+.lp-admin-unused {
+  margin-top: 10px;
+  font-size: 0.8rem;
   color: var(--ink-soft);
+}
+.lp-admin-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.74rem;
 }
