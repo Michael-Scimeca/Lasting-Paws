@@ -287,6 +287,58 @@ export function useFrameArrange({
     return changed;
   }, [metrics, layout]);
 
+  /**
+   * Pin the drawing scale to the measuring scale.
+   *
+   * `--mfb-in` is what the artwork is drawn in; `pxPerMm` above is what a drag
+   * is read back in. They are the same physical quantity reached two different
+   * ways — a container query against `[data-frame-box]`, and that box measured
+   * — and the whole true-scale design rests on them agreeing. Nothing enforced
+   * it. A preview turned up with the frame itself the right 238px for an 8"
+   * board while everything inside it was drawn at 75px to the inch instead of
+   * 29.75: the query had stopped resolving against the frame and `100cqw` fell
+   * back to the viewport. The collar came out 2.5x too tall and overhanging
+   * the moulding, and because placements are measured off the drawing, a piece
+   * dragged in that state would have been recorded — and cut — somewhere else.
+   *
+   * Writing the measured value back as an inline custom property makes them
+   * one number rather than two that are supposed to match. The stylesheet's
+   * `calc(100cqw / var(--mfb-frame-w))` stays as the first-paint value.
+   *
+   * Nothing in the frame box's own size depends on `--mfb-in` — the slot is
+   * positioned in percentages of the scene — so this cannot feed back into the
+   * measurement it came from. The epsilon keeps sub-pixel jitter from writing.
+   */
+  useLayoutEffect(() => {
+    const host = interiorRef.current;
+    if (!host) return;
+    const frame = host.closest("[data-frame-box]") as HTMLElement | null;
+    if (!frame) return;
+
+    const pin = (w: number) => {
+      if (!(w > 0) || !(widthMm > 0)) return;
+      const perIn = (w / widthMm) * 25.4;
+      if (!Number.isFinite(perIn) || perIn <= 0) return;
+      const prev = parseFloat(frame.style.getPropertyValue("--mfb-in"));
+      if (Number.isFinite(prev) && Math.abs(prev - perIn) < 0.0001) return;
+      frame.style.setProperty("--mfb-in", `${perIn.toFixed(4)}px`);
+    };
+
+    const ro = new ResizeObserver((entries) => {
+      const e = entries[entries.length - 1];
+      // Layout width, not the client rect. The order preview draws the piece
+      // at its natural size and scales the whole thing down with a transform,
+      // so the rect is already shrunk while `--mfb-in` is spent inside that
+      // transform. Feeding it the rect shrank the artwork a second time and
+      // the collar came out five times too small. ResizeObserver reports the
+      // untransformed box, which is the one the stylesheet draws in.
+      const size = e?.borderBoxSize?.[0];
+      pin(size ? size.inlineSize : frame.offsetWidth);
+    });
+    ro.observe(frame);
+    return () => ro.disconnect();
+  }, [widthMm]);
+
   useLayoutEffect(() => {
     if (remeasureNatural()) setNaturalVersion((v) => v + 1);
   });
