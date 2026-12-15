@@ -34,3 +34,17 @@
     --box-w: 132;
   }
 }
+
+/* The drawing is scaled, never re-flowed, so a smaller box is only a smaller
+   --box-w. Each of these matches the thumbnail it replaces. */
+.receipt {
+  --box-w: 184;
+}
+
+.bag {
+  --box-w: 104;
+}
+
+.drawer {
+  --box-w: 78;
+}

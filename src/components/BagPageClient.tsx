@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderFramePreview } from "./OrderFramePreview";
 import { useCart } from "./CartProvider";
 import { PawLink } from "./PawTransitionProvider";
 import { calculateDeposit, DEPOSIT_PERCENT } from "@/lib/deposit";
@@ -45,7 +46,22 @@ export function BagPageClient() {
                 <article key={item.lineId} className="lp-bag-page-row">
                   <PawLink href={`/shop/${item.productSlug}`} className="lp-bag-page-thumb-link">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-bag-page-thumb" />
+                    {item.frameConfig ? (
+                      <OrderFramePreview
+                        config={item.frameConfig}
+                        dimensions={item.frameDimensions}
+                        productSlug={item.productSlug}
+                        productName={item.productName}
+                        petName={item.personalization.petName}
+                        dates={item.personalization.dates}
+                        engravingNote={item.personalization.engravingNote}
+                        fallbackImage={item.image}
+                        alt={`${item.productName} as you arranged it`}
+                        size="bag"
+                      />
+                    ) : (
+                      <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-bag-page-thumb" />
+                    )}
                   </PawLink>
                   <div className="lp-bag-page-info">
                     <div className="lp-bag-item-top">

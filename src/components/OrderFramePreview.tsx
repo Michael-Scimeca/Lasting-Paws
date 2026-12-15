@@ -15,6 +15,8 @@ interface OrderFramePreviewProps {
   /** Falls back to this when the line has no frame build stored. */
   fallbackImage: string;
   alt: string;
+  /** How big a box to draw it in. The drawing scales; it does not re-flow. */
+  size?: "receipt" | "bag" | "drawer";
 }
 
 /**
@@ -42,9 +44,14 @@ export function OrderFramePreview({
   engravingNote,
   fallbackImage,
   alt,
+  size = "receipt",
 }: OrderFramePreviewProps) {
   return (
-    <div className={styles.shell} role="img" aria-label={alt}>
+    <div
+      className={`${styles.shell} ${styles[size]}`}
+      role="img"
+      aria-label={alt}
+    >
       <div className={styles.inner}>
         <ModularFrameBuilder
           productSlug={productSlug}

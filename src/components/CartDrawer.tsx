@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderFramePreview } from "./OrderFramePreview";
 import { useEffect, useRef } from "react";
 import { useCart } from "./CartProvider";
 import { usePawTransition } from "./PawTransitionProvider";
@@ -291,7 +292,22 @@ export function CartDrawer() {
                     aria-label={`View ${item.productName}`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-bag-thumb" />
+                    {item.frameConfig ? (
+                      <OrderFramePreview
+                        config={item.frameConfig}
+                        dimensions={item.frameDimensions}
+                        productSlug={item.productSlug}
+                        productName={item.productName}
+                        petName={item.personalization.petName}
+                        dates={item.personalization.dates}
+                        engravingNote={item.personalization.engravingNote}
+                        fallbackImage={item.image}
+                        alt={`${item.productName} as you arranged it`}
+                        size="drawer"
+                      />
+                    ) : (
+                      <img decoding="async" loading="lazy" src={item.image} alt={item.productName} className="lp-bag-thumb" />
+                    )}
                   </button>
                   <div className="lp-bag-item-info">
                     <div className="lp-bag-item-top">
