@@ -8,6 +8,9 @@ import { getFurVial, vialPocketMm } from "@/data/furVials";
 import { ENGRAVING_FONTS } from "@/data/engraving-fonts";
 import { buildBenchSheet } from "@/lib/printSheet";
 import { CutLayerView } from "./CutLayerView";
+import { CutProofComposite } from "./CutProofComposite";
+import { ProofLayers } from "./ProofLayers";
+import type { CutOp } from "@/lib/cutFileShapes";
 import { LAYER_DISPLAY, RUN_ORDER, type CutLayerRole } from "@/lib/cutLayers";
 
 interface Props {
@@ -21,19 +24,6 @@ interface Props {
    * component knows what was checked, the send panel owns the machine.
    */
   onProofChange?: (state: { needed: number; done: number }) => void;
-}
-
-interface CutOp {
-  label: string;
-  layer: "engrave" | "cut" | "score" | "applique";
-  /** Millimetres from the top-left of the blank, which is the laser's origin. */
-  xMm: number;
-  yMm: number;
-  wMm: number;
-  hMm: number;
-  round: boolean;
-  /** True when the operation falls outside the blank — it cannot be cut. */
-  offBoard?: boolean;
 }
 
 const LAYER_OF: Record<string, CutOp["layer"]> = {
@@ -81,6 +71,13 @@ export function WorkshopBuildSheet({
   /** The cut file itself, kept so each layer can be drawn on its own. */
   const [svgText, setSvgText] = useState<string | null>(null);
   const [showLayers, setShowLayers] = useState(false);
+  /**
+   * Which drawing the proof panel shows: the piece on the chosen wood backer,
+   * all cut/engrave layers together to catch overlaps, or the downloadable layer stack.
+   */
+  const [proofView, setProofView] = useState<"wood" | "plan" | "layers">("wood");
+  /** Captions every shape with the size the table beside it reports. */
+  const [showSizes, setShowSizes] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -133,6 +130,11 @@ export function WorkshopBuildSheet({
             const w = Number(el.getAttribute("width")) || 0;
             const h = Number(el.getAttribute("height")) || 0;
             if (Math.abs(w - widthMm) < 1 && Math.abs(h - heightMm) < 1) return "Blank outline";
+            /* A collar slot is tall and narrow like a vial pocket but far
+             * smaller — a strap's thickness across and its width along. Named
+             * before the vial so the pair at the foot of the board do not come
+             * off the sheet as two fur vials. */
+            if (w < 10 && h < 30) return "Collar slot";
             return h > w ? "Fur vial pocket" : "Photo aperture";
           }
           if (tag === "g") return "Symbol";
@@ -440,19 +442,59 @@ export function WorkshopBuildSheet({
               <span>
                 Read each line against what the customer typed. The burn cannot be undone.
               </span>
+              <div className="lp-admin-proof-views" role="group" aria-label="Proof drawing">
+                {([
+                  ["wood", "On the wood", "The finished piece on the chosen backer"],
+                  ["plan", "All layers", "Every operation at once, to catch overlaps"],
+                  ["layers", "Layer stack", "The finished piece, layer by layer, with downloads"],
+                ] as const).map(([id, label, hint]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    title={hint}
+                    aria-pressed={proofView === id}
+                    className="lp-admin-mini-btn"
+                    onClick={() => setProofView(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  title="Caption every operation with its measured size"
+                  aria-pressed={showSizes}
+                  className="lp-admin-mini-btn"
+                  onClick={() => setShowSizes((v) => !v)}
+                >
+                  Sizes
+                </button>
+              </div>
             </div>
-            {svgText && (
-              <CutLayerView
-                svgText={svgText}
-                layer="engrave"
-                widthMm={dimensions?.widthMm ?? 203}
-                heightMm={dimensions?.heightMm ?? 254}
-                boxPx={520}
-                annotate={false}
-                orientation
-                crop
-              />
-            )}
+            {svgText &&
+              (proofView === "layers" ? (
+                <ProofLayers
+                  svgText={svgText}
+                  widthMm={dimensions?.widthMm ?? 203}
+                  heightMm={dimensions?.heightMm ?? 254}
+                  reference={q.get("ref") ?? "proof"}
+                  wood={config?.backerWood}
+                  frameWood={config?.frameWood}
+                  collarStyle={config?.collarStyle}
+                  ops={ops ?? undefined}
+                  boxPx={520}
+                />
+              ) : (
+                <CutProofComposite
+                  svgText={svgText}
+                  widthMm={dimensions?.widthMm ?? 203}
+                  heightMm={dimensions?.heightMm ?? 254}
+                  wood={config?.backerWood}
+                  mode={proofView === "wood" ? "wood" : "plan"}
+                  boxPx={520}
+                  ops={ops ?? undefined}
+                  showSizes={showSizes}
+                />
+              ))}
             <ul className="lp-admin-proof-items">
               {proofItems.map((it) => (
                 <li key={it.key}>

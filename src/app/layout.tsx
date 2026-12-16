@@ -301,11 +301,19 @@ export default async function RootLayout({
 }>) {
   const session = await getSession();
 
+  const devPrePaintScript = `(function(){try{var r=document.documentElement.style;var rs=localStorage.getItem("lp_engraved_swirl_v1");if(rs){var s=JSON.parse(rs);if(typeof s.opacity==="number")r.setProperty("--engraved-swirl-opacity",(s.opacity/100).toFixed(2));if(typeof s.width==="number")r.setProperty("--engraved-swirl-width",s.width+"px");if(typeof s.top==="number")r.setProperty("--engraved-swirl-top",s.top+"px");if(typeof s.left==="number")r.setProperty("--engraved-swirl-left",s.left+"px");}var rw=localStorage.getItem("lp_wood_bg_pattern_v1");if(rw){var w=JSON.parse(rw);if(typeof w.visible==="boolean")r.setProperty("--wood-bg-display",w.visible?"block":"none");if(w.color)r.setProperty("--wood-bg-color",w.color);if(typeof w.opacity==="number")r.setProperty("--wood-bg-opacity",(w.opacity/100).toFixed(2));if(w.repeat)r.setProperty("--wood-bg-repeat",w.repeat);if(typeof w.fixed==="boolean")r.setProperty("--wood-bg-pos",w.fixed?"fixed":"absolute");if(w.sizeMode==="px"&&typeof w.sizePx==="number")r.setProperty("--wood-bg-size",w.sizePx+"px auto");else if(w.sizeMode==="100%")r.setProperty("--wood-bg-size","100% auto");else if(w.sizeMode)r.setProperty("--wood-bg-size",w.sizeMode);}}catch(e){}})();`;
+
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${barlowCondensed.variable} ${openSans.variable} ${permanentMarker.variable} ${ebGaramond.variable} ${playfairDisplay.variable} ${libreBaskerville.variable} ${cinzel.variable} ${montserrat.variable} ${josefinSans.variable} ${cormorantGaramond.variable} ${lora.variable} ${merriweather.variable} ${bodoniModa.variable} ${raleway.variable} ${poppins.variable} ${oswald.variable} ${quicksand.variable} ${greatVibes.variable} ${dancingScript.variable} ${alexBrush.variable} ${allura.variable} ${pacifico.variable} ${sacramento.variable} ${parisienne.variable} ${caveat.variable}`}
     >
+      {process.env.NODE_ENV === "development" && (
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: devPrePaintScript }} />
+        </head>
+      )}
       <body translate="yes">
         <div className="site-wood-bg" aria-hidden="true" />
         <div className="site-engraved-lines" aria-hidden="true" />

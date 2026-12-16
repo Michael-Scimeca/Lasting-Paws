@@ -1,6 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { engravableNote } from "@/lib/engravingText";
+import { collarSlotsMm } from "@/data/collarSlots";
+import { cutFileReadiness, type PieceFeatures } from "@/lib/cutFileReadiness";
+import { buildHandoffNote } from "@/lib/handoffNote";
+import { svgToLightburn } from "@/lib/lightburnExport";
+import { downloadFromUrl, downloadText } from "@/lib/svgExport";
 import { ENGRAVING_FONTS, type EngravingFontId } from "./EngravingPreview";
 import {
   CLASSIC_ENGRAVING_SYMBOLS,
@@ -46,6 +52,17 @@ interface Props {
   vialPocket?: string;
   /** Photo aperture as "58x56" in mm, when the piece has a window. */
   photoAperture?: string;
+  /**
+   * What the finished piece is made of, from the order.
+   *
+   * Used twice: the collar slots are measured for whichever blank is selected
+   * here (sent as fixed numbers, exporting a 6x8 from an 8x10 order would put
+   * a slot through the edge), and the export is checked against this list so
+   * a file that is short of a whole feature cannot leave quietly.
+   */
+  pieceHas?: PieceFeatures;
+  /** Measured strap thickness from the workshop settings, mm. */
+  strapThicknessMm?: number;
   /**
    * The customer's burn-darkness setting, 55-135. Does not change the cut file,
    * which carries geometry only, so it rides to the burn planner instead.
@@ -115,6 +132,8 @@ export function CutFileButton({
   symbolStyle,
   vialPocket,
   photoAperture,
+  pieceHas,
+  strapThicknessMm,
   burnDarkness,
   blankMm,
   gateReason,
@@ -148,7 +167,8 @@ export function CutFileButton({
       h: String(preset.h),
     });
     if (dates) p.set("dates", dates);
-    if (line) p.set("line", line);
+    const note = engravableNote(line);
+    if (note) p.set("line", note);
     if (discMm > 0) p.set("disc", String(discMm));
     if (symbolId && symbolId !== "none") p.set("symbol", symbolId);
     if (layout) p.set("layout", layout);
@@ -157,12 +177,38 @@ export function CutFileButton({
     if (symbolStyle === "raised") p.set("symStyle", "raised");
     if (vialPocket) p.set("vial", vialPocket);
     if (photoAperture) p.set("photo", photoAperture);
+    if (pieceHas?.collar) {
+      const slots = collarSlotsMm(preset.w, undefined, strapThicknessMm);
+      p.set("collar", `${slots.wMm},${slots.hMm},${slots.spanMm}`);
+    }
     if (kerfMm > 0) p.set("kerf", String(kerfMm));
     return `/api/admin/cutfile?${p.toString()}`;
   }, [
     reference, petName, dates, line, fontId, preset, discMm, symbolId,
     layout, letteringStyle, symbolMm, symbolStyle, vialPocket, photoAperture, kerfMm,
+    pieceHas, strapThicknessMm,
   ]);
+
+  const [packing, setPacking] = useState<string | null>(null);
+  /* A failed hand-off has to say so. Silently handing back nothing looks
+   * exactly like a browser that blocked the download. */
+  const [err, setErr] = useState<string | null>(null);
+  /** The share link, once minted. Shown rather than only copied, because a
+   *  clipboard write that silently fails looks exactly like one that worked. */
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+
+  /* Checked against the order rather than against itself: a file missing a
+   * whole recess is still a valid file, and looks like one. */
+  const readiness = useMemo(
+    () =>
+      cutFileReadiness(
+        pieceHas,
+        new URLSearchParams(href.split("?")[1] ?? ""),
+        { widthMm: preset.w, heightMm: preset.h },
+        blankMm
+      ),
+    [pieceHas, href, preset, blankMm]
+  );
 
   if (!open) {
     return (
@@ -281,9 +327,150 @@ export function CutFileButton({
         </p>
       )}
 
+      {err && <p className="lp-cut-warn">{err}</p>}
+
+      {shareUrl && (
+        <p className="lp-cut-share">
+          Copied. Anyone with this link can download the cut file for{" "}
+          <b>{reference}</b> &mdash; it expires in 30 days and cannot be withdrawn before
+          then.
+          <input readOnly value={shareUrl} onFocus={(e) => e.currentTarget.select()} />
+        </p>
+      )}
+
+      {readiness.issues.length > 0 && (
+        <div className="lp-cut-missing" role="status">
+          <strong>
+            This file will not cut {readiness.issues.length === 1 ? "one part" : `${readiness.issues.length} parts`} of the piece
+          </strong>
+          <ul>
+            {readiness.issues.map((i) => (
+              <li key={i.what}>
+                <b>{i.what}</b> — {i.fix}
+              </li>
+            ))}
+          </ul>
+          <span>
+            The blank still cuts and still looks finished, so this is the only place it shows.
+          </span>
+        </div>
+      )}
+
       <div className="lp-cut-actions">
-        <a className="btn btn-primary btn-sm" href={href} download>
-          Download SVG
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={packing !== null}
+          title="Opens in LightBurn with the four layers already assigned and ordered"
+          onClick={async () => {
+            setPacking("lbrn");
+            setErr(null);
+            try {
+              const url = new URL(href, window.location.origin);
+              const res = await fetch(url.pathname + url.search, { cache: "no-store" });
+              if (!res.ok) throw new Error(`The cut file endpoint returned ${res.status}.`);
+              const base = `${reference.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-cut-file`;
+              downloadText(
+                svgToLightburn(await res.text(), { heightMm: preset.h, reference }),
+                `${base}.lbrn2`
+              );
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : "The LightBurn file could not be built.");
+            } finally {
+              setPacking(null);
+            }
+          }}
+        >
+          {packing === "lbrn" ? "Building\u2026" : "LightBurn file"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={packing !== null}
+          title="A link to a page with the drawing, the download and the notes on it"
+          onClick={async () => {
+            setPacking("link");
+            setErr(null);
+            try {
+              const url = new URL(href, window.location.origin);
+              url.searchParams.delete("kerf");
+              const res = await fetch("/api/admin/handoff", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  query: url.search.replace(/^\?/, ""),
+                  reference,
+                }),
+              });
+              const data = (await res.json()) as { url?: string; error?: string };
+              if (!res.ok || !data.url) throw new Error(data.error ?? "The link could not be made.");
+              setShareUrl(data.url);
+              await navigator.clipboard?.writeText(data.url).catch(() => {});
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : "The link could not be made.");
+            } finally {
+              setPacking(null);
+            }
+          }}
+        >
+          {packing === "link" ? "Making\u2026" : "Share link"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={packing !== null}
+          title="The cut file at true size, plus a note explaining it, named to match"
+          onClick={async () => {
+            setPacking("\u2026");
+            setErr(null);
+            try {
+              /* Kerf is stripped for a hand-off. It compensates for the beam
+               * that cut it here, and baked into a file going to someone
+               * else's machine it is simply wrong by the difference between
+               * two beams — a recess that will not take what goes in it.
+               * They take out their own. */
+              const url = new URL(href, window.location.origin);
+              url.searchParams.delete("kerf");
+              const base = `${reference.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-cut-file`;
+              await downloadFromUrl(url.pathname + url.search, `${base}.svg`);
+              /* The same geometry as a LightBurn project, so the layers do not
+               * have to be assigned by hand at the other end. */
+              const res = await fetch(url.pathname + url.search, { cache: "no-store" });
+              if (res.ok) {
+                downloadText(
+                  svgToLightburn(await res.text(), {
+                    heightMm: preset.h,
+                    reference,
+                  }),
+                  `${base}.lbrn2`
+                );
+              }
+              downloadText(
+                buildHandoffNote({
+                  reference,
+                  widthMm: preset.w,
+                  heightMm: preset.h,
+                  kerfMm: 0,
+                  piece: pieceHas,
+                  materialNote: variantLabel,
+                }),
+                `${base}-README.txt`
+              );
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : "The hand-off pack could not be built.");
+            } finally {
+              setPacking(null);
+            }
+          }}
+        >
+          {packing ? "Preparing…" : "Hand-off pack"}
+        </button>
+        <a
+          className={`btn btn-sm ${readiness.ok ? "btn-ghost" : "btn-warn"}`}
+          href={href}
+          download
+        >
+          {readiness.ok ? "Download for the laser" : "Download anyway"}
         </a>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
           Close

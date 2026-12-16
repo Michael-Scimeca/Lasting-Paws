@@ -51,6 +51,15 @@ export interface AdminSettings {
   announcementEnabled: boolean;
   announcementText: string;
   productOverrides: Record<string, ProductAdminOverride>;
+  /**
+   * Measured thickness of a collar strap where it passes through the board, mm.
+   *
+   * A bench measurement rather than a constant, because it is the one number in
+   * the collar slot that cannot be derived from anything else on the order, and
+   * getting it wrong is wrong on every piece. Take it with calipers on a folded
+   * strap of the stock actually used.
+   */
+  strapThicknessMm: number;
   updatedAt?: string;
 }
 
@@ -70,6 +79,8 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   announcementEnabled: false,
   announcementText: "Hand-engraved in Schaumburg, IL — 50% deposit locks in your scaled 24-hour proof.",
   productOverrides: {},
+  /* A flat leather collar with a little room. Replace it with a measurement. */
+  strapThicknessMm: 4,
 };
 
 export interface AdminOrderFile {

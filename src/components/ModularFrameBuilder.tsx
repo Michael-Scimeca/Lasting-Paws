@@ -314,7 +314,17 @@ const MODULAR_FRAME_PRESETS: Record<string, Partial<ModularFrameConfig>> = {
     outerFinish: "walnut-birch",
     showClay: true,
     pawMode: "clay",
-    showPhoto: true,
+    /* Off at the default 8x10.
+     *
+     * The clay disc, the vial, the collar and the lettering already fill that
+     * board, so a preset that switched the photo on was switching on something
+     * the fit pass then took straight back off — and the first thing anyone saw
+     * on opening the page was a red warning about a piece they had not asked
+     * for. The piece is sold on the clay print, the fur and the collar; the
+     * photo is an addition, and the right moment to say it will not fit is when
+     * somebody asks for it, not before. Ticking Pet Photo still gives that
+     * warning, and a 10x12 still has room for it. */
+    showPhoto: false,
     photoFrameStyle: "square",
     photoFrameFinish: "walnut",
     showCollar: true,

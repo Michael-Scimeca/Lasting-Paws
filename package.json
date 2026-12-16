@@ -9,7 +9,8 @@
     "lint": "next lint",
     "gen:symbols": "node scripts/gen-symbol-geometry.mjs",
     "check:symbols": "node scripts/gen-symbol-geometry.mjs --check",
-    "prebuild": "node scripts/gen-symbol-geometry.mjs --check"
+    "prebuild": "node scripts/gen-symbol-geometry.mjs --check && node scripts/check-cutfile-readers.mjs",
+    "check:cutfile": "node scripts/check-cutfile-readers.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

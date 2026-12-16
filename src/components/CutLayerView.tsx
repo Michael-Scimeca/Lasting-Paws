@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { CUT_LAYERS, DRAWING_PAPER, LAYER_DISPLAY, type CutLayerRole } from "@/lib/cutLayers";
+import { DRAWING_PAPER, LAYER_DISPLAY, type CutLayerRole } from "@/lib/cutLayers";
+import { collectCutShapes } from "@/lib/cutFileShapes";
 
 interface Props {
   /** The cut file, as fetched. */
@@ -25,14 +26,6 @@ interface Props {
    * piece sits, not what it says.
    */
   crop?: boolean;
-}
-
-function colourOf(el: Element): string {
-  const stroke = (el.getAttribute("stroke") ?? "").trim().toLowerCase();
-  const fill = (el.getAttribute("fill") ?? "").trim().toLowerCase();
-  if (stroke && stroke !== "none") return stroke;
-  if (fill && fill !== "none") return fill;
-  return "";
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -133,26 +126,28 @@ export function CutLayerView({
     const content = document.createElementNS(NS, "g");
     out.appendChild(content);
 
-    const want = CUT_LAYERS[layer].toLowerCase();
+    /* Shapes are collected through the file's own structure rather than
+     * plucked out of it by selector. Symbols arrive inside a <g> that carries
+     * both their colour and the transform scaling them down to millimetres;
+     * read flat, they match no layer and are dropped from the proof entirely,
+     * which is the one drawing that must show every mark the laser will make. */
     let kept = 0;
-    src.querySelectorAll("path, circle, rect, line, polyline, polygon, ellipse").forEach((el) => {
-      if (colourOf(el) !== want) return;
-      const copy = document.importNode(el, true) as SVGElement;
-      const isFill = (el.getAttribute("fill") ?? "").trim().toLowerCase() === want;
-      if (isFill) {
+    collectCutShapes(src, document).forEach((found) => {
+      if (found.role !== layer) return;
+      const copy = found.shape;
+      if (found.filled) {
         copy.setAttribute("fill", style.hatch ? `url(#hatch-${uid})` : style.ink);
         if (style.hatch) {
           copy.setAttribute("stroke", style.ink);
           copy.setAttribute("stroke-width", "0.6");
           if (style.dash) copy.setAttribute("stroke-dasharray", style.dash);
         }
-      }
-      if ((el.getAttribute("stroke") ?? "").trim().toLowerCase() === want) {
+      } else {
         copy.setAttribute("stroke", style.ink);
         copy.setAttribute("stroke-width", layer === "cut" ? "1.3" : "0.9");
         if (style.dash) copy.setAttribute("stroke-dasharray", style.dash);
       }
-      content.appendChild(copy);
+      content.appendChild(found.node);
       kept += 1;
     });
 

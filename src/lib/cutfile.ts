@@ -210,6 +210,17 @@ export interface CutFileSpec {
    * the same job as far as the automatic layout is concerned.
    */
   photoApertureMm?: { wMm: number; hMm: number };
+  /**
+   * The pair of slots a collar strap threads through, and their centre-to-
+   * centre span.
+   *
+   * Present means the piece carries a collar. Absent means it does not and the
+   * file is unchanged — which is what every file did before this existed,
+   * including the ones for pieces that were sold with a collar. The builder
+   * has drawn a collar since the beginning and the cut file never cut the
+   * slots, so those blanks came off the laser with nowhere to mount one.
+   */
+  collarSlotMm?: { wMm: number; hMm: number; spanMm: number };
   /** Outline of the blank, cut rather than engraved. */
   includeOutline?: boolean;
   /**
@@ -294,6 +305,7 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     clayDiscMm,
     vialPocketMm,
     photoApertureMm,
+    collarSlotMm,
     includeOutline = true,
     kerfMm = 0,
     symbolId,
@@ -430,6 +442,38 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     const available = heightMm - belowDisc;
     const blockHeight = nameSizeMm * 2.4;
     y = belowDisc + Math.max(10, (available - blockHeight) / 2) + nameSizeMm * 0.75;
+  }
+
+  /* The collar slots.
+   *
+   * Placed last of the cut work and low on the board, under the lettering,
+   * because that is where the strap hangs in the preview and because a slot
+   * above the name would have the strap lying across it.
+   *
+   * `y` at this point is the top of the text block, wherever the stack or the
+   * customer's arrangement put it. The slots go below everything the text
+   * occupies, and are then clamped to keep 10 mm of board under them: a slot
+   * that runs out of the bottom edge is an open mouth, not a slot, and the
+   * strap tears straight out of it.
+   */
+  if (collarSlotMm && collarSlotMm.spanMm > 0) {
+    const textBottom = y + nameSizeMm * 1.9;
+    const halfSlot = collarSlotMm.hMm / 2;
+    const lowest = heightMm - 10 - halfSlot;
+    const cyRaw = Math.max(textBottom + 10 + halfSlot, heightMm * 0.86);
+    const cy = Math.min(cyRaw, lowest);
+    const cx2 = widthMm / 2;
+    for (const dir of [-1, 1]) {
+      const sx = cx2 + (dir * collarSlotMm.spanMm) / 2 - collarSlotMm.wMm / 2;
+      body.push(
+        `  <rect x="${(sx + kerfMm / 2).toFixed(2)}" ` +
+          `y="${(cy - halfSlot + kerfMm / 2).toFixed(2)}" ` +
+          `width="${kerfHole(collarSlotMm.wMm, kerfMm).toFixed(2)}" ` +
+          `height="${kerfHole(collarSlotMm.hMm, kerfMm).toFixed(2)}" ` +
+          `rx="${Math.min(2, kerfHole(collarSlotMm.wMm, kerfMm) / 2).toFixed(2)}" ` +
+          `fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`
+      );
+    }
   }
 
   if (symbolId && symbolId !== "none") {

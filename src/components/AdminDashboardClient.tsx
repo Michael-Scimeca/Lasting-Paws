@@ -1,6 +1,8 @@
 "use client";
 
 import { WorkshopBuildSheet } from "./WorkshopBuildSheet";
+import { collarSlotsMm } from "@/data/collarSlots";
+import { engravableNote } from "@/lib/engravingText";
 import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { GrowthPlaybook } from "./GrowthPlaybook";
 import { CutFileButton } from "./CutFileButton";
@@ -169,7 +171,11 @@ function layoutSizeOverrides(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function buildCutFileQuery(reference: string, item: AdminOrderItem): string {
+function buildCutFileQuery(
+  reference: string,
+  item: AdminOrderItem,
+  strapThicknessMm: number
+): string {
   const c = item.frameConfig;
   const d = item.frameDimensions;
   const p = new URLSearchParams({ ref: reference, pet: item.personalization?.petName ?? "" });
@@ -177,9 +183,18 @@ function buildCutFileQuery(reference: string, item: AdminOrderItem): string {
   if (d?.widthMm) p.set("w", String(d.widthMm));
   if (d?.heightMm) p.set("h", String(d.heightMm));
   if (item.personalization?.dates) p.set("dates", item.personalization?.dates);
-  if (item.personalization?.engravingNote) p.set("line", item.personalization?.engravingNote);
+  /* The note is burn text from here on, so anything in it that was a message
+   * to the workshop rather than to the customer's dog comes out first. */
+  const note = engravableNote(item.personalization?.engravingNote);
+  if (note) p.set("line", note);
   if (c?.showClay && d?.clayDiscMm) p.set("disc", String(Math.round(d.clayDiscMm)));
   if (c?.symbolId && c.symbolId !== "none") p.set("symbol", c.symbolId);
+  /* A collar on the piece means slots in the board. Derived from the same
+   * strap spec the preview draws, so the slots match the strap shown. */
+  if (c?.showCollar && d?.widthMm) {
+    const slots = collarSlotsMm(d.widthMm, undefined, strapThicknessMm);
+    p.set("collar", `${slots.wMm},${slots.hMm},${slots.spanMm}`);
+  }
   /* The arrangement comes from frameConfig, which is what the preview draws and
    * what the workshop edits. personalization.layout is the same thing frozen as
    * a string at checkout, and it is only a fallback now, for orders placed
@@ -1806,6 +1821,13 @@ export function AdminDashboardClient({
                                     symbolStyle={item.personalization?.symbolStyle}
                                     vialPocket={item.personalization?.vialPocket}
                                     photoAperture={item.personalization?.photoAperture}
+                                    strapThicknessMm={settings.strapThicknessMm}
+                                    pieceHas={{
+                                      clay: item.frameConfig?.showClay,
+                                      vial: item.frameConfig?.showVial,
+                                      photo: item.frameConfig?.showPhoto,
+                                      collar: item.frameConfig?.showCollar,
+                                    }}
                                     burnDarkness={item.frameConfig?.burnDarkness}
                                     blankMm={
                                       item.frameDimensions
@@ -1855,7 +1877,8 @@ export function AdminDashboardClient({
                                     dimensions={item.frameDimensions}
                                     cutFileQuery={buildCutFileQuery(
                                       selectedOrder.reference,
-                                      item
+                                      item,
+                                      settings.strapThicknessMm
                                     )}
                                   />
                                 )}
@@ -2323,6 +2346,33 @@ export function AdminDashboardClient({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="lp-admin-bench-setting">
+                <div className="lp-admin-slider-head">
+                  <span>Collar strap thickness</span>
+                  <strong className="accent-gold">{settings.strapThicknessMm} mm</strong>
+                </div>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  step={0.5}
+                  value={settings.strapThicknessMm}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      strapThicknessMm: Number(e.target.value) || s.strapThicknessMm,
+                    }))
+                  }
+                  className="lp-admin-num"
+                />
+                <small>
+                  Measured across a folded strap, not the collar&rsquo;s width. It sets how wide
+                  the collar slots are cut, and it is the one figure in that slot that cannot be
+                  worked out from the order — so it is wrong on every piece until it is right.
+                  Cut one on scrap and thread a real collar through before trusting it.
+                </small>
               </div>
 
               <div className="lp-deposit-ledger" style={{ marginTop: 18 }}>

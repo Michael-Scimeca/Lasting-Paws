@@ -26,6 +26,10 @@ export type AuditAction =
   | "order.cancel"
   | "order.refund"
   | "order.delete"
+  /* A customer's job was handed to somebody outside the admin. The link
+   * carries its own authority and cannot be revoked before it expires, so
+   * the moment it was minted is worth keeping. */
+  | "handoff.link"
   /* The workshop changed the piece away from what the customer approved,
    * or put it back. On a memorial that is worth a line in the log. */
   | "order.item.build"
