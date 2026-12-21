@@ -42,6 +42,7 @@ import { MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
 import { defaultElements } from "@/lib/keepsakeLayout";
 import { boardFromMm, MIN_WALL_MM } from "@/lib/frameArrange";
 import { PhotoCropper } from "./PhotoCropper";
+import { LaserEngravedPhoto, engravedShapeFor } from "./LaserEngravedPhoto";
 import {
   computeStageScaleLayout,
   computeInteriorFit,
@@ -101,6 +102,11 @@ export type PhotoFrameStyle =
 export type PhotoFrameFinish = "walnut" | "maple" | "charcoal" | "navy" | "gold";
 
 export type PawDisplayMode = "clay" | "ink";
+/**
+ * "printed" is a photo print set behind a laser-cut frame; "engraved" burns
+ * the photo straight into the backer board with the laser, no print, no frame.
+ */
+export type PhotoFinish = "printed" | "engraved";
 export type CollarStyle = "woven" | "leather";
 export type FurStyle = "vial" | "twine-box";
 
@@ -113,6 +119,8 @@ export interface ModularFrameConfig {
   showPhoto: boolean;
   photoFrameStyle: PhotoFrameStyle;
   photoFrameFinish: PhotoFrameFinish;
+  /** Undefined means printed, which is every order placed before this existed. */
+  photoFinish?: PhotoFinish;
   showCollar: boolean;
   collarStyle: CollarStyle;
   showVial: boolean;
@@ -508,7 +516,10 @@ export function formatModularFrameSummary(config: ModularFrameConfig): string {
   if (config.showClay) {
     parts.push(config.pawMode === "clay" ? "Clay paw recess" : "Engraved ink paw");
   }
-  if (config.showPhoto) {
+  if (config.showPhoto && config.photoFinish === "engraved") {
+    const shape = engravedShapeFor(config.photoFrameStyle);
+    parts.push(`Laser-engraved pet photo (${shape})`);
+  } else if (config.showPhoto) {
     const styleLabel =
       PHOTO_FRAME_STYLES.find((s) => s.id === config.photoFrameStyle)?.label ?? config.photoFrameStyle;
     const finishLabel =
@@ -1510,6 +1521,7 @@ export function ModularFrameBuilder({
   const backerSurfaceClass = BACKER_WOOD_CLASS_MAP[activeBackerWood.id];
 
   const photoSrc = uploadedPhotoUrl || "/images/frame-builder/sample-pet-portrait.jpg";
+  const isEngravedPhoto = config.photoFinish === "engraved";
 
   const topCount =
     (config.showClay ? 1 : 0) + (config.showPhoto ? 1 : 0) + (config.showVial ? 1 : 0);
@@ -2026,6 +2038,15 @@ export function ModularFrameBuilder({
                                   }${topCount === 3 ? ` ${styles.slotPhotoTriple}` : ""}`}
                               >
                                 {pieceDelete("the photo", "showPhoto", "photo")}
+                                {isEngravedPhoto ? (
+                                  <div className={styles.photoWrap}>
+                                    <LaserEngravedPhoto
+                                      photoSrc={photoSrc}
+                                      shape={engravedShapeFor(config.photoFrameStyle)}
+                                      darkWood={isDarkBacker}
+                                    />
+                                  </div>
+                                ) : (
                                 <div
                                   className={`${styles.photoWrap}${config.photoFrameStyle === "oval" ? ` ${styles.photoWrapOval}` : ""
                                     }${config.photoFrameStyle === "arch" ? ` ${styles.photoWrapArch}` : ""}`}
@@ -2053,6 +2074,7 @@ export function ModularFrameBuilder({
                                     />
                                   </div>
                                 </div>
+                                )}
                               </div>
                             )}
                           </div>
@@ -2448,11 +2470,52 @@ export function ModularFrameBuilder({
             {config.showPhoto && (
               <div className={styles.controlRow}>
                 <div className={styles.controlHead}>
-                  <span className={styles.controlLabel}>Picture frame style</span>
-                  <span className={styles.controlHint}>Laser-cut hardwood &amp; mat options</span>
+                  <span className={styles.controlLabel}>Pet photo finish</span>
+                  <span className={styles.controlHint}>
+                    {isEngravedPhoto
+                      ? isDarkBacker
+                        ? "Burned into the wood · reads faintly on dark wood, best on Birch or Maple"
+                        : "Burned straight into the wood · no print, no frame"
+                      : "Photo print behind a laser-cut frame"}
+                  </span>
+                </div>
+                <div className={styles.chipRow} role="group" aria-label="Choose how the pet photo is made">
+                  <button
+                    type="button"
+                    aria-pressed={!isEngravedPhoto}
+                    className={`${styles.pillBtn}${!isEngravedPhoto ? ` ${styles.pillBtnActive}` : ""}`}
+                    onClick={() => update({ photoFinish: "printed" })}
+                  >
+                    Printed &amp; framed
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={isEngravedPhoto}
+                    className={`${styles.pillBtn}${isEngravedPhoto ? ` ${styles.pillBtnActive}` : ""}`}
+                    onClick={() =>
+                      update({
+                        photoFinish: "engraved",
+                        photoFrameStyle: engravedShapeFor(config.photoFrameStyle),
+                      })
+                    }
+                  >
+                    Laser-engraved into wood
+                  </button>
+                </div>
+                <div className={styles.controlHead} style={{ marginTop: 8 }}>
+                  <span className={styles.controlLabel}>
+                    {isEngravedPhoto ? "Engraving shape" : "Picture frame style"}
+                  </span>
+                  <span className={styles.controlHint}>
+                    {isEngravedPhoto
+                      ? "Upload a clear, close-up photo for the sharpest burn"
+                      : "Laser-cut hardwood & mat options"}
+                  </span>
                 </div>
                 <div className={styles.chipRow}>
-                  {PHOTO_FRAME_STYLES.map((st) => (
+                  {PHOTO_FRAME_STYLES.filter(
+                    (st) => !isEngravedPhoto || engravedShapeFor(st.id) === st.id
+                  ).map((st) => (
                     <button
                       key={st.id}
                       type="button"
@@ -2466,7 +2529,7 @@ export function ModularFrameBuilder({
                   ))}
                 </div>
 
-                {config.photoFrameStyle !== "frameless" && (
+                {!isEngravedPhoto && config.photoFrameStyle !== "frameless" && (
                   <div className={styles.swatchRow} style={{ marginTop: 4 }}>
                     {PHOTO_FRAME_FINISHES.map((fin) => (
                       <button

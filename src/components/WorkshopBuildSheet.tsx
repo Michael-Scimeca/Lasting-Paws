@@ -240,7 +240,11 @@ export function WorkshopBuildSheet({
     ].filter(Boolean) as string[];
     spec.push(["Pieces", pieces.length ? pieces.join(", ") : "lettering only"]);
     if (config.showPhoto) {
-      spec.push(["Photo frame", `${config.photoFrameStyle} · ${config.photoFrameFinish}`]);
+      spec.push(
+        config.photoFinish === "engraved"
+          ? ["Photo", `laser-engraved into backer · ${config.photoFrameStyle} · dither (Jarvis)`]
+          : ["Photo frame", `${config.photoFrameStyle} · ${config.photoFrameFinish}`]
+      );
     }
     if (config.showCollar) spec.push(["Collar", config.collarStyle]);
     if (pocket) {
