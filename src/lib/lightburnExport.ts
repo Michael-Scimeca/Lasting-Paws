@@ -156,10 +156,53 @@ function primList(count: number, closed: boolean): string {
   return parts.join("");
 }
 
+export interface LayerRun {
+  /** mm/min, as LightBurn shows it. Stored in the file as mm/s. */
+  speedMmMin: number;
+  /** Percent. */
+  power: number;
+  passes?: number;
+}
+
+/** A photo to burn in Image mode, placed in SVG millimetres (top-left origin). */
+export interface LightburnImage {
+  pngDataUrl: string;
+  xMm: number;
+  yMm: number;
+  wMm: number;
+  hMm: number;
+  pxW: number;
+  pxH: number;
+  run: LayerRun;
+  /** mm between scan lines. */
+  intervalMm?: number;
+}
+
 export interface LightburnOptions {
   /** Blank height, mm. Needed to flip SVG's Y-down into LightBurn's Y-up. */
   heightMm: number;
   reference: string;
+  /**
+   * Optional starting speed and power per layer. Absent means the layer leaves
+   * them blank for the operator, which is what the admin export does: those
+   * numbers belong to a machine. The bench-test export fills them in on
+   * purpose, as starting points for one known machine.
+   */
+  settings?: Partial<Record<CutLayerRole, LayerRun>>;
+  /** Photos engraved in Image mode, Jarvis dither. */
+  images?: LightburnImage[];
+}
+
+const IMAGE_INDEX = 4;
+
+function runXml(run: LayerRun | undefined): string {
+  if (!run) return "";
+  return (
+    `    <maxPower Value="${n(run.power)}"/>\n` +
+    `    <maxPower2 Value="${n(run.power)}"/>\n` +
+    `    <minPower Value="0"/>\n` +
+    `    <speed Value="${n(run.speedMmMin / 60)}"/>\n`
+  );
 }
 
 /**
@@ -266,18 +309,52 @@ export function svgToLightburn(svgText: string, opts: LightburnOptions): string 
       `  <CutSetting type="${plan.kind}">\n` +
       `    <index Value="${plan.index}"/>\n` +
       `    <name Value="${esc(plan.label)}"/>\n` +
-      `    <priority Value="${order}"/>\n` +
-      `    <numPasses Value="1"/>\n` +
+      `    <priority Value="${order + (opts.images?.length ? 1 : 0)}"/>\n` +
+      `    <numPasses Value="${opts.settings?.[role]?.passes ?? 1}"/>\n` +
       `    <doOutput Value="1"/>\n` +
+      runXml(opts.settings?.[role]) +
       scan +
       `  </CutSetting>`
     );
   });
 
+  /* Photos: an Image layer, run first so the board has not moved. Bitmap W/H
+   * are pixels and the XForm scales them to millimetres around the centre. */
+  for (const [i, img] of (opts.images ?? []).entries()) {
+    if (i === 0) {
+      layers.unshift(
+        `  <CutSetting_Img type="Image">\n` +
+          `    <index Value="${IMAGE_INDEX}"/>\n` +
+          `    <name Value="Photo (image, Jarvis)"/>\n` +
+          `    <priority Value="0"/>\n` +
+          `    <numPasses Value="${img.run.passes ?? 1}"/>\n` +
+          `    <doOutput Value="1"/>\n` +
+          runXml(img.run) +
+          `    <interval Value="${n(img.intervalMm ?? 0.1)}"/>\n` +
+          `    <ditherMode Value="jarvis"/>\n` +
+          `    <bidir Value="1"/>\n` +
+          `  </CutSetting_Img>`
+      );
+    }
+    const sx = img.wMm / img.pxW;
+    const sy = img.hMm / img.pxH;
+    const cx = img.xMm + img.wMm / 2;
+    const cy = opts.heightMm - (img.yMm + img.hMm / 2);
+    const data = img.pngDataUrl.split(",")[1] ?? "";
+    shapes.push(
+      `  <Shape Type="Bitmap" CutIndex="${IMAGE_INDEX}" W="${img.pxW}" H="${img.pxH}" Gamma="1" Contrast="0" ` +
+        `Brightness="0" EnhanceAmount="0" EnhanceRadius="0" EnhanceDenoise="0" File="" SourceHash="0" Data="${data}">\n` +
+        `    <XForm>${n(sx)} 0 0 ${n(sy)} ${n(cx)} ${n(cy)}</XForm>\n  </Shape>`
+    );
+  }
+
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<!-- ${esc(opts.reference)} - layers and order are set; speed and power are not.\n` +
-    `     They belong to your machine and your stock, so set them before running. -->\n` +
+    (opts.settings
+      ? `<!-- ${esc(opts.reference)} - layers, order and STARTING speed/power are set.\n` +
+        `     Starting points only: run a test grid on your stock first. -->\n`
+      : `<!-- ${esc(opts.reference)} - layers and order are set; speed and power are not.\n` +
+        `     They belong to your machine and your stock, so set them before running. -->\n`) +
     `<LightBurnProject AppVersion="1.4.03" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False">\n` +
     layers.join("\n") +
     "\n" +

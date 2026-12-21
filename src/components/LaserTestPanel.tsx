@@ -7,6 +7,8 @@ import { collarSlotsMm } from "@/data/collarSlots";
 import { engravableNote } from "@/lib/engravingText";
 import { symbolSizeMmFor } from "@/lib/symbolLegibility";
 import { downloadText } from "@/lib/svgExport";
+import { svgToLightburn, type LayerRun } from "@/lib/lightburnExport";
+import type { CutLayerRole } from "@/lib/cutLayers";
 import { engravedShapeFor, type EngravedPhotoShape } from "./LaserEngravedPhoto";
 import type { ModularFrameConfig } from "./ModularFrameBuilder";
 
@@ -26,6 +28,20 @@ import type { ModularFrameConfig } from "./ModularFrameBuilder";
 
 /** 0.1 mm line interval: the setting that cures banding on this machine. */
 const PHOTO_DPI = 254;
+/**
+ * Starting points for a Longer Ray5 10W on hard maple / birch, from Longer's
+ * own table (hardwood engrave ~40% at 2000 mm/min) and common 10 W diode
+ * practice for cutting 3 mm stock. Starting points, not answers: run a test
+ * grid on the actual board first.
+ */
+const RAY5_MAPLE: Partial<Record<CutLayerRole, LayerRun>> = {
+  engrave: { speedMmMin: 2000, power: 40 },
+  score: { speedMmMin: 1500, power: 25 },
+  cut: { speedMmMin: 300, power: 100, passes: 3 },
+  applique: { speedMmMin: 300, power: 100, passes: 3 },
+};
+const RAY5_PHOTO: LayerRun = { speedMmMin: 3000, power: 35 };
+
 /** The engraved photo is drawn at 2.6 in on the board, same as the preview. */
 const PHOTO_MM = 66;
 
@@ -454,7 +470,7 @@ export function LaserTestPanel(p: Props) {
     return { svg, photoPng, box };
   }
 
-  type Built = { svg: string; sheet: string; photoPng?: string; box?: ReturnType<typeof photoBox> };
+  type Built = { svg: string; lbrn: string; sheet: string; photoPng?: string; box?: ReturnType<typeof photoBox> };
   const [built, setBuilt] = useState<Built | null>(null);
 
   /** Builds everything once, then shows the measurement sheet in a popup. */
@@ -471,7 +487,29 @@ export function LaserTestPanel(p: Props) {
         collar: collar ? { w: collar.wMm, h: collar.hMm } : undefined,
       });
       const sheet = await measurementSheet(svg, p.widthMm, p.heightMm, feats);
-      setBuilt({ svg, sheet, photoPng, box });
+      const px = (mm: number) => Math.round((mm / 25.4) * PHOTO_DPI);
+      const lbrn = svgToLightburn(svg.replace(/\s*<image [^>]*\/>/, ""), {
+        heightMm: p.heightMm,
+        reference: base,
+        settings: RAY5_MAPLE,
+        images:
+          photoPng && box
+            ? [
+                {
+                  pngDataUrl: photoPng,
+                  xMm: box.x,
+                  yMm: box.y,
+                  wMm: box.w,
+                  hMm: box.h,
+                  pxW: px(box.w),
+                  pxH: px(box.h),
+                  run: RAY5_PHOTO,
+                  intervalMm: 25.4 / PHOTO_DPI,
+                },
+              ]
+            : undefined,
+      });
+      setBuilt({ svg, lbrn, sheet, photoPng, box });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -550,9 +588,17 @@ export function LaserTestPanel(p: Props) {
                 type="button"
                 className="btn btn-primary"
                 style={small}
+                onClick={() => downloadText(built.lbrn, `${base}.lbrn2`)}
+              >
+                LightBurn file (.lbrn2)
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={small}
                 onClick={() => downloadText(built.svg, `${base}.svg`)}
               >
-                Download laser file (SVG)
+                SVG
               </button>
               {built.photoPng && built.box && (
                 <button
@@ -579,8 +625,10 @@ export function LaserTestPanel(p: Props) {
               </button>
             </div>
             <p style={{ fontSize: "0.8rem", opacity: 0.75, margin: 0 }}>
-              Open the SVG in LightBurn at 1:1: black engraves, red cuts (turn off the outer outline if the board is
-              already cut){engraved ? ". The photo comes in as an image: Jarvis, 0.1 mm interval" : ""}.
+              Open the .lbrn2 in LightBurn: layers, order and starting settings are filled in for a Ray5 10W on
+              maple{engraved ? " (photo: Image layer, Jarvis, 0.1 mm, 35% at 3000 mm/min)" : ""}; engrave 40% at
+              2000 mm/min; cut 100% at 300 mm/min × 3. Run a test grid first, and switch off the Cut layer if the
+              board is already cut to size.
             </p>
           </div>
         </div>,
