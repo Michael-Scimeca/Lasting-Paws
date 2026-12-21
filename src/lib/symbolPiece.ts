@@ -218,10 +218,49 @@ function toPathD(loops: [number, number][][], ox: number, oy: number): string {
     .join(" ");
 }
 
-export async function traceSymbolPiece(group: string, boardW: number, boardH: number): Promise<SymbolPiece> {
+/** Loops that bound a piece, not a hole in one: they wind the same way as the largest. */
+function countOuter(loops: [number, number][][]): number {
+  const areas = loops.map((l) => {
+    let a = 0;
+    for (let i = 0; i < l.length; i++) {
+      const [x1, y1] = l[i];
+      const [x2, y2] = l[(i + 1) % l.length];
+      a += x1 * y2 - x2 * y1;
+    }
+    return a;
+  });
+  let big = 0;
+  areas.forEach((a) => {
+    if (Math.abs(a) > Math.abs(big)) big = a;
+  });
+  return areas.filter((a) => Math.sign(a) === Math.sign(big)).length;
+}
+
+export interface TraceOptions {
+  /** How far the cut stands off the ink. 0 cuts on the art's own edge (lettering). */
+  marginMm?: number;
+  /**
+   * Fill everything the outside cannot reach. Right for a symbol (line art
+   * becomes one solid piece); wrong for lettering, whose counters (the holes
+   * in o, d, e) must stay open.
+   */
+  fillHoles?: boolean;
+  /** How far the glue guide sits inside the piece's edge. */
+  guideInsetMm?: number;
+}
+
+export async function traceSymbolPiece(
+  group: string,
+  boardW: number,
+  boardH: number,
+  opts: TraceOptions = {}
+): Promise<SymbolPiece> {
+  const marginMm = opts.marginMm ?? CUT_MARGIN_MM;
+  const fillHoles = opts.fillHoles ?? true;
+  const guideInsetMm = opts.guideInsetMm ?? GUIDE_INSET_MM;
   const box = groupBox(group, boardW, boardH);
   if (!(box.w > 0) || !(box.h > 0)) throw new Error("The symbol has no size to cut");
-  const pad = CUT_MARGIN_MM + 2;
+  const pad = marginMm + 2;
   const vx = box.x - pad;
   const vy = box.y - pad;
   const vw = box.w + pad * 2;
@@ -259,7 +298,7 @@ export async function traceSymbolPiece(group: string, boardW: number, boardH: nu
   // Grow the ink by the cut margin.
   const toInk = distanceTo(ink, w, h);
   const grown = new Uint8Array(w * h);
-  const margin = CUT_MARGIN_MM * PX_PER_MM;
+  const margin = marginMm * PX_PER_MM;
   for (let i = 0; i < grown.length; i++) grown[i] = toInk[i] <= margin ? 1 : 0;
 
   // Fill every hole: flood the outside in from the border.
@@ -292,15 +331,17 @@ export async function traceSymbolPiece(group: string, boardW: number, boardH: nu
   const solidMask = new Uint8Array(w * h);
   let solidCount = 0;
   for (let i = 0; i < solidMask.length; i++) {
-    if (!outside[i]) {
+    if (fillHoles ? !outside[i] : grown[i]) {
       solidMask[i] = 1;
       solidCount++;
     }
   }
 
   // Glue guide: the piece pulled in from its edge.
-  const toOutside = distanceTo(outside, w, h);
-  const inset = GUIDE_INSET_MM * PX_PER_MM;
+  const empty = new Uint8Array(w * h);
+  for (let i = 0; i < empty.length; i++) empty[i] = solidMask[i] ? 0 : 1;
+  const toOutside = distanceTo(empty, w, h);
+  const inset = guideInsetMm * PX_PER_MM;
   const guideMask = new Uint8Array(w * h);
   for (let i = 0; i < guideMask.length; i++) guideMask[i] = solidMask[i] && toOutside[i] > inset ? 1 : 0;
 
@@ -326,7 +367,7 @@ export async function traceSymbolPiece(group: string, boardW: number, boardH: nu
     h: (maxY - minY) / PX_PER_MM,
     cutD: toPathD(cutLoops, vx, vy),
     guideD: toPathD(guideLoops, vx, vy),
-    islands: cutLoops.length,
+    islands: countOuter(cutLoops),
     // Ink before the margin was added, against the filled piece.
     solid: inkCount / solidCount > 0.75,
   };

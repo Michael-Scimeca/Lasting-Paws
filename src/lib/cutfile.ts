@@ -52,6 +52,26 @@ const FONT_FILES: Partial<Record<EngravingFontId, string>> = {
   sweetdaisysmooth: "sweet-daisy-smooth.otf",
   thick: "thick.otf",
   craftblock: "craftblock.ttf",
+  /* Google fonts. Converted from the site's own web files (fonts/web) and,
+   * where those are variable, pinned to the weight the preview draws, so the
+   * file cuts the letters the customer saw rather than falling back to
+   * Garamond. */
+  cormorant: "CormorantGaramond-SemiBold.ttf",
+  lora: "Lora-SemiBold.ttf",
+  merriweather: "Merriweather-Bold.ttf",
+  bodoni: "BodoniModa-SemiBold.ttf",
+  raleway: "Raleway-SemiBold.ttf",
+  poppins: "Poppins-SemiBold.ttf",
+  oswald: "Oswald-SemiBold.ttf",
+  quicksand: "Quicksand-Bold.ttf",
+  greatvibes: "GreatVibes-Regular.ttf",
+  dancing: "DancingScript-Bold.ttf",
+  alexbrush: "AlexBrush-Regular.ttf",
+  allura: "Allura-Regular.ttf",
+  pacifico: "Pacifico-Regular.ttf",
+  sacramento: "Sacramento-Regular.ttf",
+  parisienne: "Parisienne-Regular.ttf",
+  caveat: "Caveat-Bold.ttf",
 };
 
 const cache = new Map<string, opentype.Font>();

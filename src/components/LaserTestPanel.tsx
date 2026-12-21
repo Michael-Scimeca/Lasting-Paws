@@ -11,7 +11,7 @@ import { downloadText } from "@/lib/svgExport";
 import { svgToLightburn, type LayerRun } from "@/lib/lightburnExport";
 import type { CutLayerRole } from "@/lib/cutLayers";
 import { CUT_LAYERS } from "@/lib/cutLayers";
-import { traceSymbolPiece, CUT_MARGIN_MM, GUIDE_INSET_MM, type SymbolPiece } from "@/lib/symbolPiece";
+import { traceSymbolPiece, type SymbolPiece } from "@/lib/symbolPiece";
 import { engravedShapeFor, type EngravedPhotoShape } from "./LaserEngravedPhoto";
 import type { ModularFrameConfig } from "./ModularFrameBuilder";
 
@@ -53,8 +53,11 @@ const RAY5_SYMBOL_SHEET: Partial<Record<CutLayerRole, LayerRun>> = {
   engrave: { speedMmMin: 2000, power: 30 },
   cut: { speedMmMin: 300, power: 100, passes: 3 },
 };
-/** Clear wood left around the piece on the symbol sheet. */
+/** Clear wood left around the pieces on the raised sheet, and between them. */
 const SHEET_MARGIN_MM = 5;
+const SHEET_GAP_MM = 4;
+/** Letter strokes are thin, so the glue guide sits only a little inside them. */
+const TEXT_GUIDE_INSET_MM = 0.4;
 
 /** The engraved photo is drawn at 2.6 in on the board, same as the preview. */
 const PHOTO_MM = 66;
@@ -227,7 +230,10 @@ function measureFeatures(svgText: string, widthMm: number, heightMm: number, kno
       feats.push({ label: `${what} (cut) · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
     } else if (tag === "g") feats.push({ label: `Symbol · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
     else if (tag === "path" && (el.getAttribute("stroke") || "").toLowerCase() === CUT_LAYERS.score) {
-      feats.push({ label: `Raised symbol glue guide (score) · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
+      // A raised name stands in for a text line, so the lines after it keep their names.
+      if (el.getAttribute("data-lp-text")) textIdx++;
+      const what = el.getAttribute("data-lp-label") ?? "Glue guide";
+      feats.push({ label: `${what} (score) · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
     } else if (tag === "path") {
       const raised = (el.getAttribute("stroke") || "").toLowerCase() === "#00a651";
       const nm = textNames[textIdx++] ?? "Text";
@@ -403,9 +409,6 @@ async function stackImages(top: string, bottom: string): Promise<string> {
   return c.toDataURL("image/png");
 }
 
-/** The cut file's symbol group: the only top-level <g> it writes. */
-const SYMBOL_GROUP = /\n  <g [^>]*>[\s\S]*?\n  <\/g>/;
-
 export function LaserTestPanel(p: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -519,52 +522,123 @@ export function LaserTestPanel(p: Props) {
     return { svg, photoPng, box };
   }
 
-  type SymbolSheet = { svg: string; lbrn: string; wMm: number; hMm: number; piece: SymbolPiece };
+  /** One raised part, where it sits on the cut sheet. */
+  type RaisedPart = { label: string; piece: SymbolPiece; x: number; y: number; art?: string };
+  type RaisedSheet = { svg: string; lbrn: string; wMm: number; hMm: number; parts: RaisedPart[] };
   type Built = {
     svg: string;
     lbrn: string;
     sheet: string;
     photoPng?: string;
     box?: ReturnType<typeof photoBox>;
-    symbol?: SymbolSheet;
+    raised?: RaisedSheet;
   };
 
   /**
-   * Lift the symbol out of the board file and make it its own piece.
+   * Lift every raised part out of the board file and make it its own piece.
    *
-   * The board keeps a scored outline, set in from the piece's edge so the glued
-   * piece hides it. The piece goes on its own sheet at 1:1: its detail engraved
-   * (unless it is a solid silhouette) and its outline cut.
+   * Raised parts are the symbol (requested engraved, so it can be found as the
+   * file's only <g>) and any lettering the cut file put on the green appliqué
+   * layer. On the board each becomes a scored outline set in from the piece's
+   * edge, so the glued piece hides it. The pieces go on one separate sheet at
+   * 1:1, one under the other:
+   *  - the symbol is cut 0.5 mm off its art with its holes filled, and its
+   *    detail engraved unless it is a solid silhouette;
+   *  - lettering is cut on its own edge with its counters kept, and joined
+   *    script letters stay one piece because the outline is traced from what is
+   *    drawn, not glyph by glyph.
    */
-  async function splitRaisedSymbol(svg: string): Promise<{ svg: string; symbol?: SymbolSheet }> {
-    const m = SYMBOL_GROUP.exec(svg);
-    if (!m) return { svg };
-    const group = m[0].trim();
-    const piece = await traceSymbolPiece(group, p.widthMm, p.heightMm);
-    const board = svg.replace(
-      m[0],
-      `\n  <path d="${piece.guideD}" fill="none" stroke="${CUT_LAYERS.score}" stroke-width="0.1"/>`
-    );
+  async function splitRaised(svg: string): Promise<{ svg: string; raised?: RaisedSheet }> {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const root = doc.documentElement;
+    const ser = new XMLSerializer();
+    const green = CUT_LAYERS.applique.toLowerCase();
+    const textNames = ["Name", "Dates", "Quote line"];
+    let textIdx = 0;
+    type Found = { el: Element; label: string; art: string; text: boolean };
+    const found: Found[] = [];
+    for (const el of Array.from(root.children)) {
+      const tag = el.tagName.toLowerCase();
+      const fill = (el.getAttribute("fill") || "").toLowerCase();
+      const stroke = (el.getAttribute("stroke") || "").toLowerCase();
+      if (tag === "g") {
+        if (raisedSymbol) found.push({ el, label: "Symbol", art: ser.serializeToString(el), text: false });
+        continue;
+      }
+      if (tag !== "path") continue;
+      const isText = fill === CUT_LAYERS.engrave || fill === green || stroke === green;
+      if (!isText) continue;
+      const nm = textNames[textIdx++] ?? "Text";
+      if (fill === green || stroke === green) {
+        // Drawn filled for tracing, whatever the file used to mark the layer.
+        const d = el.getAttribute("d") ?? "";
+        found.push({ el, label: nm, art: `<path d="${d}" fill="#000"/>`, text: true });
+      }
+    }
+    if (!found.length) return { svg };
 
-    const wMm = Math.ceil(piece.w + SHEET_MARGIN_MM * 2);
-    const hMm = Math.ceil(piece.h + SHEET_MARGIN_MM * 2);
-    const dx = SHEET_MARGIN_MM - piece.x;
-    const dy = SHEET_MARGIN_MM - piece.y;
+    const parts: RaisedPart[] = [];
+    let y = SHEET_MARGIN_MM;
+    let widest = 0;
+    for (const f of found) {
+      const piece = await traceSymbolPiece(f.art, p.widthMm, p.heightMm, f.text
+        ? { marginMm: 0, fillHoles: false, guideInsetMm: TEXT_GUIDE_INSET_MM }
+        : {});
+      const guide = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+      guide.setAttribute("d", piece.guideD);
+      guide.setAttribute("fill", "none");
+      guide.setAttribute("stroke", CUT_LAYERS.score);
+      guide.setAttribute("stroke-width", "0.1");
+      guide.setAttribute("data-lp-label", `Raised ${f.label.toLowerCase()} glue guide`);
+      if (f.text) guide.setAttribute("data-lp-text", "1");
+      root.replaceChild(guide, f.el);
+      parts.push({
+        label: f.label,
+        piece,
+        x: SHEET_MARGIN_MM,
+        y,
+        art: f.text || piece.solid ? undefined : f.art,
+      });
+      y += piece.h + SHEET_GAP_MM;
+      widest = Math.max(widest, piece.w);
+    }
+    // The cut file's note about the green layer no longer applies: it is gone.
+    const board = ser
+      .serializeToString(doc)
+      .replace(
+        /GREEN = RAISED APPLIQUE[\s\S]*?glued proud of it\./,
+        "BLUE OUTLINES under raised pieces = where each piece is glued. The pieces\n" +
+          "     themselves are in the separate raised-pieces file, cut from 1/8in stock."
+      );
+
+    const wMm = Math.ceil(widest + SHEET_MARGIN_MM * 2);
+    const hMm = Math.ceil(y - SHEET_GAP_MM + SHEET_MARGIN_MM);
+    const body = parts
+      .map((pt) => {
+        const t = `translate(${(pt.x - pt.piece.x).toFixed(3)} ${(pt.y - pt.piece.y).toFixed(3)})`;
+        return (
+          (pt.art ? `  <g transform="${t}">\n  ${pt.art}\n  </g>\n` : "") +
+          `  <path transform="${t}" d="${pt.piece.cutD}" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>\n`
+        );
+      })
+      .join("");
+    const list = parts
+      .map((pt) => `${pt.label} ${pt.piece.w.toFixed(1)} x ${pt.piece.h.toFixed(1)} mm`)
+      .join("; ");
     const sheetSvg = `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Lasting Paws raised symbol — ${base} — cut from 1/8″ (3 mm) birch ply or basswood at 1:1.
-     Black = engrave the detail first, red = cut the piece out (${piece.islands} piece${piece.islands > 1 ? "s" : ""}).
-     The cut stands ${CUT_MARGIN_MM} mm off the art. Glue it over the scored outline on the board,
-     which sits ${GUIDE_INSET_MM} mm inside the piece's edge so the piece covers it. -->
+<!-- Lasting Paws raised pieces — ${base} — cut from 1/8in (3 mm) birch ply or basswood at 1:1.
+     ${list}.
+     Black = engrave the detail first, red = cut the pieces out.
+     Glue each over its scored outline on the board; the outline sits inside the piece's edge. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="${wMm}mm" height="${hMm}mm" viewBox="0 0 ${wMm} ${hMm}">
-${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)})">\n  ${group}\n  </g>\n`}  <path transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)})" d="${piece.cutD}" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>
-</svg>
+${body}</svg>
 `;
     const lbrn = svgToLightburn(sheetSvg, {
       heightMm: hMm,
-      reference: `${base}-symbol`,
+      reference: `${base}-raised`,
       settings: RAY5_SYMBOL_SHEET,
     });
-    return { svg: board, symbol: { svg: sheetSvg, lbrn, wMm, hMm, piece } };
+    return { svg: board, raised: { svg: sheetSvg, lbrn, wMm, hMm, parts } };
   }
   const [built, setBuilt] = useState<Built | null>(null);
 
@@ -575,7 +649,7 @@ ${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)
     try {
       const builtSvg = await buildSvg();
       const { photoPng, box } = builtSvg;
-      const split = raisedSymbol ? await splitRaisedSymbol(builtSvg.svg) : { svg: builtSvg.svg };
+      const split = await splitRaised(builtSvg.svg);
       const svg = split.svg;
       const pa = p.photoAperture?.split("x").map(Number);
       const vp = p.vialPocket?.split("x").map(Number);
@@ -585,28 +659,31 @@ ${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)
         collar: collar ? { w: collar.wMm, h: collar.hMm } : undefined,
       });
       let sheet = await measurementSheet(svg, p.widthMm, p.heightMm, feats);
-      if (split.symbol) {
-        const s = split.symbol;
-        const pieceFeat: Feature = {
-          label: `Raised symbol piece (cut) · ${s.piece.w.toFixed(1)} × ${s.piece.h.toFixed(1)} mm`,
-          x: SHEET_MARGIN_MM,
-          y: SHEET_MARGIN_MM,
-          w: s.piece.w,
-          h: s.piece.h,
-        };
-        const symbolSheet = await measurementSheet(s.svg, s.wMm, s.hMm, [pieceFeat], {
-          title: "Raised symbol · separate piece",
-          subtitle: `Sheet ${s.wMm} × ${s.hMm} mm · 1/8″ (3 mm) birch ply or basswood`,
+      if (split.raised) {
+        const r = split.raised;
+        const feats2: Feature[] = r.parts.map((pt) => ({
+          label: `Raised ${pt.label.toLowerCase()} (cut) · ${pt.piece.w.toFixed(1)} × ${pt.piece.h.toFixed(1)} mm${
+            pt.piece.islands > 1 ? ` · ${pt.piece.islands} pieces` : ""
+          }`,
+          x: pt.x,
+          y: pt.y,
+          w: pt.piece.w,
+          h: pt.piece.h,
+        }));
+        const anyEngrave = r.parts.some((pt) => pt.art);
+        const raisedSheet = await measurementSheet(r.svg, r.wMm, r.hMm, feats2, {
+          title: "Raised pieces · separate sheet",
+          subtitle: `Sheet ${r.wMm} × ${r.hMm} mm · 1/8″ (3 mm) birch ply or basswood`,
           notes: [
-            s.piece.solid
-              ? "Solid shape: cut only, nothing to engrave."
-              : "1. Engrave the detail (black): 30% at 2000 mm/min.",
-            "2. Cut it out (red): 100% at 300 mm/min × 3 passes. Test on scrap.",
-            `3. Glue it over the scored outline on the board (${GUIDE_INSET_MM} mm inside its edge).`,
-            s.piece.islands > 1 ? `It comes out as ${s.piece.islands} separate pieces.` : "It comes out as one piece.",
+            anyEngrave
+              ? "1. Engrave the detail (black): 30% at 2000 mm/min."
+              : "1. Nothing to engrave: these are cut only.",
+            "2. Cut them out (red): 100% at 300 mm/min × 3 passes. Test on scrap.",
+            "3. Glue each over its blue scored outline on the board.",
+            "Lettering is cut on its own edge: joined script stays one piece.",
           ],
         });
-        sheet = await stackImages(sheet, symbolSheet);
+        sheet = await stackImages(sheet, raisedSheet);
       }
       const px = (mm: number) => Math.round((mm / 25.4) * PHOTO_DPI);
       const lbrn = svgToLightburn(svg.replace(/\s*<image [^>]*\/>/, ""), {
@@ -630,7 +707,7 @@ ${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)
               ]
             : undefined,
       });
-      setBuilt({ svg, lbrn, sheet, photoPng, box, symbol: split.symbol });
+      setBuilt({ svg, lbrn, sheet, photoPng, box, raised: split.raised });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -711,16 +788,16 @@ ${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)
                 style={small}
                 onClick={() => downloadText(built.lbrn, `${base}.lbrn2`)}
               >
-                {built.symbol ? "Board — LightBurn (.lbrn2)" : "LightBurn file (.lbrn2)"}
+                {built.raised ? "Board — LightBurn (.lbrn2)" : "LightBurn file (.lbrn2)"}
               </button>
-              {built.symbol && (
+              {built.raised && (
                 <button
                   type="button"
                   className="btn btn-primary"
                   style={small}
-                  onClick={() => downloadText(built.symbol!.lbrn, `${base}-raised-symbol.lbrn2`)}
+                  onClick={() => downloadText(built.raised!.lbrn, `${base}-raised-pieces.lbrn2`)}
                 >
-                  Raised symbol — LightBurn (.lbrn2)
+                  Raised pieces — LightBurn (.lbrn2)
                 </button>
               )}
               <button
@@ -729,16 +806,16 @@ ${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)
                 style={small}
                 onClick={() => downloadText(built.svg, `${base}.svg`)}
               >
-                {built.symbol ? "Board SVG" : "SVG"}
+                {built.raised ? "Board SVG" : "SVG"}
               </button>
-              {built.symbol && (
+              {built.raised && (
                 <button
                   type="button"
                   className="btn btn-ghost"
                   style={small}
-                  onClick={() => downloadText(built.symbol!.svg, `${base}-raised-symbol.svg`)}
+                  onClick={() => downloadText(built.raised!.svg, `${base}-raised-pieces.svg`)}
                 >
-                  Symbol SVG
+                  Raised pieces SVG
                 </button>
               )}
               {built.photoPng && built.box && (
@@ -770,8 +847,8 @@ ${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)
               maple{engraved ? " (photo: Image layer, Jarvis, 0.1 mm, 35% at 3000 mm/min)" : ""}; engrave 40% at
               2000 mm/min; cut 100% at 300 mm/min × 3. Run a test grid first, and switch off the Cut layer if the
               board is already cut to size.
-              {built.symbol &&
-                " Raised symbol: run the second file on a 1/8″ (3 mm) sheet, then glue the piece over the blue scored outline on the board."}
+              {built.raised &&
+                " Raised pieces: run the second file on a 1/8″ (3 mm) sheet, then glue each piece over its blue scored outline on the board."}
             </p>
           </div>
         </div>,
