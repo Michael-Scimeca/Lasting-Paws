@@ -2192,18 +2192,22 @@ export function ModularFrameBuilder({
                                 }}
                                 data-ink={symbolInk ? "true" : undefined}
                               >
+                                {/* The art must stay a direct child with a real box:
+                                    the arrange code measures the first non-button
+                                    child. A display:contents wrapper measured 0x0,
+                                    and once the symbol had been dragged that sent
+                                    the re-measure round forever (maximum update
+                                    depth exceeded). */}
+                                {symbolIsRaised ? (
+                                  <RaisedWoodSymbol
+                                    id={config.symbolId}
+                                    finish={activeRaisedFinish}
+                                    shadowConfig={activeRaisedShadow}
+                                  />
+                                ) : (
+                                  <EngravingSymbolSvg id={config.symbolId} />
+                                )}
                                 {markDelete("the symbol", { symbolId: "none" })}
-                                <span aria-hidden="true" style={{ display: "contents" }}>
-                                  {symbolIsRaised ? (
-                                    <RaisedWoodSymbol
-                                      id={config.symbolId}
-                                      finish={activeRaisedFinish}
-                                      shadowConfig={activeRaisedShadow}
-                                    />
-                                  ) : (
-                                    <EngravingSymbolSvg id={config.symbolId} />
-                                  )}
-                                </span>
                               </span>
                             )}
                             {isRaised &&
