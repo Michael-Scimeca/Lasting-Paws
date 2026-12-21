@@ -2421,12 +2421,36 @@ export function ModularFrameBuilder({
                   {caps.photo && (
                     <button
                       type="button"
-                      aria-pressed={config.showPhoto}
-                      className={`${styles.toggleChip}${config.showPhoto ? ` ${styles.toggleChipActive}` : ""}`}
-                      onClick={() => update({ showPhoto: !config.showPhoto })}
+                      aria-pressed={config.showPhoto && !isEngravedPhoto}
+                      className={`${styles.toggleChip}${config.showPhoto && !isEngravedPhoto ? ` ${styles.toggleChipActive}` : ""}`}
+                      onClick={() =>
+                        config.showPhoto && !isEngravedPhoto
+                          ? update({ showPhoto: false })
+                          : update({ showPhoto: true, photoFinish: "printed" })
+                      }
                     >
-                      <span className={styles.chipCheck}>{config.showPhoto ? "✓" : ""}</span>
+                      <span className={styles.chipCheck}>{config.showPhoto && !isEngravedPhoto ? "✓" : ""}</span>
                       Pet Photo
+                    </button>
+                  )}
+                  {caps.photo && (
+                    <button
+                      type="button"
+                      aria-pressed={config.showPhoto && isEngravedPhoto}
+                      title="Your pet's photo burned straight into the wood with the laser"
+                      className={`${styles.toggleChip}${config.showPhoto && isEngravedPhoto ? ` ${styles.toggleChipActive}` : ""}`}
+                      onClick={() =>
+                        config.showPhoto && isEngravedPhoto
+                          ? update({ showPhoto: false })
+                          : update({
+                              showPhoto: true,
+                              photoFinish: "engraved",
+                              photoFrameStyle: engravedShapeFor(config.photoFrameStyle),
+                            })
+                      }
+                    >
+                      <span className={styles.chipCheck}>{config.showPhoto && isEngravedPhoto ? "✓" : ""}</span>
+                      Engraved Photo
                     </button>
                   )}
                   {caps.collar && (
