@@ -1297,6 +1297,27 @@ export function ModularFrameBuilder({
     setRestorable(grew && autoOff.current.size > 0 ? [...autoOff.current] : []);
   }, [frameWMm, frameHMm]);
 
+  /**
+   * Forget a removal once the piece is back on and fitting.
+   *
+   * The notice used to stay up until the size changed, so re-adding the photo
+   * (say, as an engraving) left "there is not room for the photo" sitting
+   * under a frame that plainly showed the photo fitting. If a re-added piece
+   * really does not fit, the check below takes it off again and the notice
+   * returns with it.
+   */
+  const AUTO_LABEL = { showCollar: "collar", showVial: "fur vial", showPhoto: "photo" } as const;
+  const forgetReturned = () => {
+    const back = (Object.keys(AUTO_LABEL) as (keyof typeof AUTO_LABEL)[]).filter(
+      (k) => config[k] && autoOff.current.has(k)
+    );
+    if (back.length === 0) return;
+    back.forEach((k) => autoOff.current.delete(k));
+    const labels = back.map((k) => AUTO_LABEL[k] as string);
+    setAutoRemoved((prev) => prev.filter((l) => !labels.includes(l)));
+    setRestorable((prev) => prev.filter((k) => !(back as string[]).includes(k)));
+  };
+
   const restoreRemoved = () => {
     const keys = [...autoOff.current];
     if (keys.length === 0) return;
@@ -1318,7 +1339,10 @@ export function ModularFrameBuilder({
     const overflowPx = last.getBoundingClientRect().bottom - ir.bottom;
     // A millimetre of slop: sub-pixel rounding should not strip a collar.
     const tolerancePx = (frame.getBoundingClientRect().width / Math.max(frameWMm, 1)) * 1;
-    if (overflowPx <= tolerancePx) return;
+    if (overflowPx <= tolerancePx) {
+      forgetReturned();
+      return;
+    }
 
     // The paw and the lettering are the piece; everything else is an addition.
     const order: {
