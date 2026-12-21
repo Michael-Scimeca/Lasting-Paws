@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { serializeLayout, type LayoutMm } from "@/lib/frameArrange";
 import { collarSlotsMm } from "@/data/collarSlots";
 import { engravableNote } from "@/lib/engravingText";
@@ -453,26 +454,24 @@ export function LaserTestPanel(p: Props) {
     return { svg, photoPng, box };
   }
 
-  const run = async (what: "svg" | "photo" | "sheet") => {
+  type Built = { svg: string; sheet: string; photoPng?: string; box?: ReturnType<typeof photoBox> };
+  const [built, setBuilt] = useState<Built | null>(null);
+
+  /** Builds everything once, then shows the measurement sheet in a popup. */
+  const open = async () => {
     setErr(null);
-    setBusy(what);
+    setBusy("open");
     try {
       const { svg, photoPng, box } = await buildSvg();
-      if (what === "svg") downloadText(svg, `${base}.svg`);
-      if (what === "photo" && photoPng && box)
-        dataUrlDownload(
-          photoPng,
-          `${base}-photo-${box.w.toFixed(0)}x${box.h.toFixed(0)}mm-at-${box.x.toFixed(1)}-${box.y.toFixed(1)}mm-${PHOTO_DPI}dpi.png`
-        );
-      if (what === "sheet") {
-        const pa = p.photoAperture?.split("x").map(Number);
-        const feats = measureFeatures(svg, p.widthMm, p.heightMm, {
-          vial: p.vialPocket ? (() => { const [w, h] = p.vialPocket!.split("x").map(Number); return { w, h }; })() : undefined,
-          photo: pa ? { w: pa[0], h: pa[1] } : undefined,
-          collar: collar ? { w: collar.wMm, h: collar.hMm } : undefined,
-        });
-        dataUrlDownload(await measurementSheet(svg, p.widthMm, p.heightMm, feats), `${base}-measurements.png`);
-      }
+      const pa = p.photoAperture?.split("x").map(Number);
+      const vp = p.vialPocket?.split("x").map(Number);
+      const feats = measureFeatures(svg, p.widthMm, p.heightMm, {
+        vial: vp ? { w: vp[0], h: vp[1] } : undefined,
+        photo: pa && !engraved ? { w: pa[0], h: pa[1] } : undefined,
+        collar: collar ? { w: collar.wMm, h: collar.hMm } : undefined,
+      });
+      const sheet = await measurementSheet(svg, p.widthMm, p.heightMm, feats);
+      setBuilt({ svg, sheet, photoPng, box });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -480,37 +479,113 @@ export function LaserTestPanel(p: Props) {
     }
   };
 
+  useEffect(() => {
+    if (!built) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setBuilt(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [built]);
+
+  const small: React.CSSProperties = { flex: "1 1 200px" };
+
   return (
-    <div
-      style={{
-        marginTop: 14,
-        padding: "12px 14px",
-        border: "1px dashed rgba(184, 146, 74, 0.7)",
-        display: "grid",
-        gap: 8,
-      }}
-    >
-      <div style={{ fontSize: "0.78rem", letterSpacing: "0.08em", textTransform: "uppercase", fontWeight: 800, color: "var(--yellow)" }}>
-        Laser test files · Ray5 10W · dev only
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <button type="button" className="lp-test-fill-btn" disabled={!!busy} onClick={() => run("svg")}>
-          {busy === "svg" ? "Building…" : "Download laser file (SVG)"}
-        </button>
-        {engraved && (
-          <button type="button" className="lp-test-fill-btn" disabled={!!busy} onClick={() => run("photo")}>
-            {busy === "photo" ? "Building…" : "Download photo only (PNG)"}
-          </button>
-        )}
-        <button type="button" className="lp-test-fill-btn" disabled={!!busy} onClick={() => run("sheet")}>
-          {busy === "sheet" ? "Building…" : "Download measurements (PNG)"}
-        </button>
-      </div>
-      <div style={{ fontSize: "0.8rem", opacity: 0.75 }}>
-        Real size, {p.widthMm} × {p.heightMm} mm. Open the SVG in LightBurn at 1:1: black engraves, red cuts
-        {engraved ? ", the photo comes in as an image (set Jarvis, 0.1 mm interval)" : ""}.
-      </div>
-      {err && <div style={{ color: "#e07a5f", fontSize: "0.85rem" }}>{err}</div>}
-    </div>
+    <>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        style={{ width: "100%", marginTop: 10, borderStyle: "dashed" }}
+        disabled={!!busy}
+        onClick={open}
+      >
+        {busy ? "Building laser file…" : "Laser test — measurements & file"}
+      </button>
+      {err && <p style={{ color: "#e07a5f", fontSize: "0.85rem", marginTop: 6 }}>{err}</p>}
+
+      {built && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Laser test: measurements and file"
+          onClick={() => setBuilt(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 2147483000,
+            background: "rgba(10, 11, 10, 0.82)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#1d1f1e",
+              border: "1px solid rgba(184, 146, 74, 0.5)",
+              maxWidth: "min(1200px, 96vw)",
+              maxHeight: "94vh",
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+              padding: 16,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <strong style={{ letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--yellow)" }}>
+                Laser test · {p.widthMm} × {p.heightMm} mm · Ray5 10W
+              </strong>
+              <button type="button" className="lp-test-fill-btn" onClick={() => setBuilt(null)}>
+                Close
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={built.sheet}
+              alt="Board layout with every piece numbered and measured"
+              style={{ maxWidth: "100%", maxHeight: "66vh", objectFit: "contain", background: "#fff" }}
+            />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={small}
+                onClick={() => downloadText(built.svg, `${base}.svg`)}
+              >
+                Download laser file (SVG)
+              </button>
+              {built.photoPng && built.box && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={small}
+                  onClick={() =>
+                    dataUrlDownload(
+                      built.photoPng!,
+                      `${base}-photo-${built.box!.w.toFixed(0)}x${built.box!.h.toFixed(0)}mm-at-${built.box!.x.toFixed(1)}-${built.box!.y.toFixed(1)}mm-${PHOTO_DPI}dpi.png`
+                    )
+                  }
+                >
+                  Photo only (PNG)
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={small}
+                onClick={() => dataUrlDownload(built.sheet, `${base}-measurements.png`)}
+              >
+                Save measurements (PNG)
+              </button>
+            </div>
+            <p style={{ fontSize: "0.8rem", opacity: 0.75, margin: 0 }}>
+              Open the SVG in LightBurn at 1:1: black engraves, red cuts (turn off the outer outline if the board is
+              already cut){engraved ? ". The photo comes in as an image: Jarvis, 0.1 mm interval" : ""}.
+            </p>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }

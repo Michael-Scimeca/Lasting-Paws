@@ -614,24 +614,6 @@ export function ProductDetailClient({
                   previewState={engravingState}
                 />
               )}
-              {process.env.NODE_ENV !== "production" &&
-                isModularFrame &&
-                activeDimensions?.widthMm &&
-                activeDimensions?.heightMm && (
-                  <LaserTestPanel
-                    config={frameConfig}
-                    widthMm={activeDimensions.widthMm}
-                    heightMm={activeDimensions.heightMm}
-                    clayDiscMm={activeDimensions.clayDiscMm}
-                    vialPocket={vialPocket}
-                    vialPocketOverride={vialPocketOverride}
-                    photoAperture={photoAperture}
-                    petName={petName}
-                    dates={dates}
-                    engravingNote={engravingNote}
-                    photoUrl={frameRuntime.uploadedPhotoUrl}
-                  />
-                )}
             </div>
 
             {/* 3. Engraving Personalization */}
@@ -764,6 +746,24 @@ export function ProductDetailClient({
               >
                 Buy now &mdash; lock in with ${calculateDeposit(unitPrice * qty, "deposit").depositAmount} deposit
               </button>
+              {process.env.NODE_ENV !== "production" &&
+                isModularFrame &&
+                activeDimensions?.widthMm &&
+                activeDimensions?.heightMm && (
+                  <LaserTestPanel
+                    config={frameConfig}
+                    widthMm={activeDimensions.widthMm}
+                    heightMm={activeDimensions.heightMm}
+                    clayDiscMm={activeDimensions.clayDiscMm}
+                    vialPocket={vialPocket}
+                    vialPocketOverride={vialPocketOverride}
+                    photoAperture={photoAperture}
+                    petName={petName}
+                    dates={dates}
+                    engravingNote={engravingNote}
+                    photoUrl={frameRuntime.uploadedPhotoUrl}
+                  />
+                )}
 
               <p className="lp-pdp-deposit-note">
                 <strong>{DEPOSIT_PERCENT}% deposit (${calculateDeposit(unitPrice * qty, "deposit").depositAmount})</strong>{" "}
