@@ -72,7 +72,11 @@ function download(blob: Blob, filename: string): void {
   a.remove();
   /* Revoked on the next frame rather than immediately: Safari has not always
    * finished reading the object URL by the time click() returns. */
-  requestAnimationFrame(() => URL.revokeObjectURL(url));
+  /* Not on the next frame: Chrome holds a download from a plain-http address
+   * (the shop opened by its LAN IP, say) until the person clicks Keep, and
+   * reads the blob only then. Freed that early, the file never arrives and
+   * sits as "Unconfirmed ….crdownload". A minute covers the confirmation. */
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function svgDocumentFor(
@@ -151,7 +155,11 @@ export function downloadText(text: string, filename: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  requestAnimationFrame(() => URL.revokeObjectURL(url));
+  /* Not on the next frame: Chrome holds a download from a plain-http address
+   * (the shop opened by its LAN IP, say) until the person clicks Keep, and
+   * reads the blob only then. Freed that early, the file never arrives and
+   * sits as "Unconfirmed ….crdownload". A minute covers the confirmation. */
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /**
