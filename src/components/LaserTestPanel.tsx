@@ -6,9 +6,12 @@ import { serializeLayout, type LayoutMm } from "@/lib/frameArrange";
 import { collarSlotsMm } from "@/data/collarSlots";
 import { engravableNote } from "@/lib/engravingText";
 import { symbolSizeMmFor } from "@/lib/symbolLegibility";
+import { isRaisedSafeSymbol } from "@/data/lettering";
 import { downloadText } from "@/lib/svgExport";
 import { svgToLightburn, type LayerRun } from "@/lib/lightburnExport";
 import type { CutLayerRole } from "@/lib/cutLayers";
+import { CUT_LAYERS } from "@/lib/cutLayers";
+import { traceSymbolPiece, CUT_MARGIN_MM, GUIDE_INSET_MM, type SymbolPiece } from "@/lib/symbolPiece";
 import { engravedShapeFor, type EngravedPhotoShape } from "./LaserEngravedPhoto";
 import type { ModularFrameConfig } from "./ModularFrameBuilder";
 
@@ -41,6 +44,17 @@ const RAY5_MAPLE: Partial<Record<CutLayerRole, LayerRun>> = {
   applique: { speedMmMin: 300, power: 100, passes: 3 },
 };
 const RAY5_PHOTO: LayerRun = { speedMmMin: 3000, power: 35 };
+/**
+ * The raised symbol is cut from a separate 3 mm sheet (birch ply or
+ * basswood). Lighter engrave than on the maple board, since basswood marks
+ * easily; the same 3-pass cut as the board outline.
+ */
+const RAY5_SYMBOL_SHEET: Partial<Record<CutLayerRole, LayerRun>> = {
+  engrave: { speedMmMin: 2000, power: 30 },
+  cut: { speedMmMin: 300, power: 100, passes: 3 },
+};
+/** Clear wood left around the piece on the symbol sheet. */
+const SHEET_MARGIN_MM = 5;
 
 /** The engraved photo is drawn at 2.6 in on the board, same as the preview. */
 const PHOTO_MM = 66;
@@ -212,7 +226,9 @@ function measureFeatures(svgText: string, widthMm: number, heightMm: number, kno
               : "Cut";
       feats.push({ label: `${what} (cut) · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
     } else if (tag === "g") feats.push({ label: `Symbol · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
-    else if (tag === "path") {
+    else if (tag === "path" && (el.getAttribute("stroke") || "").toLowerCase() === CUT_LAYERS.score) {
+      feats.push({ label: `Raised symbol glue guide (score) · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
+    } else if (tag === "path") {
       const raised = (el.getAttribute("stroke") || "").toLowerCase() === "#00a651";
       const nm = textNames[textIdx++] ?? "Text";
       feats.push({
@@ -225,7 +241,13 @@ function measureFeatures(svgText: string, widthMm: number, heightMm: number, kno
   return feats;
 }
 
-async function measurementSheet(svgWithPhoto: string, widthMm: number, heightMm: number, feats: Feature[]) {
+async function measurementSheet(
+  svgWithPhoto: string,
+  widthMm: number,
+  heightMm: number,
+  feats: Feature[],
+  opts: { title?: string; subtitle?: string; notes?: string[] } = {}
+) {
   const PX = 4; // px per mm
   const M = 70 * PX; // margin for dimension lines
   const LIST_W = 620;
@@ -326,10 +348,10 @@ async function measurementSheet(svgWithPhoto: string, widthMm: number, heightMm:
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = ink;
   ctx.font = "bold 30px Helvetica, Arial, sans-serif";
-  ctx.fillText("Lasting Paws · laser test", lx, 70);
+  ctx.fillText(opts.title ?? "Lasting Paws · laser test", lx, 70);
   ctx.font = "20px Helvetica, Arial, sans-serif";
   ctx.fillStyle = "#555";
-  ctx.fillText(`Board ${widthMm} × ${heightMm} mm · positions from TOP-LEFT corner`, lx, 104);
+  ctx.fillText(opts.subtitle ?? `Board ${widthMm} × ${heightMm} mm · positions from TOP-LEFT corner`, lx, 104);
   feats.forEach((f, i) => {
     const y = 160 + i * 46;
     ctx.fillStyle = accent;
@@ -355,14 +377,34 @@ async function measurementSheet(svgWithPhoto: string, widthMm: number, heightMm:
   const ny = 160 + feats.length * 46 + 20;
   ctx.font = "17px Helvetica, Arial, sans-serif";
   ctx.fillStyle = "#555";
-  [
+  (opts.notes ?? [
     "LightBurn: import the SVG at 1:1. Black = engrave (fill), red = cut.",
     "Photo: Image mode, Jarvis dither, 0.1 mm line interval (254 DPI).",
     "Start near 40% power / 2000 mm/min on hardwood and run a test grid first.",
-  ].forEach((t, i) => ctx.fillText(t, lx, ny + i * 26));
+  ]).forEach((t, i) => ctx.fillText(t, lx, ny + i * 26));
 
   return c.toDataURL("image/png");
 }
+
+/** Two sheets one above the other, as one image. */
+async function stackImages(top: string, bottom: string): Promise<string> {
+  const [a, b] = await Promise.all([loadImage(top), loadImage(bottom)]);
+  const gap = 40;
+  const c = document.createElement("canvas");
+  c.width = Math.max(a.width, b.width);
+  c.height = a.height + gap + b.height;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(a, 0, 0);
+  ctx.fillStyle = "#b8924a";
+  ctx.fillRect(40, a.height + gap / 2 - 2, c.width - 80, 4);
+  ctx.drawImage(b, 0, a.height + gap);
+  return c.toDataURL("image/png");
+}
+
+/** The cut file's symbol group: the only top-level <g> it writes. */
+const SYMBOL_GROUP = /\n  <g [^>]*>[\s\S]*?\n  <\/g>/;
 
 export function LaserTestPanel(p: Props) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -383,6 +425,12 @@ export function LaserTestPanel(p: Props) {
   };
 
   const collar = p.config.showCollar ? collarSlotsMm(p.widthMm) : undefined;
+  // Same test the builder uses: a shape too fine to cut at its size stays engraved.
+  const raisedSymbol =
+    p.config.symbolStyle === "raised" &&
+    !!p.config.symbolId &&
+    p.config.symbolId !== "none" &&
+    isRaisedSafeSymbol(p.config.symbolId, symbolSizeMmFor(p.config.symbolId, p.config.symbolScale));
 
   async function buildSvg(): Promise<{ svg: string; photoPng?: string; box?: ReturnType<typeof photoBox> }> {
     const q = new URLSearchParams({
@@ -413,7 +461,8 @@ export function LaserTestPanel(p: Props) {
     if (collar) q.set("collar", `${collar.wMm},${collar.hMm},${collar.spanMm}`);
     if (p.config.letteringStyle === "raised") q.set("style", "raised");
     if (p.config.subLetteringStyle === "raised") q.set("subStyle", "raised");
-    if (p.config.symbolStyle === "raised") q.set("symStyle", "raised");
+    // A raised symbol is requested engraved, in black, so it can be lifted out
+    // whole and turned into its own cut sheet plus a glue guide (see open()).
 
     // Send the positions the preview shows, so the recesses land where they
     // are on screen. The symbol only when it was dragged: otherwise it flows
@@ -470,7 +519,53 @@ export function LaserTestPanel(p: Props) {
     return { svg, photoPng, box };
   }
 
-  type Built = { svg: string; lbrn: string; sheet: string; photoPng?: string; box?: ReturnType<typeof photoBox> };
+  type SymbolSheet = { svg: string; lbrn: string; wMm: number; hMm: number; piece: SymbolPiece };
+  type Built = {
+    svg: string;
+    lbrn: string;
+    sheet: string;
+    photoPng?: string;
+    box?: ReturnType<typeof photoBox>;
+    symbol?: SymbolSheet;
+  };
+
+  /**
+   * Lift the symbol out of the board file and make it its own piece.
+   *
+   * The board keeps a scored outline, set in from the piece's edge so the glued
+   * piece hides it. The piece goes on its own sheet at 1:1: its detail engraved
+   * (unless it is a solid silhouette) and its outline cut.
+   */
+  async function splitRaisedSymbol(svg: string): Promise<{ svg: string; symbol?: SymbolSheet }> {
+    const m = SYMBOL_GROUP.exec(svg);
+    if (!m) return { svg };
+    const group = m[0].trim();
+    const piece = await traceSymbolPiece(group, p.widthMm, p.heightMm);
+    const board = svg.replace(
+      m[0],
+      `\n  <path d="${piece.guideD}" fill="none" stroke="${CUT_LAYERS.score}" stroke-width="0.1"/>`
+    );
+
+    const wMm = Math.ceil(piece.w + SHEET_MARGIN_MM * 2);
+    const hMm = Math.ceil(piece.h + SHEET_MARGIN_MM * 2);
+    const dx = SHEET_MARGIN_MM - piece.x;
+    const dy = SHEET_MARGIN_MM - piece.y;
+    const sheetSvg = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lasting Paws raised symbol — ${base} — cut from 1/8″ (3 mm) birch ply or basswood at 1:1.
+     Black = engrave the detail first, red = cut the piece out (${piece.islands} piece${piece.islands > 1 ? "s" : ""}).
+     The cut stands ${CUT_MARGIN_MM} mm off the art. Glue it over the scored outline on the board,
+     which sits ${GUIDE_INSET_MM} mm inside the piece's edge so the piece covers it. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="${wMm}mm" height="${hMm}mm" viewBox="0 0 ${wMm} ${hMm}">
+${piece.solid ? "" : `  <g transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)})">\n  ${group}\n  </g>\n`}  <path transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)})" d="${piece.cutD}" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>
+</svg>
+`;
+    const lbrn = svgToLightburn(sheetSvg, {
+      heightMm: hMm,
+      reference: `${base}-symbol`,
+      settings: RAY5_SYMBOL_SHEET,
+    });
+    return { svg: board, symbol: { svg: sheetSvg, lbrn, wMm, hMm, piece } };
+  }
   const [built, setBuilt] = useState<Built | null>(null);
 
   /** Builds everything once, then shows the measurement sheet in a popup. */
@@ -478,7 +573,10 @@ export function LaserTestPanel(p: Props) {
     setErr(null);
     setBusy("open");
     try {
-      const { svg, photoPng, box } = await buildSvg();
+      const builtSvg = await buildSvg();
+      const { photoPng, box } = builtSvg;
+      const split = raisedSymbol ? await splitRaisedSymbol(builtSvg.svg) : { svg: builtSvg.svg };
+      const svg = split.svg;
       const pa = p.photoAperture?.split("x").map(Number);
       const vp = p.vialPocket?.split("x").map(Number);
       const feats = measureFeatures(svg, p.widthMm, p.heightMm, {
@@ -486,7 +584,30 @@ export function LaserTestPanel(p: Props) {
         photo: pa && !engraved ? { w: pa[0], h: pa[1] } : undefined,
         collar: collar ? { w: collar.wMm, h: collar.hMm } : undefined,
       });
-      const sheet = await measurementSheet(svg, p.widthMm, p.heightMm, feats);
+      let sheet = await measurementSheet(svg, p.widthMm, p.heightMm, feats);
+      if (split.symbol) {
+        const s = split.symbol;
+        const pieceFeat: Feature = {
+          label: `Raised symbol piece (cut) · ${s.piece.w.toFixed(1)} × ${s.piece.h.toFixed(1)} mm`,
+          x: SHEET_MARGIN_MM,
+          y: SHEET_MARGIN_MM,
+          w: s.piece.w,
+          h: s.piece.h,
+        };
+        const symbolSheet = await measurementSheet(s.svg, s.wMm, s.hMm, [pieceFeat], {
+          title: "Raised symbol · separate piece",
+          subtitle: `Sheet ${s.wMm} × ${s.hMm} mm · 1/8″ (3 mm) birch ply or basswood`,
+          notes: [
+            s.piece.solid
+              ? "Solid shape: cut only, nothing to engrave."
+              : "1. Engrave the detail (black): 30% at 2000 mm/min.",
+            "2. Cut it out (red): 100% at 300 mm/min × 3 passes. Test on scrap.",
+            `3. Glue it over the scored outline on the board (${GUIDE_INSET_MM} mm inside its edge).`,
+            s.piece.islands > 1 ? `It comes out as ${s.piece.islands} separate pieces.` : "It comes out as one piece.",
+          ],
+        });
+        sheet = await stackImages(sheet, symbolSheet);
+      }
       const px = (mm: number) => Math.round((mm / 25.4) * PHOTO_DPI);
       const lbrn = svgToLightburn(svg.replace(/\s*<image [^>]*\/>/, ""), {
         heightMm: p.heightMm,
@@ -509,7 +630,7 @@ export function LaserTestPanel(p: Props) {
               ]
             : undefined,
       });
-      setBuilt({ svg, lbrn, sheet, photoPng, box });
+      setBuilt({ svg, lbrn, sheet, photoPng, box, symbol: split.symbol });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -590,16 +711,36 @@ export function LaserTestPanel(p: Props) {
                 style={small}
                 onClick={() => downloadText(built.lbrn, `${base}.lbrn2`)}
               >
-                LightBurn file (.lbrn2)
+                {built.symbol ? "Board — LightBurn (.lbrn2)" : "LightBurn file (.lbrn2)"}
               </button>
+              {built.symbol && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={small}
+                  onClick={() => downloadText(built.symbol!.lbrn, `${base}-raised-symbol.lbrn2`)}
+                >
+                  Raised symbol — LightBurn (.lbrn2)
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-ghost"
                 style={small}
                 onClick={() => downloadText(built.svg, `${base}.svg`)}
               >
-                SVG
+                {built.symbol ? "Board SVG" : "SVG"}
               </button>
+              {built.symbol && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={small}
+                  onClick={() => downloadText(built.symbol!.svg, `${base}-raised-symbol.svg`)}
+                >
+                  Symbol SVG
+                </button>
+              )}
               {built.photoPng && built.box && (
                 <button
                   type="button"
@@ -629,6 +770,8 @@ export function LaserTestPanel(p: Props) {
               maple{engraved ? " (photo: Image layer, Jarvis, 0.1 mm, 35% at 3000 mm/min)" : ""}; engrave 40% at
               2000 mm/min; cut 100% at 300 mm/min × 3. Run a test grid first, and switch off the Cut layer if the
               board is already cut to size.
+              {built.symbol &&
+                " Raised symbol: run the second file on a 1/8″ (3 mm) sheet, then glue the piece over the blue scored outline on the board."}
             </p>
           </div>
         </div>,

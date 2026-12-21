@@ -135,7 +135,37 @@ function sampleToPolylines(el: SVGGraphicsElement, toMm: DOMMatrix): Pt[][] {
     last = here;
   }
   if (run.length > 1) out.push(run);
-  return out.map((r) => simplify(r, SIMPLIFY_MM));
+  return out.map((r) => simplifyRun(r, SIMPLIFY_MM));
+}
+
+/**
+ * Simplify a sampled run, closed or not.
+ *
+ * A closed outline is sampled back to where it started, so its two ends are
+ * the same point. Douglas–Peucker measures every vertex against the chord
+ * between the ends, which there is zero long: every vertex scored 0, all were
+ * dropped, and closed shapes (a cut outline, a solid glyph) vanished from the
+ * file without a word. Splitting at the vertex farthest from the start gives
+ * both halves a real chord.
+ */
+function simplifyRun(pts: Pt[], tol: number): Pt[] {
+  if (pts.length < 4) return pts;
+  const s = pts[0];
+  const e = pts[pts.length - 1];
+  if (Math.hypot(s.x - e.x, s.y - e.y) > STEP_MM) return simplify(pts, tol);
+  let far = 0;
+  let best = -1;
+  pts.forEach((p, i) => {
+    const d = Math.hypot(p.x - s.x, p.y - s.y);
+    if (d > best) {
+      best = d;
+      far = i;
+    }
+  });
+  if (far <= 0 || far >= pts.length - 1) return pts;
+  const a = simplify(pts.slice(0, far + 1), tol);
+  const b = simplify(pts.slice(far), tol);
+  return [...a, ...b.slice(1)];
 }
 
 /** True when a matrix only moves and uniformly scales — no rotation or skew. */
