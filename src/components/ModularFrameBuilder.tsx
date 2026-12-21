@@ -885,6 +885,23 @@ export function ModularFrameBuilder({
     [rawConfig, caps]
   );
 
+  /**
+   * Every change builds on the last one, not on this render's copy.
+   *
+   * Several effects edit the config — the space check taking a piece off, the
+   * layout being seeded, a size change rescaling positions. Each used to write
+   * `{ ...config, change }` from the same render, so when two fired together
+   * the second put back what the first had just changed, the first then did
+   * it again, and the page locked up with "Maximum update depth exceeded".
+   */
+  const latestConfig = useRef(config);
+  latestConfig.current = config;
+  const emit = (patch: Partial<ModularFrameConfig>) => {
+    const next = { ...latestConfig.current, ...patch };
+    latestConfig.current = next;
+    onChange(next);
+  };
+
   const isTwineFurBox = (config.furStyle ?? "vial") === "twine-box";
 
   const activeFrameWood = useMemo(
@@ -1290,7 +1307,10 @@ export function ModularFrameBuilder({
   const [restorable, setRestorable] = useState<string[]>([]);
   const lastSize = useRef({ w: frameWMm, h: frameHMm });
 
-  useEffect(() => {
+  // A layout effect, declared before the space check, so the reset happens
+  // first: as a passive effect it ran after the check and wiped the notice the
+  // check had just raised for the new size.
+  useLayoutEffect(() => {
     const prev = lastSize.current;
     const grew = frameWMm * frameHMm > prev.w * prev.h;
     lastSize.current = { w: frameWMm, h: frameHMm };
@@ -1327,7 +1347,7 @@ export function ModularFrameBuilder({
     if (keys.length === 0) return;
     autoOff.current.clear();
     setRestorable([]);
-    onChange({ ...config, ...Object.fromEntries(keys.map((k) => [k, true])) });
+    emit(Object.fromEntries(keys.map((k) => [k, true])));
   };
 
   useLayoutEffect(() => {
@@ -1405,7 +1425,7 @@ export function ModularFrameBuilder({
 
     setAutoRemoved((prev) => (prev.includes(next.label) ? prev : [...prev, next.label]));
     autoOff.current.add(next.key);
-    onChange({ ...config, [next.key]: false });
+    emit({ [next.key]: false });
   });
 
   /**
@@ -1486,10 +1506,9 @@ export function ModularFrameBuilder({
     cutSizes: arrangeCutSizes,
     readOnly,
     onLayoutChange: (next, touched) =>
-      onChange({
-        ...config,
+      emit({
         layoutMm: next,
-        layoutTouched: next ? touched || config.layoutTouched : false,
+        layoutTouched: next ? touched || latestConfig.current.layoutTouched : false,
       }),
   });
 
@@ -1508,8 +1527,7 @@ export function ModularFrameBuilder({
   const removePiece = (key: "showClay" | "showVial" | "showPhoto" | "showCollar", id?: string) => {
     const nextLayout = id && config.layoutMm ? { ...config.layoutMm } : config.layoutMm;
     if (id && nextLayout) delete nextLayout[id];
-    onChange({
-      ...config,
+    emit({
       [key]: false,
       layoutMm:
         nextLayout && Object.keys(nextLayout).length > 0 ? nextLayout : undefined,
@@ -1560,7 +1578,7 @@ export function ModularFrameBuilder({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
-          onChange({ ...config, ...patch });
+          emit(patch);
         }}
       >
         ×
@@ -1579,7 +1597,7 @@ export function ModularFrameBuilder({
   const hasAnything = topCount > 0 || config.showText || config.showCollar;
 
   const update = (patch: Partial<ModularFrameConfig>) => {
-    onChange({ ...config, ...patch });
+    emit(patch);
   };
 
   /**
