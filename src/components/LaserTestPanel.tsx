@@ -1,0 +1,516 @@
+"use client";
+
+import { useState } from "react";
+import { serializeLayout, type LayoutMm } from "@/lib/frameArrange";
+import { collarSlotsMm } from "@/data/collarSlots";
+import { engravableNote } from "@/lib/engravingText";
+import { symbolSizeMmFor } from "@/lib/symbolLegibility";
+import { downloadText } from "@/lib/svgExport";
+import { engravedShapeFor, type EngravedPhotoShape } from "./LaserEngravedPhoto";
+import type { ModularFrameConfig } from "./ModularFrameBuilder";
+
+/**
+ * Bench test: the design on screen, as files for the Longer Ray5.
+ *
+ * Development only (the product page renders this only outside production, and
+ * the route it calls 404s in production). Three downloads:
+ *
+ *  - the cut file SVG at real millimetres, the same geometry the admin export
+ *    builds, with the engraved photo placed in it as an image;
+ *  - the photo on its own as a grayscale PNG at 254 DPI (0.1 mm), for when
+ *    LightBurn is happier with the image imported separately;
+ *  - a measurement sheet: every piece numbered with its size and its distance
+ *    from the board's top-left corner.
+ */
+
+/** 0.1 mm line interval: the setting that cures banding on this machine. */
+const PHOTO_DPI = 254;
+/** The engraved photo is drawn at 2.6 in on the board, same as the preview. */
+const PHOTO_MM = 66;
+
+const SHAPE_ASPECT: Record<EngravedPhotoShape, number> = {
+  circle: 1,
+  oval: 487 / 640,
+  square: 1,
+  rounded: 1,
+  arch: 452 / 640,
+};
+
+interface Props {
+  config: ModularFrameConfig;
+  widthMm: number;
+  heightMm: number;
+  clayDiscMm?: number;
+  vialPocket?: string;
+  photoAperture?: string;
+  vialPocketOverride?: { w: number; h: number };
+  petName: string;
+  dates: string;
+  engravingNote: string;
+  photoUrl: string | null;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Could not load ${src.slice(0, 40)}`));
+    img.src = src;
+  });
+}
+
+function shapePath(ctx: CanvasRenderingContext2D, shape: EngravedPhotoShape, w: number, h: number) {
+  ctx.beginPath();
+  switch (shape) {
+    case "circle":
+    case "oval":
+      ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+      break;
+    case "rounded":
+      ctx.roundRect(0, 0, w, h, Math.min(w, h) * 0.12);
+      break;
+    case "arch":
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h * 0.36);
+      ctx.ellipse(w / 2, h * 0.36, w / 2, h * 0.36, 0, Math.PI, 0);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      break;
+    default:
+      ctx.rect(0, 0, w, h);
+  }
+}
+
+/**
+ * The photo as LightBurn wants it: grayscale, levelled, lightly sharpened,
+ * white (no burn) outside the shape. Dithering is left to LightBurn (Jarvis),
+ * so the dot pitch follows whatever line interval is set at the machine.
+ */
+async function preparePhoto(src: string, shape: EngravedPhotoShape, wMm: number, hMm: number) {
+  const img = await loadImage(src);
+  const w = Math.round((wMm / 25.4) * PHOTO_DPI);
+  const h = Math.round((hMm / 25.4) * PHOTO_DPI);
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  ctx.drawImage(img, (w - img.naturalWidth * s) / 2, (h - img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s);
+
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+  const n = w * h;
+  const lum = new Float32Array(n);
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) {
+    const v = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+    lum[i] = v;
+    hist[Math.round(v)]++;
+  }
+  const pct = (p: number) => {
+    let acc = 0;
+    for (let v = 0; v < 256; v++) if ((acc += hist[v]) >= n * p) return v;
+    return 255;
+  };
+  const lo = pct(0.01);
+  const hi = Math.max(lo + 1, pct(0.99));
+  for (let i = 0; i < n; i++) lum[i] = Math.pow(Math.min(1, Math.max(0, (lum[i] - lo) / (hi - lo))), 0.82);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const nb =
+        lum[Math.max(0, y - 1) * w + x] + lum[Math.min(h - 1, y + 1) * w + x] +
+        lum[y * w + Math.max(0, x - 1)] + lum[y * w + Math.min(w - 1, x + 1)];
+      const v = Math.round(255 * Math.min(1, Math.max(0, lum[i] + 0.5 * (lum[i] - nb / 4))));
+      px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+      px[i * 4 + 3] = 255;
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+
+  // White outside the shape: nothing burns there.
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const o = out.getContext("2d")!;
+  o.fillStyle = "#fff";
+  o.fillRect(0, 0, w, h);
+  o.save();
+  shapePath(o, shape, w, h);
+  o.clip();
+  o.drawImage(c, 0, 0);
+  o.restore();
+  return out.toDataURL("image/png");
+}
+
+function dataUrlDownload(url: string, filename: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+type Feature = { label: string; x: number; y: number; w: number; h: number; round?: boolean };
+
+/** Reads every piece's box (mm) back out of the finished SVG. */
+function measureFeatures(svgText: string, widthMm: number, heightMm: number, known: {
+  vial?: { w: number; h: number };
+  photo?: { w: number; h: number };
+  collar?: { w: number; h: number };
+}): Feature[] {
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-9999px;top:0;width:800px;height:800px;visibility:hidden";
+  host.innerHTML = svgText.replace(/<\?xml[^>]*>/, "").replace(/<!--[\s\S]*?-->/, "");
+  document.body.appendChild(host);
+  const svg = host.querySelector("svg")!;
+  // Drawn at a known scale so screen boxes convert straight back to mm. Screen
+  // boxes, not getBBox: the symbol carries its own transform, which getBBox ignores.
+  const S = 3;
+  svg.setAttribute("width", String(widthMm * S));
+  svg.setAttribute("height", String(heightMm * S));
+  const origin = svg.getBoundingClientRect();
+  const feats: Feature[] = [];
+  const textNames = ["Name", "Dates", "Quote line"];
+  let textIdx = 0;
+  let slot = 0;
+  const near = (a: number, b?: number) => b !== undefined && Math.abs(a - b) <= 2;
+  for (const el of Array.from(svg.children) as SVGGraphicsElement[]) {
+    const r = el.getBoundingClientRect();
+    const b = { x: (r.left - origin.left) / S, y: (r.top - origin.top) / S, width: r.width / S, height: r.height / S };
+    const tag = el.tagName.toLowerCase();
+    const box = { x: b.x, y: b.y, w: b.width, h: b.height };
+    if (tag === "rect" && b.x <= 0.5 && b.y <= 0.5 && b.width >= widthMm - 1 && b.height >= heightMm - 1) continue;
+    if (tag === "circle") feats.push({ label: `Clay paw recess (cut) · Ø ${b.width.toFixed(1)} mm`, ...box, round: true });
+    else if (tag === "image") feats.push({ label: `Engraved photo · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
+    else if (tag === "rect") {
+      const what =
+        near(b.width, known.vial?.w) && near(b.height, known.vial?.h)
+          ? "Fur vial pocket"
+          : near(b.width, known.collar?.w) && near(b.height, known.collar?.h)
+            ? `Collar slot ${++slot}`
+            : near(b.width, known.photo?.w) && near(b.height, known.photo?.h)
+              ? "Photo window"
+              : "Cut";
+      feats.push({ label: `${what} (cut) · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
+    } else if (tag === "g") feats.push({ label: `Symbol · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`, ...box });
+    else if (tag === "path") {
+      const raised = (el.getAttribute("stroke") || "").toLowerCase() === "#00a651";
+      const nm = textNames[textIdx++] ?? "Text";
+      feats.push({
+        label: `${nm}${raised ? " (raised appliqué)" : " (engrave)"} · ${b.width.toFixed(1)} × ${b.height.toFixed(1)} mm`,
+        ...box,
+      });
+    }
+  }
+  host.remove();
+  return feats;
+}
+
+async function measurementSheet(svgWithPhoto: string, widthMm: number, heightMm: number, feats: Feature[]) {
+  const PX = 4; // px per mm
+  const M = 70 * PX; // margin for dimension lines
+  const LIST_W = 620;
+  const boardW = widthMm * PX;
+  const boardH = heightMm * PX;
+  const W = M + boardW + 60 + LIST_W;
+  const H = Math.max(M + boardH + 140, 140 + feats.length * 46 + 200);
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // Board
+  ctx.fillStyle = "#efdcb9";
+  ctx.fillRect(M, M, boardW, boardH);
+  // Cut file drawn over it, with lines thick enough to see.
+  const visible = svgWithPhoto
+    .replace(/stroke-width="0\.1"/g, 'stroke-width="0.5"')
+    .replace(/<svg([^>]*)width="[^"]*mm"\s+height="[^"]*mm"/, `<svg$1width="${boardW}" height="${boardH}"`);
+  const url = URL.createObjectURL(new Blob([visible], { type: "image/svg+xml" }));
+  try {
+    const img = await loadImage(url);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.drawImage(img, M, M, boardW, boardH);
+    ctx.globalCompositeOperation = "source-over";
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+
+  const ink = "#1d1f1e";
+  const accent = "#b8924a";
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineWidth = 2;
+  ctx.font = "bold 26px Helvetica, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const arrow = (x1: number, y1: number, x2: number, y2: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    for (const [x, y, ang] of [[x1, y1, a + Math.PI], [x2, y2, a]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 14 * Math.cos(ang - 0.4), y - 14 * Math.sin(ang - 0.4));
+      ctx.lineTo(x - 14 * Math.cos(ang + 0.4), y - 14 * Math.sin(ang + 0.4));
+      ctx.closePath();
+      ctx.fill();
+    }
+  };
+
+  // Overall size
+  arrow(M, M - 60, M + boardW, M - 60);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(M + boardW / 2 - 170, M - 80, 340, 40);
+  ctx.fillStyle = ink;
+  ctx.fillText(`${widthMm} mm (${(widthMm / 25.4).toFixed(2)}″)`, M + boardW / 2, M - 60);
+  arrow(M - 60, M, M - 60, M + boardH);
+  ctx.save();
+  ctx.translate(M - 60, M + boardH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(-170, -20, 340, 40);
+  ctx.fillStyle = ink;
+  ctx.fillText(`${heightMm} mm (${(heightMm / 25.4).toFixed(2)}″)`, 0, 0);
+  ctx.restore();
+
+  // Numbered boxes on the board
+  feats.forEach((f, i) => {
+    const x = M + f.x * PX;
+    const y = M + f.y * PX;
+    ctx.strokeStyle = accent;
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 2;
+    if (f.round) {
+      ctx.beginPath();
+      ctx.ellipse(x + (f.w * PX) / 2, y + (f.h * PX) / 2, (f.w * PX) / 2, (f.h * PX) / 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else ctx.strokeRect(x, y, f.w * PX, f.h * PX);
+    ctx.setLineDash([]);
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(x, y, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 22px Helvetica, Arial, sans-serif";
+    ctx.fillText(String(i + 1), x, y + 1);
+  });
+
+  // Key
+  const lx = M + boardW + 60;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = ink;
+  ctx.font = "bold 30px Helvetica, Arial, sans-serif";
+  ctx.fillText("Lasting Paws · laser test", lx, 70);
+  ctx.font = "20px Helvetica, Arial, sans-serif";
+  ctx.fillStyle = "#555";
+  ctx.fillText(`Board ${widthMm} × ${heightMm} mm · positions from TOP-LEFT corner`, lx, 104);
+  feats.forEach((f, i) => {
+    const y = 160 + i * 46;
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(lx + 14, y - 7, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.font = "bold 17px Helvetica, Arial, sans-serif";
+    ctx.fillText(String(i + 1), lx + 14, y - 1);
+    ctx.textAlign = "left";
+    ctx.fillStyle = ink;
+    ctx.font = "bold 19px Helvetica, Arial, sans-serif";
+    ctx.fillText(f.label, lx + 38, y - 10);
+    ctx.font = "17px Helvetica, Arial, sans-serif";
+    ctx.fillStyle = "#555";
+    ctx.fillText(
+      `left ${f.x.toFixed(1)} mm · top ${f.y.toFixed(1)} mm · centre ${(f.x + f.w / 2).toFixed(1)}, ${(f.y + f.h / 2).toFixed(1)}`,
+      lx + 38,
+      y + 12
+    );
+  });
+  const ny = 160 + feats.length * 46 + 20;
+  ctx.font = "17px Helvetica, Arial, sans-serif";
+  ctx.fillStyle = "#555";
+  [
+    "LightBurn: import the SVG at 1:1. Black = engrave (fill), red = cut.",
+    "Photo: Image mode, Jarvis dither, 0.1 mm line interval (254 DPI).",
+    "Start near 40% power / 2000 mm/min on hardwood and run a test grid first.",
+  ].forEach((t, i) => ctx.fillText(t, lx, ny + i * 26));
+
+  return c.toDataURL("image/png");
+}
+
+export function LaserTestPanel(p: Props) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const engraved = p.config.showPhoto && p.config.photoFinish === "engraved";
+  const shape = engravedShapeFor(p.config.photoFrameStyle);
+  const pet = p.petName.trim() || "Cody";
+  const safe = pet.replace(/[^\p{L}\p{N}_-]/gu, "") || "piece";
+  const base = `LP-TEST-${safe}-${p.widthMm}x${p.heightMm}mm`;
+
+  const photoBox = () => {
+    const a = SHAPE_ASPECT[shape];
+    const w = a >= 1 ? PHOTO_MM : PHOTO_MM * a;
+    const h = a >= 1 ? PHOTO_MM / a : PHOTO_MM;
+    const pos = p.config.layoutMm?.photo ?? { xMm: p.widthMm / 2, yMm: p.heightMm * 0.68 };
+    // Layout counts up from the bottom; SVG counts down from the top.
+    return { x: pos.xMm - w / 2, y: p.heightMm - pos.yMm - h / 2, w, h };
+  };
+
+  const collar = p.config.showCollar ? collarSlotsMm(p.widthMm) : undefined;
+
+  async function buildSvg(): Promise<{ svg: string; photoPng?: string; box?: ReturnType<typeof photoBox> }> {
+    const q = new URLSearchParams({
+      ref: "LP-TEST",
+      pet,
+      font: p.config.fontId,
+      w: String(p.widthMm),
+      h: String(p.heightMm),
+    });
+    if (p.config.showText) {
+      // Same placeholders the preview shows while the fields are empty.
+      const dates = p.dates.trim() || (p.petName.trim() ? "" : "2008–2025");
+      const note = engravableNote(p.engravingNote) || (p.petName.trim() ? "" : "Forever in our hearts");
+      if (dates) q.set("dates", dates);
+      if (note) q.set("line", note);
+    }
+    if (p.config.showClay && p.config.pawMode === "clay" && p.clayDiscMm) q.set("disc", String(Math.round(p.clayDiscMm)));
+    const symbolMm =
+      p.config.symbolId && p.config.symbolId !== "none"
+        ? symbolSizeMmFor(p.config.symbolId, p.config.symbolScale)
+        : undefined;
+    if (symbolMm) {
+      q.set("symbol", p.config.symbolId);
+      q.set("symbolMm", String(symbolMm));
+    }
+    if (p.config.showVial && p.vialPocket) q.set("vial", p.vialPocket);
+    if (p.config.showPhoto && !engraved && p.photoAperture) q.set("photo", p.photoAperture);
+    if (collar) q.set("collar", `${collar.wMm},${collar.hMm},${collar.spanMm}`);
+    if (p.config.letteringStyle === "raised") q.set("style", "raised");
+    if (p.config.subLetteringStyle === "raised") q.set("subStyle", "raised");
+    if (p.config.symbolStyle === "raised") q.set("symStyle", "raised");
+
+    // Send the positions the preview shows, so the recesses land where they
+    // are on screen. The symbol only when it was dragged: otherwise it flows
+    // with the lettering, as it does in the preview. The photo always goes in,
+    // even engraved, so the lettering is placed below it; an engraved photo's
+    // cut outline is taken back out below.
+    const layout: LayoutMm | undefined = p.config.layoutMm
+      ? Object.fromEntries(
+          Object.entries(p.config.layoutMm).filter(
+            ([id]) =>
+              (id !== "photo" || p.config.showPhoto) &&
+              (id !== "clay" || p.config.showClay) &&
+              (id !== "vial" || p.config.showVial) &&
+              (id !== "symbol" || !!p.config.layoutTouched)
+          )
+        )
+      : undefined;
+    const ser = serializeLayout(p.widthMm, p.heightMm, layout, {
+      ...(p.vialPocketOverride ? { vial: p.vialPocketOverride } : {}),
+      ...(symbolMm ? { symbol: { w: symbolMm, h: symbolMm } } : {}),
+      ...(engraved ? { photo: { w: photoBox().w, h: photoBox().h } } : {}),
+    });
+    if (ser) q.set("layout", ser);
+
+    const res = await fetch(`/api/dev/cutfile?${q.toString()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Cut file failed (${res.status})`);
+    let svg = await res.text();
+
+    if (!engraved) return { svg };
+    // The engraved photo is burned, not cut: drop the window outline the
+    // layout produced for it.
+    const ph = /(?:^|;)photo:(-?\d+),(-?\d+),(\d+),(\d+)/.exec(ser ?? "");
+    if (ph) {
+      const [, , , pw, phh] = ph.map(Number);
+      svg = svg.replace(
+        new RegExp(`\\s*<rect [^>]*width="${pw.toFixed(2)}" height="${phh.toFixed(2)}"[^>]*/>`),
+        ""
+      );
+    }
+    const box = photoBox();
+    const photoPng = await preparePhoto(
+      p.photoUrl || "/images/frame-builder/sample-pet-portrait.jpg",
+      shape,
+      box.w,
+      box.h
+    );
+    svg = svg
+      .replace("<svg xmlns=\"http://www.w3.org/2000/svg\"", '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"')
+      .replace(
+        "</svg>",
+        `  <image x="${box.x.toFixed(2)}" y="${box.y.toFixed(2)}" width="${box.w.toFixed(2)}" height="${box.h.toFixed(2)}" ` +
+          `preserveAspectRatio="none" href="${photoPng}" xlink:href="${photoPng}"/>\n</svg>`
+      );
+    return { svg, photoPng, box };
+  }
+
+  const run = async (what: "svg" | "photo" | "sheet") => {
+    setErr(null);
+    setBusy(what);
+    try {
+      const { svg, photoPng, box } = await buildSvg();
+      if (what === "svg") downloadText(svg, `${base}.svg`);
+      if (what === "photo" && photoPng && box)
+        dataUrlDownload(
+          photoPng,
+          `${base}-photo-${box.w.toFixed(0)}x${box.h.toFixed(0)}mm-at-${box.x.toFixed(1)}-${box.y.toFixed(1)}mm-${PHOTO_DPI}dpi.png`
+        );
+      if (what === "sheet") {
+        const pa = p.photoAperture?.split("x").map(Number);
+        const feats = measureFeatures(svg, p.widthMm, p.heightMm, {
+          vial: p.vialPocket ? (() => { const [w, h] = p.vialPocket!.split("x").map(Number); return { w, h }; })() : undefined,
+          photo: pa ? { w: pa[0], h: pa[1] } : undefined,
+          collar: collar ? { w: collar.wMm, h: collar.hMm } : undefined,
+        });
+        dataUrlDownload(await measurementSheet(svg, p.widthMm, p.heightMm, feats), `${base}-measurements.png`);
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        marginTop: 14,
+        padding: "12px 14px",
+        border: "1px dashed rgba(184, 146, 74, 0.7)",
+        display: "grid",
+        gap: 8,
+      }}
+    >
+      <div style={{ fontSize: "0.78rem", letterSpacing: "0.08em", textTransform: "uppercase", fontWeight: 800, color: "var(--yellow)" }}>
+        Laser test files · Ray5 10W · dev only
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button type="button" className="lp-test-fill-btn" disabled={!!busy} onClick={() => run("svg")}>
+          {busy === "svg" ? "Building…" : "Download laser file (SVG)"}
+        </button>
+        {engraved && (
+          <button type="button" className="lp-test-fill-btn" disabled={!!busy} onClick={() => run("photo")}>
+            {busy === "photo" ? "Building…" : "Download photo only (PNG)"}
+          </button>
+        )}
+        <button type="button" className="lp-test-fill-btn" disabled={!!busy} onClick={() => run("sheet")}>
+          {busy === "sheet" ? "Building…" : "Download measurements (PNG)"}
+        </button>
+      </div>
+      <div style={{ fontSize: "0.8rem", opacity: 0.75 }}>
+        Real size, {p.widthMm} × {p.heightMm} mm. Open the SVG in LightBurn at 1:1: black engraves, red cuts
+        {engraved ? ", the photo comes in as an image (set Jarvis, 0.1 mm interval)" : ""}.
+      </div>
+      {err && <div style={{ color: "#e07a5f", fontSize: "0.85rem" }}>{err}</div>}
+    </div>
+  );
+}

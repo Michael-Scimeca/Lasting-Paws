@@ -32,6 +32,7 @@ import {
   type ModularFrameConfig,
 } from "./ModularFrameBuilder";
 import { SavePieceButton } from "./SavePieceButton";
+import { LaserTestPanel } from "./LaserTestPanel";
 import { resolveProductDimensions } from "@/lib/dimensions";
 import {
   RAISED_LETTERING_PRICE,
@@ -613,6 +614,24 @@ export function ProductDetailClient({
                   previewState={engravingState}
                 />
               )}
+              {process.env.NODE_ENV !== "production" &&
+                isModularFrame &&
+                activeDimensions?.widthMm &&
+                activeDimensions?.heightMm && (
+                  <LaserTestPanel
+                    config={frameConfig}
+                    widthMm={activeDimensions.widthMm}
+                    heightMm={activeDimensions.heightMm}
+                    clayDiscMm={activeDimensions.clayDiscMm}
+                    vialPocket={vialPocket}
+                    vialPocketOverride={vialPocketOverride}
+                    photoAperture={photoAperture}
+                    petName={petName}
+                    dates={dates}
+                    engravingNote={engravingNote}
+                    photoUrl={frameRuntime.uploadedPhotoUrl}
+                  />
+                )}
             </div>
 
             {/* 3. Engraving Personalization */}
