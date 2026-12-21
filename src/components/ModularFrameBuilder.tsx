@@ -6,6 +6,7 @@ import { isRaisedSafeFont } from "@/data/lettering";
 import {
   EngravingSymbolSvg,
   getEngravingSymbol,
+  getExternalSymbolAsset,
   type EngravingSymbolId,
 } from "./EngravingSymbols";
 import { EngravingSymbolPicker } from "./EngravingSymbolPicker";
@@ -750,6 +751,58 @@ interface ModularFrameBuilderProps {
   readOnly?: boolean;
 }
 
+/**
+ * Where an image's ink sits: the box around its non-transparent pixels, in
+ * the image's own pixels. Cached per image, since each breed is one file.
+ */
+type InkBounds = { iw: number; ih: number; x0: number; y0: number; x1: number; y1: number };
+const inkBoundsCache = new Map<string, Promise<InkBounds | null>>();
+function maskInkBounds(src: string): Promise<InkBounds | null> {
+  const hit = inkBoundsCache.get(src);
+  if (hit) return hit;
+  const job = new Promise<InkBounds | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const iw = img.naturalWidth;
+        const ih = img.naturalHeight;
+        if (!(iw > 0) || !(ih > 0)) return resolve(null);
+        // Read at no more than 512px; the bounds only need to be close.
+        const k = Math.min(1, 512 / Math.max(iw, ih));
+        const w = Math.max(1, Math.round(iw * k));
+        const h = Math.max(1, Math.round(ih * k));
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, w, h);
+        const d = ctx.getImageData(0, 0, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (d[(y * w + x) * 4 + 3] > 24) {
+              if (x < x0) x0 = x;
+              if (x > x1) x1 = x;
+              if (y < y0) y0 = y;
+              if (y > y1) y1 = y;
+            }
+          }
+        }
+        if (x1 < 0) return resolve(null);
+        resolve({ iw, ih, x0: x0 / k, y0: y0 / k, x1: (x1 + 1) / k, y1: (y1 + 1) / k });
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+  inkBoundsCache.set(src, job);
+  return job;
+}
+
 export function ModularFrameBuilder({
   productSlug,
   studioImage,
@@ -1463,11 +1516,53 @@ export function ModularFrameBuilder({
       setSymbolInk((cur) => (cur === null ? cur : null));
       return;
     }
-    // The breed art is not an inline SVG — it is painted from an external
-    // asset, so there is no bounding box to read. Clearing is essential, not
-    // tidiness: leaving the previous symbol's figures in place measured the
-    // paw glyph and drew that box around a dog silhouette.
     const clear = () => setSymbolInk((cur) => (cur === null ? cur : null));
+    const store = (next: Record<string, string>) =>
+      setSymbolInk((cur) =>
+        cur &&
+        cur["--sym-cx"] === next["--sym-cx"] &&
+        cur["--sym-cy"] === next["--sym-cy"] &&
+        cur["--sym-w"] === next["--sym-w"] &&
+        cur["--sym-h"] === next["--sym-h"]
+          ? cur
+          : next
+      );
+
+    /* The breed art is not an inline SVG: it is an image used as a CSS mask
+     * (contain, centred), so there is no bounding box to read. It used to be
+     * left unmeasured, and the red box and the clearance check both fell back
+     * to the whole square canvas, which is far bigger than the dog drawn on
+     * it. The image's own opaque pixels give the ink; the same contain/centre
+     * maths as the mask puts them on the box. */
+    const external = getExternalSymbolAsset(config.symbolId);
+    if (external) {
+      const host = document.querySelector(
+        '[data-frame-box] [class*="engraveSymbol"]'
+      ) as HTMLElement | null;
+      if (!host) return clear();
+      let live = true;
+      maskInkBounds(external.src).then((ink) => {
+        if (!live) return;
+        if (!ink) return clear();
+        const W = host.offsetWidth;
+        const H = host.offsetHeight;
+        if (!(W > 0) || !(H > 0)) return clear();
+        const scale = Math.min(W / ink.iw, H / ink.ih);
+        const ox = (W - ink.iw * scale) / 2;
+        const oy = (H - ink.ih * scale) / 2;
+        const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+        store({
+          ["--sym-cx"]: pct((ox + ((ink.x0 + ink.x1) / 2) * scale) / W),
+          ["--sym-cy"]: pct((oy + ((ink.y0 + ink.y1) / 2) * scale) / H),
+          ["--sym-w"]: pct(((ink.x1 - ink.x0) * scale) / W),
+          ["--sym-h"]: pct(((ink.y1 - ink.y0) * scale) / H),
+        });
+      });
+      return () => {
+        live = false;
+      };
+    }
+
     const svg = document.querySelector(
       '[data-frame-box] [class*="engraveSymbol"] svg'
     ) as SVGSVGElement | null;
@@ -1481,22 +1576,13 @@ export function ModularFrameBuilder({
       return clear();
     }
     if (!(b.width > 0) || !(b.height > 0)) return clear();
-    const next = {
+    store({
       ["--sym-cx"]: `${(((b.x + b.width / 2 - vb.x) / vb.width) * 100).toFixed(2)}%`,
       ["--sym-cy"]: `${(((b.y + b.height / 2 - vb.y) / vb.height) * 100).toFixed(2)}%`,
       ["--sym-w"]: `${((b.width / vb.width) * 100).toFixed(2)}%`,
       ["--sym-h"]: `${((b.height / vb.height) * 100).toFixed(2)}%`,
-    };
-    setSymbolInk((cur) =>
-      cur &&
-      cur["--sym-cx"] === next["--sym-cx"] &&
-      cur["--sym-cy"] === next["--sym-cy"] &&
-      cur["--sym-w"] === next["--sym-w"] &&
-      cur["--sym-h"] === next["--sym-h"]
-        ? cur
-        : next
-    );
-  }, [config.symbolId, section]);
+    });
+  }, [config.symbolId, section, computedSymWCqw, computedSymHCqw]);
 
   const arrange = useFrameArrange({
     widthMm: frameWMm,
