@@ -2288,8 +2288,15 @@
   color: #5c3a1c;
   font-size: 12px;
   line-height: 1;
-  opacity: 0;
-  transform: scale(0.75);
+  /* Always shown: a hover-only badge could not be found, and touch has no
+     hover at all. */
+  opacity: 0.92;
+  transform: scale(1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   transition: opacity 0.14s ease, transform 0.14s ease, background 0.14s ease,
     color 0.14s ease, border-color 0.14s ease;
 }
@@ -2313,12 +2320,20 @@
 
 /* The clay disc is round, so its bounding-box corner is empty space. A circle's
    45° point sits about 14.6% in from that corner on both axes. */
-.slotClay:hover > .pieceDel,
-.slotClay:focus-within > .pieceDel {
+.slotClay > .pieceDel {
   top: calc(14.6% - 9px);
   right: calc(14.6% - 9px);
 }
 
+
+/* The lettering is sized in cqw, so the badge must not inherit it. */
+.markDel {
+  font-size: 12px !important;
+  line-height: 1 !important;
+}
+.engraveBand {
+  position: relative;
+}
 
 /* ---------------------------------------------------------------------------
    Clash marker.

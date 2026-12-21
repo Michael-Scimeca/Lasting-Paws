@@ -951,7 +951,11 @@ export function ModularFrameBuilder({
   const displayNote =
     engravingNote.trim() || (petName.trim() ? "" : "Forever in our hearts");
 
-  const subParts = [displayNote, displayDates].filter(Boolean);
+  // A word joiner after each dash keeps "2008–2025" on one line; the dash is
+  // otherwise a legal break and the year after it wrapped on its own.
+  const subParts = [displayNote, displayDates]
+    .filter(Boolean)
+    .map((part) => part.replace(/([–—-])/g, "$1\u2060"));
   const subLine = subParts.join(" · ");
 
   // Live responsive container-query sizes relative to the true wood frame width,
@@ -1541,6 +1545,28 @@ export function ModularFrameBuilder({
     </button>
   );
 
+  /**
+   * The same badge for what is burned rather than cut: the symbol and the
+   * lettering. Every element on the piece can be taken off where it sits.
+   */
+  const markDelete = (label: string, patch: Partial<ModularFrameConfig>, style?: React.CSSProperties) =>
+    readOnly ? null : (
+      <button
+        type="button"
+        className={`${styles.pieceDel} ${styles.markDel}`}
+        style={style}
+        title={`Remove ${label}`}
+        aria-label={`Remove ${label}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onChange({ ...config, ...patch });
+        }}
+      >
+        ×
+      </button>
+    );
+
   const outerFrameClass = FRAME_WOOD_CLASS_MAP[activeFrameWood.id];
   const backerSurfaceClass = BACKER_WOOD_CLASS_MAP[activeBackerWood.id];
 
@@ -2126,7 +2152,6 @@ export function ModularFrameBuilder({
                                     : styles.engraveSubEngravedBirch
                                   : ""
                                   }`}
-                                aria-hidden="true"
                                 {...symbolSlot}
                                 style={{
                                   ...(symbolInk ?? {}),
@@ -2149,17 +2174,25 @@ export function ModularFrameBuilder({
                                 }}
                                 data-ink={symbolInk ? "true" : undefined}
                               >
-                                {symbolIsRaised ? (
-                                  <RaisedWoodSymbol
-                                    id={config.symbolId}
-                                    finish={activeRaisedFinish}
-                                    shadowConfig={activeRaisedShadow}
-                                  />
-                                ) : (
-                                  <EngravingSymbolSvg id={config.symbolId} />
-                                )}
+                                {markDelete("the symbol", { symbolId: "none" })}
+                                <span aria-hidden="true" style={{ display: "contents" }}>
+                                  {symbolIsRaised ? (
+                                    <RaisedWoodSymbol
+                                      id={config.symbolId}
+                                      finish={activeRaisedFinish}
+                                      shadowConfig={activeRaisedShadow}
+                                    />
+                                  ) : (
+                                    <EngravingSymbolSvg id={config.symbolId} />
+                                  )}
+                                </span>
                               </span>
                             )}
+                            {isRaised &&
+                              markDelete("the name and dates", { showText: false }, {
+                                top: 0,
+                                right: "2%",
+                              })}
                             {isRaised ? (
                               <RaisedWoodText
                                 text={displayName}
@@ -2194,6 +2227,7 @@ export function ModularFrameBuilder({
                                   fontSize: computedNameCqw,
                                 }}
                               >
+                                {markDelete("the name and dates", { showText: false })}
                                 {displayName}
                               </span>
                             )}
