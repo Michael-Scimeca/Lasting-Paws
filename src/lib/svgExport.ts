@@ -180,5 +180,5 @@ export async function downloadFromUrl(url: string, filename: string): Promise<vo
   document.body.appendChild(a);
   a.click();
   a.remove();
-  requestAnimationFrame(() => URL.revokeObjectURL(obj));
+  setTimeout(() => URL.revokeObjectURL(obj), 60_000); // see downloadText
 }
