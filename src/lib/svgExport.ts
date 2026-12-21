@@ -70,8 +70,6 @@ function download(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  /* Revoked on the next frame rather than immediately: Safari has not always
-   * finished reading the object URL by the time click() returns. */
   /* Not on the next frame: Chrome holds a download from a plain-http address
    * (the shop opened by its LAN IP, say) until the person clicks Keep, and
    * reads the blob only then. Freed that early, the file never arrives and
@@ -148,18 +146,22 @@ export function proofFileName(reference: string, layer: string, ext: string): st
 
 /** Hands the browser a text file, for notes that travel beside a cut file. */
 export function downloadText(text: string, filename: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  /* A data: URL, not a blob: one. Opened by a plain-http address (the shop on
+   * its LAN IP), Chrome holds a blob download until the person clicks Keep, and
+   * it sits as "Unconfirmed ….crdownload"; a data: URL is not held, which is
+   * why the PNG beside these files always arrived. Encoded in chunks so a large
+   * file (an embedded photo) does not overflow the call stack. */
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
   const a = document.createElement("a");
-  a.href = url;
+  a.href = `data:application/octet-stream;base64,${btoa(bin)}`;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  /* Not on the next frame: Chrome holds a download from a plain-http address
-   * (the shop opened by its LAN IP, say) until the person clicks Keep, and
-   * reads the blob only then. Freed that early, the file never arrives and
-   * sits as "Unconfirmed ….crdownload". A minute covers the confirmation. */
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /**
