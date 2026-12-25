@@ -24,7 +24,10 @@ export function calculateDeposit(
   plan: PaymentPlan = "deposit",
   rate: number = DEPOSIT_RATE,
 ): DepositBreakdown {
-  const safeTotal = Math.max(0, Math.round(total));
+  // Tax puts cents on a total, so only the deposit is rounded to a whole
+  // dollar. The two payments always add up to the total exactly.
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  const safeTotal = Math.max(0, cents(Number.isFinite(total) ? total : 0));
   const clampedRate = Math.max(0, Math.min(1, rate));
   const depositPercent = Math.round(clampedRate * 100);
   if (safeTotal === 0) {
@@ -42,7 +45,7 @@ export function calculateDeposit(
       ? 0
       : Math.min(safeTotal, Math.max(1, Math.round(safeTotal * clampedRate)));
   const amountDueToday = plan === "full" ? safeTotal : rawDeposit;
-  const balanceDue = Math.max(0, safeTotal - amountDueToday);
+  const balanceDue = Math.max(0, cents(safeTotal - amountDueToday));
 
   return {
     total: safeTotal,

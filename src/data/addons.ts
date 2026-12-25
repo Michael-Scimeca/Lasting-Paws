@@ -3,6 +3,12 @@ export interface ProductAddon {
   label: string;
   price: number;
   image?: string;
+  /**
+   * Set when a size or wood on the product page is this same upgrade, as
+   * "variant they have" -> "variant it means". The product page leaves the
+   * add-on out, because offering both let a customer pay for one slab twice.
+   */
+  sameAsVariant?: Record<string, string>;
 }
 
 export const ADDON_IMAGES: Record<string, string> = {
@@ -38,17 +44,28 @@ export function getAddonImage(addonId: string): string {
 
 export const PRODUCT_ADDONS: Record<string, ProductAddon[]> = {
   "case-8x10": [
-    { id: "walnut-upgrade", label: "Solid walnut frame upgrade", price: 18 },
+    {
+      id: "walnut-upgrade",
+      label: "Solid walnut frame upgrade",
+      price: 18,
+      sameAsVariant: { "8x10-maple": "8x10-walnut", "10x12-maple": "10x12-walnut" },
+    },
     { id: "actual-print-engrave", label: "Actual paw or nose print engraving", price: 12 },
     { id: "matching-keychain", label: "Matching collar tag keychain", price: 16 },
   ],
   "case-10x12": [
-    { id: "walnut-upgrade", label: "Solid walnut frame upgrade", price: 22 },
+    // $20, the difference between the two 10×12 frames on the product page.
+    { id: "walnut-upgrade", label: "Solid walnut frame upgrade", price: 20 },
     { id: "actual-print-engrave", label: "Actual paw or nose print engraving", price: 12 },
     { id: "matching-keychain", label: "Matching collar tag keychain", price: 16 },
   ],
   "fur-keepsake-box": [
-    { id: "walnut-upgrade", label: "Solid walnut upgrade", price: 12 },
+    {
+      id: "walnut-upgrade",
+      label: "Solid walnut upgrade",
+      price: 12,
+      sameAsVariant: { "4x4-birch": "4x4-walnut", "5x5-birch": "5x5-walnut" },
+    },
     { id: "inside-lid-note", label: "Engraved inside-lid note", price: 10 },
     { id: "matching-keychain", label: "Matching collar tag keychain", price: 16 },
   ],
@@ -59,17 +76,26 @@ export const PRODUCT_ADDONS: Record<string, ProductAddon[]> = {
   ],
   "paw-print-frame": [
     { id: "portrait-beside", label: "Engraved portrait beside print", price: 15 },
-    { id: "walnut-upgrade", label: "Solid walnut frame upgrade", price: 12 },
     { id: "brass-collar-hook", label: "Solid brass collar hook underneath", price: 14 },
   ],
   "live-edge-plaque": [
-    { id: "size-8x10", label: "Upgrade to 8×10″ slab", price: 20 },
+    {
+      id: "size-8x10",
+      label: "Upgrade to 8×10″ slab",
+      price: 20,
+      sameAsVariant: { "6x8-basswood": "8x10-basswood" },
+    },
     { id: "actual-print-engrave", label: "Actual paw or nose print", price: 12 },
     { id: "walnut-stand", label: "Walnut desktop display stand", price: 10 },
   ],
   "memorial-ornament": [
     { id: "back-engraving", label: "Back-side quote engraving", price: 8 },
-    { id: "family-3-pack", label: "Upgrade to family 3-pack", price: 27 },
+    {
+      id: "family-3-pack",
+      label: "Upgrade to family 3-pack",
+      price: 27,
+      sameAsVariant: { single: "three-pack" },
+    },
     { id: "gift-box", label: "Keepsake gift box", price: 6 },
   ],
   "collar-tag-keychain": [
@@ -77,7 +103,12 @@ export const PRODUCT_ADDONS: Record<string, ProductAddon[]> = {
     { id: "second-keychain", label: "Add a second matching keychain", price: 16 },
   ],
   "slate-wall-plaque": [
-    { id: "size-8x10-slate", label: "Upgrade to 8×10″ slate", price: 18 },
+    {
+      id: "size-8x10-slate",
+      label: "Upgrade to 8×10″ slate",
+      price: 18,
+      sameAsVariant: { "5x7-slate": "8x10-slate" },
+    },
     { id: "walnut-easel", label: "Handcrafted walnut easel stand", price: 12 },
     { id: "photo-portrait", label: "Laser-engraved photo portrait", price: 15 },
   ],

@@ -1,4 +1,6 @@
 import type { AdminOrderRecord } from "./admin/store";
+import { stateCode } from "@/data/usStates";
+import { rateOn } from "./taxRates";
 
 /**
  * Illinois sales tax for a retailer selling from a Schaumburg location.
@@ -22,52 +24,7 @@ import type { AdminOrderRecord } from "./admin/store";
  * binding Private Letter Ruling (2 Ill. Adm. Code 1200.110).
  */
 
-export interface RatePeriod {
-  /** Inclusive start date, ISO. */
-  from: string;
-  state: number;
-  county: number;
-  municipal: number;
-  transit: number;
-  note: string;
-}
-
-/**
- * Effective-dated so historic orders keep the rate that applied when they were
- * taken. Never overwrite a row — add a new one.
- *
- * Verify your exact address in the MyTax Illinois Tax Rate Finder: some
- * addresses with a Schaumburg mailing name sit in a different county or
- * transit district.
- */
-export const RATE_TABLE: RatePeriod[] = [
-  {
-    from: "2000-01-01",
-    state: 6.25,
-    county: 1.75,
-    municipal: 1.0,
-    transit: 1.0,
-    note: "Schaumburg combined 10.00% (RTA at 1.00%).",
-  },
-  {
-    from: "2026-08-01",
-    state: 6.25,
-    county: 1.75,
-    municipal: 1.0,
-    transit: 1.25,
-    note: "NITA (formerly RTA) rose from 1.00% to 1.25% — IDOR Bulletin FY 2026-34.",
-  },
-];
-
-export function rateOn(dateISO: string): RatePeriod & { combined: number } {
-  const d = dateISO.slice(0, 10);
-  let chosen = RATE_TABLE[0];
-  for (const p of RATE_TABLE) if (p.from <= d) chosen = p;
-  return {
-    ...chosen,
-    combined: chosen.state + chosen.county + chosen.municipal + chosen.transit,
-  };
-}
+export { RATE_TABLE, rateOn, type RatePeriod } from "./taxRates";
 
 export interface OrderTax {
   /** Is this sale subject to Illinois Retailers' Occupation Tax? */
@@ -95,10 +52,59 @@ export interface OrderTax {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** What the goods sold for, after a clinic discount. */
+function goodsSold(order: AdminOrderRecord): number {
+  return Math.max(0, round2((order.subtotal || 0) - (order.discountAmount || 0)));
+}
+
+/** The month a moment falls in, in the shop's own time zone. */
+function shopMonth(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Chicago",
+    year: "numeric",
+    month: "2-digit",
+  })
+    .format(d)
+    .slice(0, 7);
+}
+
+/**
+ * Each payment taken on an order and when it was recorded.
+ *
+ * Orders from before payment dates were kept fall back to the day the order
+ * came in for the deposit, and the day it shipped for the balance.
+ */
+export function paymentsOn(order: AdminOrderRecord): { kind: "deposit" | "balance"; at: string; amount: number }[] {
+  const s = order.depositStatus;
+  const kept = s === "partially_refunded" || s === "disputed";
+  const depositIn =
+    s === "deposit_paid" || s === "balance_due" || s === "paid_in_full" || (kept && Boolean(order.depositPaidAt));
+  const balanceIn = s === "paid_in_full" || (kept && Boolean(order.balancePaidAt));
+  const deposit = Math.min(order.total, order.depositAmount || 0);
+  const balance = round2(order.total - deposit);
+  const out: ReturnType<typeof paymentsOn> = [];
+  if (depositIn && deposit > 0) {
+    out.push({ kind: "deposit", at: order.depositPaidAt ?? order.receivedAt, amount: deposit });
+  }
+  if (balanceIn && balance > 0) {
+    out.push({
+      kind: "balance",
+      at: order.balancePaidAt ?? order.shippedAt ?? order.updatedAt ?? order.receivedAt,
+      amount: balance,
+    });
+  }
+  return out;
+}
+
 export function taxForOrder(order: AdminOrderRecord): OrderTax {
   const r = rateOn(order.receivedAt || new Date().toISOString());
-  const destinationState = (order.state || "").trim().toUpperCase();
-  const outOfState = order.fulfillment === "ship" && destinationState !== "" && destinationState !== "IL";
+  // "Illinois" typed out in full used to read as another state. Anything that
+  // is not a state at all is shown as written and taxed, the cautious way.
+  const code = stateCode(order.state || "");
+  const destinationState = code || (order.state || "").trim();
+  const outOfState = order.fulfillment === "ship" && code !== "" && code !== "IL";
 
   // Shipping is nontaxable only when it is separately stated, the customer had
   // a real alternative (Schaumburg pickup is offered on every order), and the
@@ -110,7 +116,7 @@ export function taxForOrder(order: AdminOrderRecord): OrderTax {
       ? "No shipping charged."
       : "Separately stated, pickup offered as a real alternative, charged at cost — 130.415.";
 
-  const taxableBase = order.subtotal || 0;
+  const taxableBase = goodsSold(order);
 
   if (outOfState) {
     return {
@@ -136,12 +142,13 @@ export function taxForOrder(order: AdminOrderRecord): OrderTax {
 
   const taxOnGoods = round2((taxableBase * r.combined) / 100);
   const taxOnShipping = shippingTaxable ? round2((shippingCost * r.combined) / 100) : 0;
-  const totalTax = round2(taxOnGoods + taxOnShipping);
+  // What the customer was charged, on orders that charged it. Older orders
+  // were not charged tax, and show what is owed on them.
+  const totalTax = order.taxAmount ?? round2(taxOnGoods + taxOnShipping);
 
   // Tax follows the money: it is reported as each payment comes in, in
   // proportion to the share of the order that payment represents.
-  const orderValue = taxableBase + shippingCost;
-  const depositShare = orderValue > 0 ? (order.depositAmount || 0) / orderValue : 0;
+  const depositShare = order.total > 0 ? (order.depositAmount || 0) / order.total : 0;
   const taxDueOnDeposit = round2(totalTax * Math.min(1, Math.max(0, depositShare)));
 
   return {
@@ -185,15 +192,10 @@ export interface TaxPeriodSummary {
 /** Groups orders by calendar month — the ST-1 filing period for most filers. */
 export function summarizeByMonth(orders: AdminOrderRecord[]): TaxPeriodSummary[] {
   const buckets = new Map<string, TaxPeriodSummary>();
-
-  for (const o of orders) {
-    if (o.status === "cancelled") continue;
-    const key = (o.receivedAt || "").slice(0, 7);
-    if (!key) continue;
-    const t = taxForOrder(o);
-    const b =
-      buckets.get(key) ??
-      ({
+  const bucket = (key: string): TaxPeriodSummary => {
+    let b = buckets.get(key);
+    if (!b) {
+      b = {
         label: key,
         orders: 0,
         grossReceipts: 0,
@@ -203,32 +205,33 @@ export function summarizeByMonth(orders: AdminOrderRecord[]): TaxPeriodSummary[]
         taxDue: 0,
         receivedThisPeriod: 0,
         taxOnReceipts: 0,
-      } satisfies TaxPeriodSummary);
+      };
+      buckets.set(key, b);
+    }
+    return b;
+  };
+
+  for (const o of orders) {
+    if (o.status === "cancelled") continue;
+    const key = shopMonth(o.receivedAt);
+    if (!key) continue;
+    const t = taxForOrder(o);
+    const b = bucket(key);
 
     b.orders += 1;
-    b.grossReceipts += (o.subtotal || 0) + (o.shippingCost || 0);
+    b.grossReceipts += t.taxableBase + t.shippingCost;
     if (!t.shippingTaxable) b.nontaxableShipping += t.shippingCost;
-    if (t.outOfState) b.outOfStateSales += o.subtotal || 0;
+    if (t.outOfState) b.outOfStateSales += t.taxableBase;
     else b.taxableReceipts += t.taxableBase;
     b.taxDue += t.totalTax;
 
-    // What was actually received: the deposit once marked paid, the whole
-    // order once paid in full.
-    const received =
-      o.depositStatus === "paid_in_full"
-        ? (o.subtotal || 0) + (o.shippingCost || 0)
-        : o.depositStatus === "deposit_paid"
-          ? o.depositAmount || 0
-          : 0;
-    b.receivedThisPeriod += received;
-    b.taxOnReceipts +=
-      o.depositStatus === "paid_in_full"
-        ? t.totalTax
-        : o.depositStatus === "deposit_paid"
-          ? t.taxDueOnDeposit
-          : 0;
-
-    buckets.set(key, b);
+    // Money is counted in the month it arrived, which for a balance is often
+    // not the month the order did.
+    for (const p of paymentsOn(o)) {
+      const paidIn = bucket(shopMonth(p.at) || key);
+      paidIn.receivedThisPeriod += p.amount;
+      paidIn.taxOnReceipts += p.kind === "deposit" ? t.taxDueOnDeposit : t.taxDueOnBalance;
+    }
   }
 
   return [...buckets.values()]
@@ -250,10 +253,11 @@ export function summarizeByState(orders: AdminOrderRecord[]) {
   const map = new Map<string, { state: string; orders: number; sales: number }>();
   for (const o of orders) {
     if (o.status === "cancelled") continue;
-    const st = o.fulfillment === "pickup" ? "IL (pickup)" : (o.state || "—").toUpperCase();
+    const st =
+      o.fulfillment === "pickup" ? "IL (pickup)" : stateCode(o.state) || (o.state || "—").toUpperCase();
     const row = map.get(st) ?? { state: st, orders: 0, sales: 0 };
     row.orders += 1;
-    row.sales += (o.subtotal || 0) + (o.shippingCost || 0);
+    row.sales += goodsSold(o) + (o.shippingCost || 0);
     map.set(st, row);
   }
   return [...map.values()]

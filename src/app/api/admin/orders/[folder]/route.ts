@@ -2,26 +2,26 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import {
+  asDepositStatus,
+  asWorkflowStatus,
+  cleanCancellation,
   deleteAdminOrder,
   isSafeSegment,
   ORDERS_DIR,
   readAdminOrder,
   updateAdminOrder,
+  withOrderLock,
   type AdminOrderRecord,
-  type DepositPaymentStatus,
-  type OrderWorkflowStatus,
 } from "@/lib/admin/store";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { audit } from "@/lib/admin/audit";
+import { progressOrder } from "@/lib/admin/orderProgress";
+import { cleanDate, cleanNumber, cleanText } from "@/lib/orderItems";
+import { safeFileName, sniffFileType, uniqueFileName } from "@/lib/uploadedFiles";
 import type { ModularFrameConfig } from "@/components/ModularFrameBuilder";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function safeFileName(name: string) {
-  const base = path.basename(name).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
-  return base || "upload";
-}
 
 export async function GET(
   _req: Request,
@@ -56,90 +56,30 @@ export async function PATCH(
   }
 
   const before = await readAdminOrder(folder);
-  const manualOverride = body.manualOverride === true;
+  if (!before) return NextResponse.json({ error: "Order not found." }, { status: 404 });
 
-  let nextStatus: OrderWorkflowStatus | undefined =
-    typeof body.status === "string" ? (body.status as OrderWorkflowStatus) : undefined;
-  let nextDepositStatus: DepositPaymentStatus | undefined =
-    typeof body.depositStatus === "string"
-      ? (body.depositStatus as DepositPaymentStatus)
-      : undefined;
-  const nextTracking =
-    typeof body.trackingNumber === "string" ? body.trackingNumber.trim() : undefined;
-  let nextBalanceDue =
-    typeof body.balanceDue === "number" && Number.isFinite(body.balanceDue)
-      ? body.balanceDue
-      : undefined;
-  let nextClockStartedAt =
-    typeof body.clockStartedAt === "string" ? body.clockStartedAt : undefined;
-  let nextShippedAt = typeof body.shippedAt === "string" ? body.shippedAt : undefined;
-
-  // Automatic workflow & payment progression (skipped only on explicit manual override)
-  if (before && !manualOverride) {
-    const nowIso = new Date().toISOString();
-    const effectiveStatus = nextStatus ?? before.status;
-    const effectiveDeposit = nextDepositStatus ?? before.depositStatus;
-    const isExceptionPay =
-      effectiveDeposit === "refunded" ||
-      effectiveDeposit === "partially_refunded" ||
-      effectiveDeposit === "fee_retained" ||
-      effectiveDeposit === "disputed";
-
-    // 1. Tracking number newly entered -> automatically Shipped + Paid in Full + shippedAt
-    const trackingAdded =
-      typeof nextTracking === "string" &&
-      nextTracking.length > 0 &&
-      nextTracking !== (before.trackingNumber ?? "");
-    if (trackingAdded && effectiveStatus !== "completed" && effectiveStatus !== "cancelled") {
-      nextStatus = "shipped";
-      if (!before.shippedAt && !nextShippedAt) nextShippedAt = nowIso;
-      if (!isExceptionPay) {
-        nextDepositStatus = "paid_in_full";
-        nextBalanceDue = 0;
-      }
-    }
-
-    const resolvedStatus = nextStatus ?? before.status;
-
-    // 2. Approved / Engraving -> start production clock & flip deposit_paid -> balance_due (or paid_in_full if $0 due)
-    if (resolvedStatus === "approved" || resolvedStatus === "engraving") {
-      if (!before.clockStartedAt && !nextClockStartedAt) {
-        nextClockStartedAt = nowIso;
-      }
-      if (!isExceptionPay && (effectiveDeposit === "deposit_paid" || effectiveDeposit === "deposit_pending")) {
-        nextDepositStatus = (before.balanceDue ?? 0) > 0 ? "balance_due" : "paid_in_full";
-      }
-    }
-
-    // 3. Shipped / Ready for Pickup / Completed -> stamp shippedAt & mark paid_in_full
-    if (resolvedStatus === "shipped" || resolvedStatus === "completed") {
-      if (!before.shippedAt && !nextShippedAt) {
-        nextShippedAt = nowIso;
-      }
-      if (!isExceptionPay && effectiveDeposit !== "paid_in_full") {
-        nextDepositStatus = "paid_in_full";
-        nextBalanceDue = 0;
-      }
-    } else if (resolvedStatus === "ready_pickup") {
-      if (!isExceptionPay && (effectiveDeposit === "deposit_paid" || effectiveDeposit === "deposit_pending")) {
-        nextDepositStatus = (before.balanceDue ?? 0) > 0 ? "balance_due" : "paid_in_full";
-      }
-    }
-
-    // 4. Payment marked Paid in Full -> zero balanceDue and advance "new" -> "deposit_paid"
-    const resolvedDeposit = nextDepositStatus ?? before.depositStatus;
-    if (resolvedDeposit === "paid_in_full") {
-      nextBalanceDue = 0;
-      if (resolvedStatus === "new") nextStatus = "deposit_paid";
-    } else if (resolvedDeposit === "deposit_paid" && resolvedStatus === "new") {
-      nextStatus = "deposit_paid";
-    } else if (
-      (resolvedDeposit === "refunded" || resolvedDeposit === "fee_retained") &&
-      resolvedStatus !== "cancelled"
-    ) {
-      nextStatus = "cancelled";
-    }
+  if (body.status !== undefined && !asWorkflowStatus(body.status)) {
+    return NextResponse.json({ error: "Unknown order status." }, { status: 400 });
   }
+  if (body.depositStatus !== undefined && !asDepositStatus(body.depositStatus)) {
+    return NextResponse.json({ error: "Unknown payment status." }, { status: 400 });
+  }
+  const cancellation = body.cancellation === undefined ? undefined : cleanCancellation(body.cancellation);
+  const progress = progressOrder(
+    before,
+    {
+      status: asWorkflowStatus(body.status),
+      depositStatus: asDepositStatus(body.depositStatus),
+      trackingNumber:
+        typeof body.trackingNumber === "string" ? cleanText(body.trackingNumber, 120) : undefined,
+      balanceDue: cleanNumber(body.balanceDue, 0, 1_000_000),
+      clockStartedAt: cleanDate(body.clockStartedAt),
+      shippedAt: cleanDate(body.shippedAt),
+      cancellation,
+    },
+    new Date().toISOString(),
+    body.manualOverride === true,
+  );
 
   /* A build adjustment carries a whole config, so it is validated as an object
    * with an index that exists rather than trusted from the body. */
@@ -147,7 +87,7 @@ export async function PATCH(
   const ib = body.itemBuild as Record<string, unknown> | undefined;
   if (ib && typeof ib === "object") {
     const index = typeof ib.index === "number" ? ib.index : -1;
-    const okIndex = Number.isInteger(index) && index >= 0 && index < (before?.items?.length ?? 0);
+    const okIndex = Number.isInteger(index) && index >= 0 && index < before.items.length;
     if (!okIndex) {
       return NextResponse.json({ error: "No such item on this order." }, { status: 400 });
     }
@@ -160,27 +100,14 @@ export async function PATCH(
   }
 
   const updated = await updateAdminOrder(folder, {
+    ...progress,
     itemBuild,
-    status: nextStatus,
-    depositStatus: nextDepositStatus,
-    trackingNumber: nextTracking,
-    adminNotes: typeof body.adminNotes === "string" ? body.adminNotes : undefined,
-    depositAmount:
-      typeof body.depositAmount === "number" && Number.isFinite(body.depositAmount)
-        ? body.depositAmount
-        : undefined,
-    balanceDue: nextBalanceDue,
-    promisedShipBy:
-      typeof body.promisedShipBy === "string" ? body.promisedShipBy : undefined,
-    clockStartedAt: nextClockStartedAt,
-    shippedAt: nextShippedAt,
+    adminNotes: typeof body.adminNotes === "string" ? body.adminNotes.slice(0, 20_000) : undefined,
+    depositAmount: cleanNumber(body.depositAmount, 0, 1_000_000),
+    promisedShipBy: cleanDate(body.promisedShipBy),
     delayNotices: Array.isArray(body.delayNotices)
       ? (body.delayNotices as NonNullable<AdminOrderRecord["delayNotices"]>)
       : undefined,
-    cancellation:
-      body.cancellation && typeof body.cancellation === "object"
-        ? (body.cancellation as AdminOrderRecord["cancellation"])
-        : undefined,
   });
 
   if (!updated) {
@@ -197,7 +124,7 @@ export async function PATCH(
 
   // One audit entry per field that actually moved — the order timeline is
   // built from these, and so is the evidence pack for a chargeback.
-  if (before) {
+  {
     if (before.status !== updated.status) {
       await audit({ action: "order.status", target: folder, from: before.status, to: updated.status });
     }
@@ -269,19 +196,32 @@ export async function POST(
     return NextResponse.json({ error: "No files selected." }, { status: 400 });
   }
 
-  const dir = path.join(ORDERS_DIR, folder);
-  for (const file of uploads) {
-    if (file.size > 20 * 1024 * 1024) {
-      return NextResponse.json({ error: `${file.name} exceeds 20 MB limit.` }, { status: 400 });
-    }
-    const clean = safeFileName(file.name);
-    const buf = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(path.join(dir, clean), buf);
+  // Checked before any is written, so a refused upload leaves nothing behind.
+  const tooBig = uploads.find((f) => f.size > 20 * 1024 * 1024);
+  if (tooBig) {
+    return NextResponse.json({ error: `${tooBig.name} exceeds 20 MB limit.` }, { status: 400 });
   }
 
-  // Auto-advance new / deposit_paid orders to proof_sent as soon as a proof file is uploaded
+  const dir = path.join(ORDERS_DIR, folder);
+  const names: string[] = [];
+  let hasProof = false;
+  await withOrderLock(folder, async () => {
+    // A second "proof.jpg" is a revision, not a replacement: the customer may
+    // have approved the first one, and that is the record of what they agreed.
+    const taken = await fs.readdir(dir);
+    for (const file of uploads) {
+      const buf = Buffer.from(await file.arrayBuffer());
+      const name = uniqueFileName(safeFileName(file.name), [...taken, ...names]);
+      await fs.writeFile(path.join(dir, name), buf, { flag: "wx" });
+      names.push(name);
+      hasProof ||= sniffFileType(buf) !== null;
+    }
+  });
+  await audit({ action: "file.upload", target: folder, detail: names.join(", ") });
+
+  // A picture or PDF from the workshop is the proof, so the order moves on.
   let autoAdvancedToProof = false;
-  if (existing.status === "new" || existing.status === "deposit_paid") {
+  if (hasProof && (existing.status === "new" || existing.status === "deposit_paid")) {
     await updateAdminOrder(folder, { status: "proof_sent" });
     await audit({
       action: "order.status",

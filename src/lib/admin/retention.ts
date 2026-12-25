@@ -1,3 +1,4 @@
+import { toCsv } from "@/lib/csv";
 import type { AdminOrderRecord } from "./store";
 
 /**
@@ -13,16 +14,16 @@ import type { AdminOrderRecord } from "./store";
  *    debt. Seven years covers all of it.
  *
  *  - PERSONAL FILES (uploaded photos, paw prints, proofs) are PURGED. Keeping
- *    fewer files reduces what a breach exposes. 90 days after completion
- *    covers remakes and lost packages; 120 covers the card-dispute window,
- *    which can run from the delivery date.
+ *    fewer files reduces what a breach exposes. The privacy policy promises
+ *    customers 90 days after delivery, so 90 is the number here too: this
+ *    file and data/policies.ts have to say the same thing.
  *
- * Neither number is a statute. They are business judgement, and the customer
- * should be told in the privacy policy.
+ * Nothing deletes files on its own. The admin lists what is due, and someone
+ * looks before a family's photos are removed.
  */
 
 export const FINANCIAL_RETENTION_YEARS = 7;
-export const FILE_RETENTION_DAYS = 120;
+export const FILE_RETENTION_DAYS = 90;
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -78,27 +79,22 @@ export function purgeDue(orders: AdminOrderRecord[], now = new Date()) {
     .sort((a, b) => (a.state.daysUntilPurge ?? 0) - (b.state.daysUntilPurge ?? 0));
 }
 
-function csvCell(v: unknown): string {
-  const s = v === undefined || v === null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
 export function ordersToCsv(orders: AdminOrderRecord[]): string {
   const cols = [
     "reference", "receivedAt", "customerName", "email", "phone", "clinic",
     "fulfillment", "address", "city", "state", "zip",
-    "subtotal", "shippingCost", "total", "depositAmount", "balanceDue",
+    "subtotal", "discountAmount", "shippingCost", "taxAmount", "total", "depositAmount", "balanceDue",
     "status", "depositStatus", "trackingNumber", "promisedShipBy", "shippedAt",
     "termsVersion", "fileCount",
   ];
-  const rows = orders.map((o) =>
-    cols
-      .map((c) =>
-        c === "fileCount" ? csvCell(o.files?.length ?? 0) : csvCell((o as unknown as Record<string, unknown>)[c]),
-      )
-      .join(","),
+  return toCsv(
+    cols,
+    orders.map((o) =>
+      cols.map((c) =>
+        c === "fileCount" ? (o.files?.length ?? 0) : (o as unknown as Record<string, unknown>)[c],
+      ),
+    ),
   );
-  return [cols.join(","), ...rows].join("\n");
 }
 
 /**
@@ -127,8 +123,8 @@ export function customersToCsv(orders: AdminOrderRecord[]): string {
     byEmail.set(key, row);
   }
   const cols = ["name", "email", "phone", "state", "orders", "first", "last"];
-  const rows = [...byEmail.values()].map((r) =>
-    cols.map((c) => csvCell((r as unknown as Record<string, unknown>)[c])).join(","),
+  return toCsv(
+    cols,
+    [...byEmail.values()].map((r) => cols.map((c) => (r as unknown as Record<string, unknown>)[c])),
   );
-  return [cols.join(","), ...rows].join("\n");
 }

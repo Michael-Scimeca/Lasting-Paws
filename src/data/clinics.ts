@@ -21,8 +21,24 @@ export const REFERRING_CLINICS: ReferringClinic[] = [
   // { code: "DEMO", name: "Example Animal Hospital", town: "Schaumburg, IL", clayDiscMm: 76 },
 ];
 
+/** One spelling of a code, however it was typed or arrived in an address. */
+export function normalizeClinicCode(raw: string): string {
+  let text = raw;
+  try {
+    text = decodeURIComponent(raw);
+  } catch {
+    // A stray % is part of what they typed, not an escape.
+  }
+  return text
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}&'.\- ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+}
+
 export function findClinicByCode(code: string): ReferringClinic | undefined {
-  const clean = code.trim().toUpperCase();
+  const clean = normalizeClinicCode(code);
   return REFERRING_CLINICS.find((c) => c.code.toUpperCase() === clean);
 }
 

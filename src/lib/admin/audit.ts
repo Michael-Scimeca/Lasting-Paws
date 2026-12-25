@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import { headers } from "next/headers";
 import path from "path";
+import { clientIpFrom } from "@/lib/clientIp";
 
 /**
  * Append-only admin audit log.
@@ -26,6 +27,9 @@ export type AuditAction =
   | "order.cancel"
   | "order.refund"
   | "order.delete"
+  /* Done by the customer, on their private order page. */
+  | "order.proof.approved"
+  | "order.proof.change_request"
   /* A customer's job was handed to somebody outside the admin. The link
    * carries its own authority and cannot be revoked before it expires, so
    * the moment it was minted is worth keeping. */
@@ -60,7 +64,7 @@ export async function audit(entry: Omit<AuditEntry, "at" | "ip">): Promise<void>
     let ip = "";
     try {
       const h = await headers();
-      ip = (h.get("x-forwarded-for")?.split(",")[0] || h.get("x-real-ip") || "").trim();
+      ip = clientIpFrom(h);
     } catch {
       // Outside a request context (a script, a background job) — no IP to record.
     }

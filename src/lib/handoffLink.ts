@@ -29,8 +29,15 @@ function secret(): string {
   return key;
 }
 
+/**
+ * The purpose is part of what is signed. The admin session is signed with the
+ * same secret, and when both signed a bare body a share link was a valid admin
+ * cookie: whoever was sent one job could open every order.
+ */
+const PURPOSE = "lp-handoff:v2:";
+
 function sign(payload: string): string {
-  return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
+  return crypto.createHmac("sha256", secret()).update(PURPOSE + payload).digest("base64url");
 }
 
 export interface HandoffPayload {

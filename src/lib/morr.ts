@@ -82,9 +82,14 @@ export function morrStateFor(
     (order.status === "shipped" || order.status === "completed" ? order.updatedAt : undefined);
 
   // The clock starts only once there is a payment AND the customer's files.
-  const paid = order.depositStatus === "deposit_paid" || order.depositStatus === "paid_in_full";
+  // "Balance due" means the deposit is in and the rest is still owed.
+  const paid =
+    order.depositStatus === "deposit_paid" ||
+    order.depositStatus === "balance_due" ||
+    order.depositStatus === "paid_in_full";
   const hasFiles = (order.files?.length ?? 0) > 0;
-  const clockStartedAt = order.clockStartedAt || (paid && hasFiles ? order.receivedAt : undefined);
+  const clockStartedAt =
+    order.clockStartedAt || (paid && hasFiles ? (order.depositPaidAt ?? order.receivedAt) : undefined);
 
   if (!clockStartedAt) {
     return {
@@ -121,17 +126,23 @@ export function morrStateFor(
     };
   }
 
+  // Whole days left. The last one reads "due today".
   const daysRemaining = Math.floor((new Date(shipBy).getTime() - now.getTime()) / DAY);
+  const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+  const noticed = notices.length > 0;
 
   if (daysRemaining < 0) {
+    const late = Math.abs(daysRemaining);
     return {
       risk: "overdue",
       shipBy,
       daysRemaining,
       clockStarted: true,
-      message:
-        `Past the promised ship date by ${Math.abs(daysRemaining)} days with no delay notice on ` +
-        "file. Send one now, or refund in full within 7 working days.",
+      message: noticed
+        ? `Past the new ship date by ${days(late)}. Another delay needs the customer's yes, or ` +
+          "refund in full within 7 working days."
+        : `Past the promised ship date by ${days(late)} with no delay notice on ` +
+          "file. Send one now, or refund in full within 7 working days.",
       needsDelayNotice: true,
       noticesSent: notices.length,
     };
@@ -144,8 +155,8 @@ export function morrStateFor(
       daysRemaining,
       clockStarted: true,
       message:
-        `Due in ${daysRemaining} days. If it will not make it, the delay notice has to go out ` +
-        "BEFORE the deadline, not after.",
+        `${daysRemaining === 0 ? "Due today" : `Due in ${days(daysRemaining)}`}. If it will not make it, the ` +
+        "delay notice has to go out BEFORE the deadline, not after.",
       needsDelayNotice: order.status !== "engraving" && order.status !== "ready_pickup",
       noticesSent: notices.length,
     };
@@ -156,7 +167,7 @@ export function morrStateFor(
     shipBy,
     daysRemaining,
     clockStarted: true,
-    message: `Due in ${daysRemaining} days.`,
+    message: `Due in ${days(daysRemaining)}.`,
     needsDelayNotice: false,
     noticesSent: notices.length,
   };

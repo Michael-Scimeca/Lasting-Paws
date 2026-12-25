@@ -2,7 +2,11 @@ import type { ModularFrameConfig } from "@/components/ModularFrameBuilder";
 import type { PhysicalDimensions } from "@/lib/dimensions";
 import { promises as fs } from "fs";
 import path from "path";
+import crypto from "crypto";
 import { calculateDeposit, type PaymentMethod, type PaymentPlan } from "@/lib/deposit";
+import { withFileLock, writeFileAtomic } from "@/lib/fileLock";
+import { cleanDate, cleanNumber, cleanOrderItem, cleanOrderItems, cleanText } from "@/lib/orderItems";
+import type { StudioConfig } from "@/lib/studioConfig";
 
 export const ORDERS_DIR = path.join(process.cwd(), ".orders");
 export const ADMIN_DIR = path.join(process.cwd(), ".admin");
@@ -132,7 +136,13 @@ export interface AdminOrderItem {
     vialPocket?: string;
     /** Photo aperture as "58x56" in mm, when the piece has a window. */
     photoAperture?: string;
+    /** Gift-wrap paper the customer picked, by its shop name. */
+    wrapPaper?: string;
+    /** Which attached file is the photo they placed in this piece. */
+    photoFileName?: string;
   };
+  /** Font, symbol, wood and lettering for a piece that is not a frame. */
+  studioConfig?: StudioConfig;
   /**
    * The arrangement the customer built, carried through from the cart so the
    * workshop sheet can describe the piece and default the cut file to what was
@@ -206,9 +216,49 @@ export interface AdminOrderRecord {
     taxRefunded: number;
     method: string;
     refundedAt?: string;
+    /** Where the payment stood before, for reopening the order. */
+    previousDepositStatus?: DepositPaymentStatus;
   };
   /** Version of the terms the customer accepted when ordering. */
   termsVersion?: string;
+
+  // --- What the customer was charged, and what they told us ---
+  discountAmount: number;
+  discountLabel: string;
+  /** Sales tax included in `total`. Undefined on orders from before it was. */
+  taxAmount?: number;
+  taxRate?: number;
+  /** When each payment was recorded. Tax is reported in the month of payment. */
+  depositPaidAt?: string;
+  balancePaidAt?: string;
+  isGift: boolean;
+  giftRecipient: string;
+  giftNote: string;
+  /** Free-text notes and "what I have" ticks from the /order form. */
+  customerNotes: string;
+  have: string[];
+  /** Names of the files the customer attached. Anything else in the folder
+   *  was put there by the workshop. */
+  customerFileNames: string[];
+  proofApproval?: { at: string; ip: string; files: string[] };
+  changeRequests: { at: string; message: string }[];
+}
+
+const WORKFLOW_STATUSES = new Set<string>([
+  "new", "deposit_paid", "proof_sent", "approved", "engraving", "shipped", "ready_pickup",
+  "completed", "cancelled",
+]);
+const DEPOSIT_STATUSES = new Set<string>([
+  "deposit_pending", "deposit_paid", "balance_due", "paid_in_full", "partially_refunded",
+  "fee_retained", "refunded", "disputed",
+]);
+
+/** The value if it is one of ours, otherwise undefined. */
+export function asWorkflowStatus(v: unknown): OrderWorkflowStatus | undefined {
+  return typeof v === "string" && WORKFLOW_STATUSES.has(v) ? (v as OrderWorkflowStatus) : undefined;
+}
+export function asDepositStatus(v: unknown): DepositPaymentStatus | undefined {
+  return typeof v === "string" && DEPOSIT_STATUSES.has(v) ? (v as DepositPaymentStatus) : undefined;
 }
 
 export function guessMimeType(filename: string): string {
@@ -237,10 +287,10 @@ export function guessMimeType(filename: string): string {
 }
 
 export function isSafeSegment(seg: string): boolean {
-  if (!seg || seg.includes("..") || seg.includes("/") || seg.includes("\\") || seg.includes("\0")) {
-    return false;
-  }
-  return true;
+  // Only a whole segment of dots walks up a folder. "Luna..final.png" is an
+  // ordinary file name, and refusing it left files that could be neither
+  // opened nor removed.
+  return Boolean(seg) && seg !== "." && seg !== ".." && !/[/\\\0]/.test(seg);
 }
 
 export async function getAdminSettings(): Promise<AdminSettings> {
@@ -260,45 +310,62 @@ export async function getAdminSettings(): Promise<AdminSettings> {
   }
 }
 
+/**
+ * Saves the settings named in `patch` and leaves every other one alone.
+ *
+ * Read and written under a lock, because two tabs each saving "their" settings
+ * would otherwise put back whatever the other had just changed.
+ */
 export async function saveAdminSettings(patch: Partial<AdminSettings>): Promise<AdminSettings> {
-  const current = await getAdminSettings();
-  const next: AdminSettings = {
-    ...current,
-    ...patch,
-    depositPercent: clampInt(
-      patch.depositPercent ?? current.depositPercent,
-      0,
-      100,
-      DEFAULT_ADMIN_SETTINGS.depositPercent,
-    ),
-    freeShippingThreshold: clampInt(
-      patch.freeShippingThreshold ?? current.freeShippingThreshold,
-      0,
-      5000,
-      DEFAULT_ADMIN_SETTINGS.freeShippingThreshold,
-    ),
-    standardShippingCost: clampInt(
-      patch.standardShippingCost ?? current.standardShippingCost,
-      0,
-      500,
-      DEFAULT_ADMIN_SETTINGS.standardShippingCost,
-    ),
-    expressShippingCost: clampInt(
-      patch.expressShippingCost ?? current.expressShippingCost,
-      0,
-      500,
-      DEFAULT_ADMIN_SETTINGS.expressShippingCost,
-    ),
-    productOverrides:
-      patch.productOverrides !== undefined
-        ? patch.productOverrides
-        : current.productOverrides,
-    updatedAt: new Date().toISOString(),
-  };
+  return withFileLock(SETTINGS_FILE, async () => {
+    const current = await getAdminSettings();
+    const next: AdminSettings = { ...current, updatedAt: new Date().toISOString() };
 
-  await fs.mkdir(ADMIN_DIR, { recursive: true });
-  await fs.writeFile(SETTINGS_FILE, JSON.stringify(next, null, 2), "utf8");
-  return next;
+    const ints: [keyof AdminSettings, number, number][] = [
+      ["depositPercent", 0, 100],
+      ["freeShippingThreshold", 0, 5000],
+      ["standardShippingCost", 0, 500],
+      ["expressShippingCost", 0, 500],
+    ];
+    const target = next as unknown as Record<string, unknown>;
+    for (const [key, min, max] of ints) {
+      if (patch[key] !== undefined) target[key] = clampInt(patch[key], min, max, current[key] as number);
+    }
+    for (const key of ["requireDeposit", "localPickupEnabled", "acceptingOrders", "announcementEnabled"] as const) {
+      if (typeof patch[key] === "boolean") target[key] = patch[key];
+    }
+    for (const key of [
+      "pickupLocation", "proofTurnaround", "productionTurnaround", "workshopEmail",
+      "pauseMessage", "announcementText",
+    ] as const) {
+      if (typeof patch[key] === "string") target[key] = cleanText(patch[key], 600);
+    }
+    if (patch.strapThicknessMm !== undefined) {
+      next.strapThicknessMm = cleanNumber(patch.strapThicknessMm, 0.5, 30) ?? current.strapThicknessMm;
+    }
+    if (patch.productOverrides && typeof patch.productOverrides === "object") {
+      // Merged product by product, for the same reason as the settings.
+      const merged = { ...current.productOverrides };
+      for (const [slug, ov] of Object.entries(patch.productOverrides)) {
+        if (!ov || typeof ov !== "object") {
+          delete merged[slug];
+          continue;
+        }
+        const price = cleanNumber(ov.priceOverride, 0, 100_000);
+        const badge = cleanText(ov.badgeOverride, 60);
+        merged[slug] = {
+          enabled: ov.enabled !== false,
+          ...(price !== undefined ? { priceOverride: Math.round(price * 100) / 100 } : {}),
+          ...(badge ? { badgeOverride: badge } : {}),
+        };
+      }
+      next.productOverrides = merged;
+    }
+
+    await fs.mkdir(ADMIN_DIR, { recursive: true });
+    await writeFileAtomic(SETTINGS_FILE, JSON.stringify(next, null, 2));
+    return next;
+  });
 }
 
 function clampInt(val: unknown, min: number, max: number, fallback: number): number {
@@ -320,8 +387,13 @@ export async function listAdminOrders(): Promise<AdminOrderRecord[]> {
 
   const orders: AdminOrderRecord[] = [];
   for (const folder of entries) {
-    const rec = await readAdminOrder(folder);
-    if (rec) orders.push(rec);
+    // One unreadable order must not take the other orders down with it.
+    try {
+      const rec = await readAdminOrder(folder);
+      if (rec) orders.push(rec);
+    } catch (err) {
+      console.error(`[admin] could not read order ${folder}`, err);
+    }
   }
 
   orders.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
@@ -339,13 +411,13 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
   } catch {
     return null;
   }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 
-  const items: AdminOrderItem[] = Array.isArray(raw.items)
-    ? (raw.items as AdminOrderItem[])
-    : [];
-  const total = typeof raw.total === "number" ? raw.total : Number(raw.total) || 0;
-  const subtotal = typeof raw.subtotal === "number" ? raw.subtotal : total;
-  const shippingCost = typeof raw.shippingCost === "number" ? raw.shippingCost : 0;
+  const items = cleanOrderItems(raw.items);
+  const money = (v: unknown) => cleanNumber(v, 0, 1_000_000);
+  const total = money(raw.total) ?? 0;
+  const subtotal = money(raw.subtotal) ?? total;
+  const shippingCost = money(raw.shippingCost) ?? 0;
   const paymentPlan: PaymentPlan = raw.paymentPlan === "full" ? "full" : "deposit";
   const paymentMethod: PaymentMethod =
     raw.paymentMethod === "apple_pay" ||
@@ -354,16 +426,19 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
       ? raw.paymentMethod
       : "card";
 
-  const depositPercent =
-    typeof raw.depositPercent === "number" ? raw.depositPercent : 50;
+  const depositPercent = cleanNumber(raw.depositPercent, 0, 100) ?? 50;
   const fallbackDeposit = calculateDeposit(total, paymentPlan, depositPercent / 100);
-  const depositAmount =
-    typeof raw.depositAmount === "number" ? raw.depositAmount : fallbackDeposit.amountDueToday;
-  const balanceDue =
-    typeof raw.balanceDue === "number" ? raw.balanceDue : Math.max(0, total - depositAmount);
+  const depositAmount = money(raw.depositAmount) ?? fallbackDeposit.amountDueToday;
+  const balanceDue = money(raw.balanceDue) ?? Math.max(0, total - depositAmount);
 
-  const reference = typeof raw.reference === "string" ? raw.reference : folder;
-  const customerName = typeof raw.customerName === "string" ? raw.customerName : "Unknown Customer";
+  const reference = cleanText(raw.reference, 40) || folder;
+  const customerName = cleanText(raw.customerName, 200) || "Unknown Customer";
+  // Order folders are named for the day they arrived, which stands in when the
+  // date inside is missing or unreadable.
+  const receivedAt =
+    cleanDate(raw.receivedAt) ??
+    cleanDate(`${folder.slice(0, 10)}T12:00:00.000Z`) ??
+    new Date(0).toISOString();
   const petNames = items
     .map((it) => it.personalization?.petName?.trim())
     .filter((n): n is string => Boolean(n));
@@ -396,57 +471,24 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
     }
   } catch {}
 
-  const validStatuses = new Set<OrderWorkflowStatus>([
-    "new",
-    "deposit_paid",
-    "proof_sent",
-    "approved",
-    "engraving",
-    "shipped",
-    "ready_pickup",
-    "completed",
-    "cancelled",
-  ]);
-  const status: OrderWorkflowStatus =
-    typeof raw.status === "string" &&
-    raw.status !== "new" &&
-    validStatuses.has(raw.status as OrderWorkflowStatus)
-      ? (raw.status as OrderWorkflowStatus)
-      : "deposit_paid";
-
-  const validDepStatuses = new Set<DepositPaymentStatus>([
-    "deposit_pending",
-    "deposit_paid",
-    "balance_due",
-    "paid_in_full",
-    "partially_refunded",
-    "fee_retained",
-    "refunded",
-    "disputed",
-  ]);
-  const depositStatus: DepositPaymentStatus =
-    typeof raw.depositStatus === "string" &&
-    validDepStatuses.has(raw.depositStatus as DepositPaymentStatus)
-      ? (raw.depositStatus as DepositPaymentStatus)
-      : paymentPlan === "full"
-      ? "paid_in_full"
-      : "deposit_paid";
+  const status = asWorkflowStatus(raw.status) ?? "new";
+  const depositStatus = asDepositStatus(raw.depositStatus) ?? "deposit_pending";
 
   return {
     folder,
     reference,
-    receivedAt: typeof raw.receivedAt === "string" ? raw.receivedAt : new Date().toISOString(),
+    receivedAt,
     customerName,
-    email: typeof raw.email === "string" ? raw.email : "",
-    phone: typeof raw.phone === "string" ? raw.phone : "",
-    clinic: typeof raw.clinic === "string" ? raw.clinic : "",
+    email: cleanText(raw.email, 254),
+    phone: cleanText(raw.phone, 60),
+    clinic: cleanText(raw.clinic, 200),
     fulfillment: raw.fulfillment === "pickup" ? "pickup" : "ship",
-    shippingLabel: typeof raw.shippingLabel === "string" ? raw.shippingLabel : "",
+    shippingLabel: cleanText(raw.shippingLabel, 200),
     shippingCost,
-    address: typeof raw.address === "string" ? raw.address : "",
-    city: typeof raw.city === "string" ? raw.city : "",
-    state: typeof raw.state === "string" ? raw.state : "",
-    zip: typeof raw.zip === "string" ? raw.zip : "",
+    address: cleanText(raw.address, 300),
+    city: cleanText(raw.city, 120),
+    state: cleanText(raw.state, 60),
+    zip: cleanText(raw.zip, 20),
     subtotal,
     total,
     paymentPlan,
@@ -456,23 +498,143 @@ export async function readAdminOrder(folder: string): Promise<AdminOrderRecord |
     balanceDue,
     status,
     depositStatus,
-    trackingNumber: typeof raw.trackingNumber === "string" ? raw.trackingNumber : "",
+    trackingNumber: cleanText(raw.trackingNumber, 120),
     adminNotes: typeof raw.adminNotes === "string" ? raw.adminNotes : "",
     items,
     files,
-    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
-    clockStartedAt: typeof raw.clockStartedAt === "string" ? raw.clockStartedAt : undefined,
-    promisedShipBy: typeof raw.promisedShipBy === "string" ? raw.promisedShipBy : undefined,
-    shippedAt: typeof raw.shippedAt === "string" ? raw.shippedAt : undefined,
+    updatedAt: cleanDate(raw.updatedAt),
+    clockStartedAt: cleanDate(raw.clockStartedAt),
+    promisedShipBy: cleanDate(raw.promisedShipBy),
+    shippedAt: cleanDate(raw.shippedAt),
     delayNotices: Array.isArray(raw.delayNotices)
-      ? (raw.delayNotices as AdminOrderRecord["delayNotices"])
+      ? (raw.delayNotices as NonNullable<AdminOrderRecord["delayNotices"]>).filter(
+          (n) => n && typeof n === "object" && cleanDate(n.sentAt) && cleanDate(n.newShipBy),
+        )
       : undefined,
-    cancellation:
-      raw.cancellation && typeof raw.cancellation === "object"
-        ? (raw.cancellation as AdminOrderRecord["cancellation"])
-        : undefined,
-    termsVersion: typeof raw.termsVersion === "string" ? raw.termsVersion : undefined,
+    cancellation: cleanCancellation(raw.cancellation),
+    termsVersion: cleanText(raw.termsVersion, 80) || undefined,
+    discountAmount: money(raw.discountAmount) ?? 0,
+    discountLabel: cleanText(raw.discountLabel, 120),
+    taxAmount: money(raw.taxAmount),
+    taxRate: cleanNumber(raw.taxRate, 0, 100),
+    depositPaidAt: cleanDate(raw.depositPaidAt),
+    balancePaidAt: cleanDate(raw.balancePaidAt),
+    isGift: raw.isGift === true,
+    giftRecipient: cleanText(raw.giftRecipient, 200),
+    giftNote: cleanText(raw.giftNote, 600),
+    customerNotes: cleanText(raw.notes, 1000),
+    have: Array.isArray(raw.have) ? raw.have.slice(0, 12).map((h) => cleanText(h, 60)).filter(Boolean) : [],
+    customerFileNames: Array.isArray(raw.attachments)
+      ? raw.attachments.filter((a): a is string => typeof a === "string")
+      : [],
+    proofApproval: cleanApproval(raw.proofApproval),
+    changeRequests: Array.isArray(raw.changeRequests)
+      ? raw.changeRequests.flatMap((c) => {
+          const at = cleanDate((c as { at?: unknown } | null)?.at);
+          const message = cleanText((c as { message?: unknown } | null)?.message, 2000);
+          return at && message ? [{ at, message }] : [];
+        })
+      : [],
   };
+}
+
+function cleanApproval(v: unknown): AdminOrderRecord["proofApproval"] {
+  const src = v as { at?: unknown; ip?: unknown; files?: unknown } | null;
+  const at = src && typeof src === "object" ? cleanDate(src.at) : undefined;
+  if (!at) return undefined;
+  return {
+    at,
+    ip: cleanText(src!.ip, 64),
+    files: Array.isArray(src!.files) ? src!.files.map((f) => cleanText(f, 200)).filter(Boolean) : [],
+  };
+}
+
+export function cleanCancellation(v: unknown): AdminOrderRecord["cancellation"] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const c = v as Record<string, unknown>;
+  const at = cleanDate(c.at);
+  if (!at) return undefined;
+  return {
+    at,
+    by: c.by === "customer" ? "customer" : "workshop",
+    stage: cleanText(c.stage, 80),
+    reason: cleanText(c.reason, 1000),
+    refundAmount: cleanNumber(c.refundAmount, 0, 1_000_000) ?? 0,
+    feeRetained: cleanNumber(c.feeRetained, 0, 1_000_000) ?? 0,
+    taxRefunded: cleanNumber(c.taxRefunded, 0, 1_000_000) ?? 0,
+    method: cleanText(c.method, 80),
+    refundedAt: cleanDate(c.refundedAt),
+    previousDepositStatus: asDepositStatus(c.previousDepositStatus),
+  };
+}
+
+/** Everything one order's file depends on, held while it is read and written. */
+export function withOrderLock<T>(folder: string, work: () => Promise<T>): Promise<T> {
+  return withFileLock(path.join(ORDERS_DIR, folder), work);
+}
+
+/**
+ * Changes one order's file and nothing else in it.
+ *
+ * `change` gets the file as it is now and returns the fields to replace, or
+ * null to leave it alone. Reading and writing happen under one lock, so two
+ * changes at once both survive.
+ */
+export async function patchOrderFile(
+  folder: string,
+  change: (raw: Record<string, unknown>) => Record<string, unknown> | null,
+): Promise<AdminOrderRecord | null> {
+  if (!isSafeSegment(folder)) return null;
+  const file = path.join(ORDERS_DIR, folder, "order.json");
+  return withOrderLock(folder, async () => {
+    let raw: Record<string, unknown>;
+    try {
+      raw = JSON.parse(await fs.readFile(file, "utf8")) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+    const patch = change(raw);
+    if (patch) {
+      const next = { ...raw, ...patch, updatedAt: new Date().toISOString() };
+      // null is how a caller says "remove this field".
+      for (const [k, v] of Object.entries(next)) if (v === null || v === undefined) delete (next as Record<string, unknown>)[k];
+      await writeFileAtomic(file, JSON.stringify(next, null, 2));
+    }
+    return readAdminOrder(folder);
+  });
+}
+
+/**
+ * Makes the folder for a new order, with a number nothing else is using.
+ *
+ * Four random digits collide sooner than they sound: at fifty orders the odds
+ * are already one in eight. The number is checked against every order on disk,
+ * and the folder is made without `recursive` so a second request that chose
+ * the same number at the same moment fails here and picks again, rather than
+ * writing over the first.
+ */
+export async function createOrderFolder(
+  receivedAt: string,
+): Promise<{ reference: string; folder: string; dir: string }> {
+  await fs.mkdir(ORDERS_DIR, { recursive: true });
+  const existing = await fs.readdir(ORDERS_DIR);
+  const taken = new Set(existing.map((n) => n.slice(n.lastIndexOf("_") + 1)));
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    // Once four digits are crowded, more digits.
+    const digits = attempt < 40 ? 4 : attempt < 120 ? 5 : 7;
+    const n = crypto.randomInt(10 ** (digits - 1), 10 ** digits);
+    const reference = `LP-${n}`;
+    if (taken.has(reference)) continue;
+    const folder = `${receivedAt.slice(0, 10)}_${reference}`;
+    const dir = path.join(ORDERS_DIR, folder);
+    try {
+      await fs.mkdir(dir);
+      return { reference, folder, dir };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    }
+  }
+  throw new Error("Could not find a free order number.");
 }
 
 export async function updateAdminOrder(
@@ -486,67 +648,100 @@ export async function updateAdminOrder(
     balanceDue: number;
     clockStartedAt: string;
     promisedShipBy: string;
-    shippedAt: string;
+    shippedAt: string | null;
+    depositPaidAt: string | null;
+    balancePaidAt: string | null;
     delayNotices: AdminOrderRecord["delayNotices"];
-    cancellation: AdminOrderRecord["cancellation"];
+    cancellation: AdminOrderRecord["cancellation"] | null;
     /** Workshop adjustment to one item's build, or a revert to the customer's. */
     itemBuild: { index: number; frameConfig?: ModularFrameConfig; revert?: boolean };
   }>,
 ): Promise<AdminOrderRecord | null> {
-  if (!isSafeSegment(folder)) return null;
-  const orderJsonPath = path.join(ORDERS_DIR, folder, "order.json");
-  let raw: Record<string, unknown>;
+  return patchOrderFile(folder, (raw) => {
+    const { itemBuild, ...fields } = patch;
+    const next: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) if (v !== undefined) next[k] = v;
+
+    /* The patch names one item and the rest of the array has to survive it. */
+    if (itemBuild) {
+      // Indexed the way the admin sees them, which leaves unreadable lines out.
+      const items = (Array.isArray(raw.items) ? raw.items : []).filter(
+        (it) => cleanOrderItem(it) !== null,
+      ) as Record<string, unknown>[];
+      const i = itemBuild.index;
+      if (i >= 0 && i < items.length && items[i] && typeof items[i] === "object") {
+        const item = { ...items[i] };
+        if (itemBuild.revert) {
+          if (item.frameConfigOriginal) {
+            item.frameConfig = item.frameConfigOriginal;
+            delete item.frameConfigOriginal;
+            delete item.buildAdjustedAt;
+          }
+        } else if (itemBuild.frameConfig) {
+          // Written once: the original is what the customer approved, not the
+          // last thing the workshop saved.
+          if (!item.frameConfigOriginal && item.frameConfig) {
+            item.frameConfigOriginal = item.frameConfig;
+          }
+          item.frameConfig = itemBuild.frameConfig;
+          item.buildAdjustedAt = new Date().toISOString();
+        }
+        items[i] = item;
+        next.items = items;
+      }
+    }
+    return Object.keys(next).length > 0 ? next : null;
+  });
+}
+
+/** Is this the key given to the customer when they ordered? */
+export function customerKeyMatches(stored: unknown, given: string | undefined): boolean {
+  if (typeof stored !== "string" || stored.length < 20 || !given) return false;
+  const a = Buffer.from(stored);
+  const b = Buffer.from(given);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function newCustomerKey(): string {
+  return crypto.randomBytes(24).toString("base64url");
+}
+
+/** The order with this reference, if there is one. */
+export async function findOrderFolder(reference: string): Promise<string | null> {
+  if (!/^[A-Za-z0-9-]{3,24}$/.test(reference)) return null;
   try {
-    raw = JSON.parse(await fs.readFile(orderJsonPath, "utf8")) as Record<string, unknown>;
+    const names = await fs.readdir(ORDERS_DIR);
+    const suffix = `_${reference.toUpperCase()}`;
+    return names.find((n) => n.toUpperCase().endsWith(suffix)) ?? null;
   } catch {
     return null;
   }
+}
 
-  /* Items are rewritten in place rather than through the spread below, because
-   * the patch names one item and the rest of the array has to survive it. */
-  if (patch.itemBuild) {
-    const items = Array.isArray(raw.items) ? ([...raw.items] as Record<string, unknown>[]) : [];
-    const i = patch.itemBuild.index;
-    if (i >= 0 && i < items.length) {
-      const item = { ...items[i] };
-      if (patch.itemBuild.revert) {
-        if (item.frameConfigOriginal) {
-          item.frameConfig = item.frameConfigOriginal;
-          delete item.frameConfigOriginal;
-          delete item.buildAdjustedAt;
-        }
-      } else if (patch.itemBuild.frameConfig) {
-        // Written once: the original is what the customer approved, not the
-        // last thing the workshop saved.
-        if (!item.frameConfigOriginal && item.frameConfig) {
-          item.frameConfigOriginal = item.frameConfig;
-        }
-        item.frameConfig = patch.itemBuild.frameConfig;
-        item.buildAdjustedAt = new Date().toISOString();
-      }
-      items[i] = item;
-      raw = { ...raw, items };
+/** The key in the customer's private link, made now if the order has none. */
+export async function ensureCustomerKey(folder: string): Promise<string | null> {
+  let key: string | null = null;
+  await patchOrderFile(folder, (raw) => {
+    if (typeof raw.customerKey === "string" && raw.customerKey.length >= 20) {
+      key = raw.customerKey;
+      return null;
     }
+    key = newCustomerKey();
+    return { customerKey: key };
+  });
+  return key;
+}
+
+/** Reads the raw key for checking. Never part of AdminOrderRecord, so it is
+ *  not sent anywhere the order is. */
+export async function readCustomerKey(folder: string): Promise<unknown> {
+  if (!isSafeSegment(folder)) return undefined;
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(ORDERS_DIR, folder, "order.json"), "utf8"));
+    return raw?.customerKey;
+  } catch {
+    return undefined;
   }
-
-  const next = {
-    ...raw,
-    ...(patch.status !== undefined ? { status: patch.status } : {}),
-    ...(patch.depositStatus !== undefined ? { depositStatus: patch.depositStatus } : {}),
-    ...(patch.trackingNumber !== undefined ? { trackingNumber: patch.trackingNumber } : {}),
-    ...(patch.adminNotes !== undefined ? { adminNotes: patch.adminNotes } : {}),
-    ...(patch.depositAmount !== undefined ? { depositAmount: patch.depositAmount } : {}),
-    ...(patch.balanceDue !== undefined ? { balanceDue: patch.balanceDue } : {}),
-    ...(patch.clockStartedAt !== undefined ? { clockStartedAt: patch.clockStartedAt } : {}),
-    ...(patch.promisedShipBy !== undefined ? { promisedShipBy: patch.promisedShipBy } : {}),
-    ...(patch.shippedAt !== undefined ? { shippedAt: patch.shippedAt } : {}),
-    ...(patch.delayNotices !== undefined ? { delayNotices: patch.delayNotices } : {}),
-    ...(patch.cancellation !== undefined ? { cancellation: patch.cancellation } : {}),
-    updatedAt: new Date().toISOString(),
-  };
-
-  await fs.writeFile(orderJsonPath, JSON.stringify(next, null, 2), "utf8");
-  return readAdminOrder(folder);
 }
 
 export async function deleteAdminOrder(folder: string): Promise<boolean> {
@@ -556,7 +751,7 @@ export async function deleteAdminOrder(folder: string): Promise<boolean> {
   const baseResolved = path.resolve(ORDERS_DIR);
   if (!resolved.startsWith(baseResolved + path.sep)) return false;
   try {
-    await fs.rm(resolved, { recursive: true, force: true });
+    await withOrderLock(folder, () => fs.rm(resolved, { recursive: true, force: true }));
     return true;
   } catch {
     return false;

@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import * as opentype from "opentype.js";
 import { SYMBOL_GEOMETRY, SYMBOL_VIEWBOX } from "@/data/engraving-symbol-paths";
 import {
   getExternalSymbolAsset,
@@ -9,6 +8,7 @@ import {
 } from "@/components/EngravingSymbols";
 import type { EngravingFontId } from "@/data/engraving-fonts";
 import { CUT_LAYERS } from "./cutLayers";
+import { outlineLine } from "./letterOutlines";
 
 /**
  * Builds a production SVG for the LONGER Ray5 (or any LightBurn-driven laser).
@@ -22,110 +22,6 @@ import { CUT_LAYERS } from "./cutLayers";
  */
 
 export { CUT_LAYERS } from "./cutLayers";
-
-const FONT_FILES: Partial<Record<EngravingFontId, string>> = {
-  garamond: "EBGaramond.ttf",
-  playfair: "PlayfairDisplay.ttf",
-  baskerville: "LibreBaskerville.ttf",
-  cinzel: "Cinzel.ttf",
-  raylin: "raylin-regular.otf",
-  raylinbold: "raylin-bold.otf",
-  barlow: "BarlowCondensed-Bold.ttf",
-  montserrat: "Montserrat.ttf",
-  josefin: "JosefinSans.ttf",
-  opensans: "OpenSans.ttf",
-  doublecaramelsans: "double-caramel-sans.otf",
-  thickcondensed: "thick-condensed.otf",
-  buttercreamy: "butter-creamy.ttf",
-  littlemoments: "ci-little-moments.ttf",
-  doublecaramelscript: "double-caramel-script.ttf",
-  stylishbeautiful: "stylish-beautiful.otf",
-  summerdance: "summer-dance.otf",
-  summerdancealt: "summer-dance-alt.otf",
-  sweetdaisyslant: "sweet-daisy-slant.otf",
-  barnhorse: "bfc-barn-horse.otf",
-  summerbreak: "bfc-summer-break.otf",
-  blacksticky: "black-sticky.otf",
-  sugarbakery: "sugar-bakery-alt.ttf",
-  sweetcupcake: "sweet-cupcake-bold.ttf",
-  sweetdaisy: "sweet-daisy.otf",
-  sweetdaisysmooth: "sweet-daisy-smooth.otf",
-  thick: "thick.otf",
-  craftblock: "craftblock.ttf",
-  /* Google fonts. Converted from the site's own web files (fonts/web) and,
-   * where those are variable, pinned to the weight the preview draws, so the
-   * file cuts the letters the customer saw rather than falling back to
-   * Garamond. */
-  cormorant: "CormorantGaramond-SemiBold.ttf",
-  lora: "Lora-SemiBold.ttf",
-  merriweather: "Merriweather-Bold.ttf",
-  bodoni: "BodoniModa-SemiBold.ttf",
-  raleway: "Raleway-SemiBold.ttf",
-  poppins: "Poppins-SemiBold.ttf",
-  oswald: "Oswald-SemiBold.ttf",
-  quicksand: "Quicksand-Bold.ttf",
-  greatvibes: "GreatVibes-Regular.ttf",
-  dancing: "DancingScript-Bold.ttf",
-  alexbrush: "AlexBrush-Regular.ttf",
-  allura: "Allura-Regular.ttf",
-  pacifico: "Pacifico-Regular.ttf",
-  sacramento: "Sacramento-Regular.ttf",
-  parisienne: "Parisienne-Regular.ttf",
-  caveat: "Caveat-Bold.ttf",
-};
-
-const cache = new Map<string, opentype.Font>();
-
-function loadFont(id: EngravingFontId): opentype.Font {
-  const file = FONT_FILES[id] ?? "EBGaramond.ttf";
-  const cached = cache.get(file);
-  if (cached) return cached;
-
-  const full = path.join(process.cwd(), "fonts", file);
-  const resolved = fs.existsSync(full)
-    ? full
-    : path.join(process.cwd(), "fonts", "EBGaramond.ttf");
-  const buf = fs.readFileSync(resolved);
-  const font = opentype.parse(
-    buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
-  );
-  cache.set(file, font);
-  return font;
-}
-
-/** Outlines one centred line of text and returns its path data in mm. */
-function centredTextPath(
-  text: string,
-  fontId: EngravingFontId,
-  sizeMm: number,
-  centreXMm: number,
-  baselineYMm: number,
-  letterSpacingEm = 0
-): { d: string; widthMm: number } {
-  const font = loadFont(fontId);
-  const spacing = letterSpacingEm * sizeMm;
-
-  // Measure first so the line can be centred on the piece.
-  let width = font.getAdvanceWidth(text, sizeMm);
-  if (spacing) width += spacing * Math.max(0, text.length - 1);
-
-  let x = centreXMm - width / 2;
-  const parts: string[] = [];
-
-  if (spacing) {
-    // Per-character so letter-spacing survives into the outlines.
-    for (const ch of text) {
-      const p = font.getPath(ch, x, baselineYMm, sizeMm);
-      parts.push(p.toPathData(3));
-      x += font.getAdvanceWidth(ch, sizeMm) + spacing;
-    }
-  } else {
-    parts.push(font.getPath(text, x, baselineYMm, sizeMm).toPathData(3));
-  }
-
-  return { d: parts.filter(Boolean).join(" "), widthMm: width };
-}
-
 
 /**
  * The symbol as a positioned <g>, or null if we have no geometry for it.
@@ -516,7 +412,7 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
 
   const name = uppercaseName ? petName.toUpperCase() : petName;
   if (name.trim()) {
-    const { d } = centredTextPath(name, fontId, nameSizeMm, nameCx, nameY, letterSpacingEm);
+    const { d } = outlineLine(name, fontId, nameSizeMm, nameCx, nameY, letterSpacingEm);
     if (raisedName) {
       // Cut, not burned: these become loose letters. They are drawn where they
       // will be glued so the workshop can see the arrangement, but they run on
@@ -539,12 +435,12 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     : y + nameSizeMm * 1.75;
 
   if (dates?.trim()) {
-    const { d } = centredTextPath(dates, fontId, datesSizeMm, subCx, datesY, 0.18);
+    const { d } = outlineLine(dates, fontId, datesSizeMm, subCx, datesY, 0.18);
     body.push(`  <path d="${d}" fill="${subLayer}"/>`);
   }
 
   if (line?.trim()) {
-    const { d } = centredTextPath(line, fontId, lineSizeMm, subCx, lineY, 0.02);
+    const { d } = outlineLine(line, fontId, lineSizeMm, subCx, lineY, 0.02);
     body.push(`  <path d="${d}" fill="${subLayer}"/>`);
   }
 

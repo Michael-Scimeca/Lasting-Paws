@@ -1,82 +1,132 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import crypto from "crypto";
+import { PAYMENT_METHOD_LABELS, type PaymentMethod, type PaymentPlan } from "@/lib/deposit";
 import {
-  calculateDeposit,
-  PAYMENT_METHOD_LABELS,
-  type PaymentMethod,
-  type PaymentPlan,
-} from "@/lib/deposit";
-import { getAdminSettings } from "@/lib/admin/store";
+  createOrderFolder,
+  getAdminSettings,
+  newCustomerKey,
+  ORDERS_DIR,
+  type AdminOrderItem,
+} from "@/lib/admin/store";
+import { normalizeClinicCode } from "@/data/clinics";
+import { stateCode } from "@/data/usStates";
+import { isValidEmail, isValidZip } from "@/lib/contactChecks";
+import { writeFileAtomic } from "@/lib/fileLock";
+import { missingGlyphReport } from "@/lib/glyphCheck";
+import { cleanOrderItems, cleanText } from "@/lib/orderItems";
+import { formatMoney, isProductAvailable, priceItem, quoteOrder, type ShippingTier } from "@/lib/pricing";
+import { toPublicSettings, type PublicSettings } from "@/lib/publicSettings";
 import { currentTermsStamp } from "@/lib/terms";
-import { clientKey, rateLimit } from "@/lib/ratelimit";
+import { clientKey, peekRateLimit, rateLimit } from "@/lib/ratelimit";
+import { checkCustomerFile, uniqueFileName } from "@/lib/uploadedFiles";
+import { MAX_FILE_BYTES, MAX_UPLOAD_FILES } from "@/lib/uploadValidation";
+import { emailWorkshop } from "@/lib/workshopEmail";
 
 // Needs the Node runtime for the filesystem writes below.
 export const runtime = "nodejs";
 
-const ORDERS_DIR = path.join(process.cwd(), ".orders");
-const MAX_FILES = 6;
-const MAX_FILE_BYTES = 12 * 1024 * 1024; // 12 MB each
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-  "application/pdf",
-]);
+const HOUR = 60 * 60 * 1000;
+const ORDERS_PER_HOUR = 5;
+const ATTEMPTS_PER_HOUR = 40;
+/** Everyone together, for whoever finds a way round the per-address limits. */
+const ORDERS_PER_HOUR_ALL = 100;
+/** Six 12 MB photos and the order itself. */
+const MAX_BODY_BYTES = MAX_UPLOAD_FILES * MAX_FILE_BYTES + 2 * 1024 * 1024;
 
-/** Strip anything that could escape the order folder. */
-function safeFileName(name: string) {
-  const base = path.basename(name).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
-  return base || "upload";
+type Upload = { name: string; buffer: Buffer };
+
+function refuse(error: string, status = 400, extra?: Record<string, unknown>) {
+  return NextResponse.json({ error, ...extra }, { status });
 }
 
-function orderReference() {
-  // LP- plus four digits. Random is fine at this volume; the folder write
-  // below would collide loudly rather than silently overwrite.
-  const n = crypto.randomInt(1000, 9999);
-  return `LP-${n}`;
+function tooMany(retryAfterSeconds: number) {
+  return NextResponse.json(
+    { error: "That is a lot of orders at once. Please try again shortly, or email us." },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
 }
 
-async function emailOrder(reference: string, summary: string, files: { name: string; buffer: Buffer }[]) {
-  const key = process.env.RESEND_API_KEY;
-  const to = process.env.ORDER_NOTIFY_EMAIL;
-  if (!key || !to) {
-    return { sent: false, reason: "RESEND_API_KEY or ORDER_NOTIFY_EMAIL not set" };
+/** The /order form describes one piece in its own words; this is that piece. */
+function itemsFromOrderForm(payload: Record<string, unknown>): unknown[] {
+  const id = cleanText(payload.itemId, 80).replace(/^idea-/, "");
+  const personalization = {
+    petName: payload.petName,
+    dates: payload.dates,
+    engravingNote: payload.engravingNote,
+    pawMeasurement: /clay disc: [\d.]+ ?mm/i.exec(cleanText(payload.notes, 1000))?.[0],
+  };
+  if (!id || id === "unsure") {
+    return [{ productName: "Not sure yet, please advise", unitPrice: 0, quantity: 1, personalization }];
   }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
+  const sized: Record<string, string> = { "case-8x10": "8x10-maple", "case-10x12": "10x12-maple" };
+  return [
+    {
+      productSlug: sized[id] ? "the-keepsake-case" : id,
+      productName: cleanText(payload.item, 200) || id,
+      variantId: sized[id],
+      quantity: 1,
+      addons: payload.addons,
+      personalization,
+      studioConfig: payload.studioConfig,
     },
-    body: JSON.stringify({
-      from: process.env.ORDER_FROM_EMAIL || "orders@lastingpaws.example",
-      to: [to],
-      subject: `New order ${reference}`,
-      text: summary,
-      attachments: files.map((f) => ({
-        filename: f.name,
-        content: f.buffer.toString("base64"),
-      })),
-    }),
-  });
-  if (!res.ok) {
-    return { sent: false, reason: `Resend responded ${res.status}` };
+  ];
+}
+
+/**
+ * Prices every line from the catalogue.
+ *
+ * Names, options and prices all come from here rather than from the request.
+ * What the request decides is which product, which options and what to engrave.
+ */
+function priceLines(
+  items: AdminOrderItem[],
+  settings: PublicSettings,
+): { ok: true; items: AdminOrderItem[] } | { ok: false; error: string } {
+  const priced: AdminOrderItem[] = [];
+  for (const item of items) {
+    if (!item.productSlug) {
+      priced.push({ ...item, unitPrice: 0, addons: [] });
+      continue;
+    }
+    const p = priceItem(item, settings);
+    if (!p) return { ok: false, error: `We couldn't find "${item.productName}" in the shop any more. Please remove it from your bag.` };
+    if (!isProductAvailable(p.product.slug, settings)) {
+      return { ok: false, error: `${p.product.name} isn't available right now. Please remove it from your bag, or email us.` };
+    }
+    priced.push({
+      ...item,
+      productSlug: p.product.slug,
+      productName: p.product.name,
+      image: p.product.image,
+      variantId: p.variant.id,
+      variantLabel: p.variant.label,
+      addons: p.addons,
+      unitPrice: p.unitPrice,
+    });
   }
-  return { sent: true as const };
+  return { ok: true, items: priced };
 }
 
 export async function POST(request: Request) {
-  // Five orders an hour from one address. A real customer never hits this;
-  // a script filling the disk with 12 MB uploads does.
-  const limit = await rateLimit(`order:${clientKey(request)}`, 5, 60 * 60 * 1000);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: "That is a lot of orders at once. Please try again shortly, or email us." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+  const caller = clientKey(request);
+  // A real customer orders once or twice. Only orders that go through count
+  // towards this, so a mistyped postcode does not use one up.
+  const early = await peekRateLimit(`order:${caller}`, ORDERS_PER_HOUR, HOUR);
+  if (!early.allowed) return tooMany(early.retryAfterSeconds);
+  const tries = await rateLimit(`order-try:${caller}`, ATTEMPTS_PER_HOUR, HOUR);
+  if (!tries.allowed) return tooMany(tries.retryAfterSeconds);
+
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return refuse(`Please attach ${MAX_UPLOAD_FILES} files or fewer, up to 12 MB each.`, 413);
+  }
+
+  const settings = toPublicSettings(await getAdminSettings());
+  if (!settings.acceptingOrders) {
+    return refuse(
+      settings.pauseMessage ||
+        "Orders are temporarily paused while our workshop catches up. Please email us directly.",
+      503,
     );
   }
 
@@ -84,165 +134,215 @@ export async function POST(request: Request) {
   try {
     form = await request.formData();
   } catch {
-    return NextResponse.json({ error: "Could not read the order." }, { status: 400 });
+    return refuse("Could not read the order.");
   }
 
   const payloadRaw = form.get("payload");
-  if (typeof payloadRaw !== "string") {
-    return NextResponse.json({ error: "Missing order details." }, { status: 400 });
-  }
+  if (typeof payloadRaw !== "string") return refuse("Missing order details.");
 
   let payload: Record<string, unknown>;
   try {
     payload = JSON.parse(payloadRaw);
   } catch {
-    return NextResponse.json({ error: "Order details were malformed." }, { status: 400 });
+    return refuse("Order details were malformed.");
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return refuse("Order details were malformed.");
   }
 
-  const email = typeof payload.email === "string" ? payload.email.trim() : "";
-  const name = typeof payload.customerName === "string" ? payload.customerName.trim() : "";
-  if (!email || !name) {
-    return NextResponse.json({ error: "Name and email are required." }, { status: 400 });
+  // --- Who it is for ---
+  const fromOrderForm = payload.source === "order-form";
+  const email = cleanText(payload.email, 254);
+  const customerName = cleanText(payload.customerName, 200);
+  if (!email || !customerName) return refuse("Name and email are required.");
+  if (!isValidEmail(email)) {
+    return refuse("That email address doesn't look right. Please check it, since your proof goes there.");
   }
 
-  // Collect uploads
-  const uploads = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (uploads.length > MAX_FILES) {
-    return NextResponse.json({ error: `Please attach ${MAX_FILES} files or fewer.` }, { status: 400 });
-  }
-  const files: { name: string; buffer: Buffer }[] = [];
-  for (const file of uploads) {
-    if (file.size > MAX_FILE_BYTES) {
-      return NextResponse.json(
-        { error: `${file.name} is larger than 12 MB. Please send a smaller photo.` },
-        { status: 400 },
-      );
-    }
-    if (file.type && !ALLOWED_TYPES.has(file.type)) {
-      return NextResponse.json(
-        { error: `${file.name} isn't a photo or PDF. Please attach a JPEG, PNG, HEIC or PDF.` },
-        { status: 400 },
-      );
-    }
-    files.push({
-      name: safeFileName(file.name),
-      buffer: Buffer.from(await file.arrayBuffer()),
-    });
+  const pickup = payload.fulfillment === "pickup" && settings.localPickupEnabled;
+  const address = cleanText(payload.address, 300);
+  const city = cleanText(payload.city, 120);
+  const zip = cleanText(payload.zip, 20);
+  const state = stateCode(cleanText(payload.state, 60));
+  if (!fromOrderForm && !pickup) {
+    if (!address || !city) return refuse("Please complete your shipping address.");
+    if (!state) return refuse("Please choose the state we're shipping to.");
+    if (!isValidZip(zip)) return refuse("Please check the ZIP code. It should be five digits.");
   }
 
-  const adminSettings = await getAdminSettings();
-  if (!adminSettings.acceptingOrders) {
-    return NextResponse.json(
-      {
-        error:
-          adminSettings.pauseMessage ||
-          "Orders are temporarily paused while our workshop catches up. Please email us directly.",
-      },
-      { status: 503 },
+  // --- What they want ---
+  const wanted = cleanOrderItems(fromOrderForm ? itemsFromOrderForm(payload) : payload.items);
+  if (wanted.length === 0) return refuse("Your bag is empty.");
+  const priced = priceLines(wanted, settings);
+  if (!priced.ok) return refuse(priced.error, 409);
+
+  for (const item of priced.items) {
+    const problem = missingGlyphReport(item);
+    if (problem) return refuse(problem);
+  }
+
+  const receivedAt = new Date().toISOString();
+  const paymentPlan: PaymentPlan = payload.paymentPlan === "full" ? "full" : "deposit";
+  const rawMethod = typeof payload.paymentMethod === "string" ? payload.paymentMethod : "card";
+  const paymentMethod: PaymentMethod = Object.hasOwn(PAYMENT_METHOD_LABELS, rawMethod)
+    ? (rawMethod as PaymentMethod)
+    : "card";
+  const shippingTier: ShippingTier = payload.shippingTier === "express" ? "express" : "standard";
+  const clinic = cleanText(payload.clinic, 200);
+
+  const quote = quoteOrder(
+    {
+      lines: priced.items,
+      fulfillment: pickup || fromOrderForm ? "pickup" : "ship",
+      shippingTier,
+      state,
+      clinicCode: clinic,
+      paymentPlan,
+      dateISO: receivedAt,
+    },
+    { ...settings, localPickupEnabled: settings.localPickupEnabled || fromOrderForm },
+  );
+  // The /order form doesn't ask for an address, so shipping and tax can't be
+  // known yet. They are left out and named, not guessed.
+  const goods = Math.round((quote.subtotal - quote.discountAmount) * 100) / 100;
+  const money = fromOrderForm
+    ? {
+        shippingCost: 0,
+        shippingLabel: "Not arranged yet: no address given. Shipping and tax still to add.",
+        taxRate: 0,
+        taxAmount: undefined,
+        total: goods,
+        depositPercent: quote.deposit.depositPercent,
+        depositAmount: Math.min(goods, Math.round((goods * quote.deposit.depositPercent) / 100)),
+      }
+    : {
+        shippingCost: quote.shippingCost,
+        shippingLabel: quote.shippingLabel,
+        taxRate: quote.taxRate,
+        taxAmount: quote.taxAmount,
+        total: quote.total,
+        depositPercent: quote.deposit.depositPercent,
+        depositAmount: quote.deposit.amountDueToday,
+      };
+  const balanceDue = Math.round((money.total - money.depositAmount) * 100) / 100;
+
+  // The customer agreed to a number on a screen. If it is no longer the number
+  // (a price or a shipping cost changed while the page was open), they see the
+  // new one before anything is placed.
+  const expected = typeof payload.expectedTotal === "number" ? payload.expectedTotal : undefined;
+  if (expected !== undefined && Math.abs(expected - money.total) > 0.005) {
+    return refuse(
+      `Our prices were updated while you were here. Your total is now ${formatMoney(money.total)}. Please check it and place the order again.`,
+      409,
+      { settings },
     );
   }
 
-  const reference = orderReference();
-  const receivedAt = new Date().toISOString();
-  const numericTotal = typeof payload.total === "number" && Number.isFinite(payload.total) ? payload.total : 0;
-  const paymentPlan: PaymentPlan = payload.paymentPlan === "full" ? "full" : "deposit";
-  const rawMethod = typeof payload.paymentMethod === "string" ? payload.paymentMethod : "card";
-  const paymentMethod: PaymentMethod =
-    rawMethod in PAYMENT_METHOD_LABELS ? (rawMethod as PaymentMethod) : "card";
-  const effectiveRate = adminSettings.requireDeposit ? adminSettings.depositPercent / 100 : 0;
-  const deposit = calculateDeposit(numericTotal, paymentPlan, effectiveRate);
+  // --- What they attached ---
+  const uploads = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (uploads.length > MAX_UPLOAD_FILES) {
+    return refuse(`Please attach ${MAX_UPLOAD_FILES} files or fewer.`);
+  }
+  const files: Upload[] = [];
+  const storedNames = new Map<string, string>();
+  for (const file of uploads) {
+    if (file.size > MAX_FILE_BYTES) {
+      return refuse(`${file.name} is larger than 12 MB. Please send a smaller photo.`);
+    }
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const checked = checkCustomerFile(file.name, file.type, buffer);
+    if (!checked.ok) return refuse(checked.error);
+    const name = uniqueFileName(checked.name, files.map((f) => f.name));
+    storedNames.set(file.name, name);
+    files.push({ name, buffer });
+  }
+  // A photo placed in a frame is named on its line, by the name it was sent
+  // with. Point the line at the name it was saved under.
+  const items = priced.items.map((it) => {
+    const sent = it.personalization?.photoFileName;
+    if (!sent) return it;
+    return {
+      ...it,
+      personalization: { ...it.personalization, photoFileName: storedNames.get(sent) ?? undefined },
+    };
+  });
 
+  const counted = await rateLimit(`order:${caller}`, ORDERS_PER_HOUR, HOUR);
+  if (!counted.allowed) return tooMany(counted.retryAfterSeconds);
+  const everyone = await rateLimit("order:*", ORDERS_PER_HOUR_ALL, HOUR);
+  if (!everyone.allowed) return tooMany(everyone.retryAfterSeconds);
+
+  const isGift = payload.isGift === true;
+  const customerKey = newCustomerKey();
+  // Every field is named. Spreading the request in here let it replace the
+  // order number, the date or the status of its own order.
   const record = {
-    reference,
     receivedAt,
-    ...payload,
-    // Which version of the deposit/refund terms this customer accepted.
-    termsVersion: currentTermsStamp(),
+    source: fromOrderForm ? "order-form" : "checkout",
+    customerKey,
+    customerName,
+    email,
+    phone: cleanText(payload.phone, 60),
+    clinic: clinic && normalizeClinicCode(clinic),
+    fulfillment: pickup ? "pickup" : "ship",
+    address: pickup ? "" : address,
+    city: pickup ? "" : city,
+    state: pickup ? "" : state,
+    zip: pickup ? "" : zip,
+    isGift,
+    giftRecipient: isGift ? cleanText(payload.giftRecipient, 200) : "",
+    giftNote: isGift ? cleanText(payload.giftNote, 600) : "",
+    notes: cleanText(payload.notes, 1000),
+    have: Array.isArray(payload.have)
+      ? payload.have.slice(0, 12).map((h) => cleanText(h, 60)).filter(Boolean)
+      : [],
+    items,
+    subtotal: quote.subtotal,
+    discountPercent: quote.discountPercent,
+    discountAmount: quote.discountAmount,
+    discountLabel: quote.discountLabel,
+    ...money,
+    balanceDue,
     paymentPlan,
     paymentMethod,
-    depositPercent: deposit.depositPercent,
-    depositAmount: deposit.amountDueToday,
-    balanceDue: deposit.balanceDue,
-    status: "deposit_paid",
-    depositStatus: paymentPlan === "full" ? "paid_in_full" : "deposit_paid",
+    // Which version of the deposit/refund terms this customer accepted.
+    termsVersion: currentTermsStamp(),
+    // Nothing has been paid: this site takes no payment. The workshop marks
+    // the deposit when the money arrives, and the ship-by clock starts then.
+    status: "new",
+    depositStatus: "deposit_pending",
     trackingNumber: "",
     adminNotes: "",
     attachments: files.map((f) => f.name),
   };
 
   // Persist first, so an order is never lost because email failed.
+  let reference = "";
   let stored = false;
   try {
-    const dir = path.join(ORDERS_DIR, `${receivedAt.slice(0, 10)}_${reference}`);
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, "order.json"), JSON.stringify(record, null, 2), "utf8");
-    for (const f of files) {
-      await fs.writeFile(path.join(dir, f.name), f.buffer);
-    }
+    const made = await createOrderFolder(receivedAt);
+    reference = made.reference;
+    // Photos before the record: an order that appears in the admin is whole.
+    for (const f of files) await fs.writeFile(path.join(made.dir, f.name), f.buffer, { flag: "wx" });
+    await writeFileAtomic(
+      path.join(made.dir, "order.json"),
+      JSON.stringify({ reference, ...record }, null, 2),
+    );
     stored = true;
   } catch (err) {
     console.error("[order] could not write order to disk", err);
+    reference ||= `LP-${Date.now().toString().slice(-7)}`;
   }
 
-  const summary = [
-    `New order ${reference}`,
-    `Received ${receivedAt}`,
-    "",
-    `Name:  ${name}`,
-    `Email: ${email}`,
-    `Phone: ${payload.phone || "—"}`,
-    `Clinic: ${payload.clinic || "—"}`,
-    `Fulfilment: ${payload.fulfillment || "—"} ${payload.shippingLabel || ""}`,
-    `Address: ${payload.address || "—"}, ${payload.city || ""} ${payload.state || ""} ${payload.zip || ""}`,
-    "",
-    "Items:",
-    ...(Array.isArray(payload.items)
-      ? (payload.items as Record<string, unknown>[]).map((it) => {
-          const p = (it.personalization || {}) as Record<string, string>;
-          return [
-            `  - ${it.quantity} x ${it.productName} (${it.variantLabel})`,
-            p.petName ? `      Engraving: ${p.petName} ${p.dates || ""}` : "",
-            p.engravingNote ? `      Note: ${p.engravingNote}` : "",
-            p.pawMeasurement ? `      Paw print: ${p.pawMeasurement}` : "",
-            p.layout ? `      CUSTOM LAYOUT: ${p.layout}` : "",
-            p.symbolStyle === "raised"
-              ? "      RAISED SYMBOL: cut from 1/8\" stock (green layer), do not engrave"
-              : "",
-            p.letteringStyle === "raised"
-              ? "      RAISED LETTERS: cut name from 1/8\" stock (green layer), do not engrave"
-              : "",
-          ]
-            .filter(Boolean)
-            .join("\n");
-        })
-      : []),
-    "",
-    `Total: $${deposit.total}`,
-    `Payment plan: ${paymentPlan === "full" ? "Pay in full" : `${deposit.depositPercent}% Deposit to lock in`}`,
-    `Payment method: ${PAYMENT_METHOD_LABELS[paymentMethod]}`,
-    `Deposit due today: $${deposit.amountDueToday}`,
-    `Remaining balance (due after proof approval): $${deposit.balanceDue}`,
-    files.length ? `\nAttachments: ${files.map((f) => f.name).join(", ")}` : "\nNo photo attached.",
-  ].join("\n");
+  const summary = orderSummary(reference, record, files.map((f) => f.name), fromOrderForm);
+  console.log(`[order] ${reference}${stored ? " saved" : ` NOT saved in ${ORDERS_DIR}`}`);
 
-  console.log(`[order] ${reference} from ${email}${stored ? " (saved)" : " (NOT saved)"}`);
-
-  let emailed: { sent: boolean; reason?: string } = { sent: false, reason: "not attempted" };
-  try {
-    emailed = await emailOrder(reference, summary, files);
-  } catch (err) {
-    console.error("[order] email failed", err);
-    emailed = { sent: false, reason: "send threw" };
-  }
+  const emailed = await emailWorkshop(`New order ${reference}`, summary, files);
 
   if (!stored && !emailed.sent) {
     // Nothing captured it. Don't tell the customer it worked.
-    return NextResponse.json(
-      { error: "We couldn't record your order. Please email us and we'll pick it up straight away." },
-      { status: 500 },
-    );
+    return refuse("We couldn't record your order. Please email us and we'll pick it up straight away.", 500);
   }
-
   if (!emailed.sent) {
     console.warn(`[order] ${reference} stored but not emailed: ${emailed.reason}`);
   }
@@ -250,9 +350,105 @@ export async function POST(request: Request) {
   return NextResponse.json({
     reference,
     receivedAt,
-    emailed: emailed.sent,
+    orderUrl: stored ? `/account/orders/${reference}?key=${customerKey}` : undefined,
+    items: items.map((i) => ({ unitPrice: i.unitPrice, quantity: i.quantity })),
     paymentPlan,
-    depositAmount: deposit.amountDueToday,
-    balanceDue: deposit.balanceDue,
+    subtotal: quote.subtotal,
+    discountAmount: quote.discountAmount,
+    discountLabel: quote.discountLabel,
+    shippingCost: money.shippingCost,
+    shippingLabel: money.shippingLabel,
+    taxRate: money.taxRate,
+    taxAmount: money.taxAmount ?? 0,
+    total: money.total,
+    depositPercent: money.depositPercent,
+    depositAmount: money.depositAmount,
+    balanceDue,
   });
+}
+
+/** The email to the workshop. Everything on the order, in reading order. */
+function orderSummary(
+  reference: string,
+  o: {
+    receivedAt: string; customerName: string; email: string; phone: string; clinic: string;
+    fulfillment: string; shippingLabel: string; shippingCost: number; address: string; city: string;
+    state: string; zip: string; isGift: boolean; giftRecipient: string; giftNote: string; notes: string;
+    have: string[]; items: AdminOrderItem[]; subtotal: number; discountAmount: number;
+    discountLabel: string; taxAmount?: number; taxRate: number; total: number; paymentPlan: PaymentPlan;
+    paymentMethod: PaymentMethod; depositPercent: number; depositAmount: number; balanceDue: number;
+  },
+  fileNames: string[],
+  partial: boolean,
+): string {
+  const lines = o.items.map((it) => {
+    const p = it.personalization ?? {};
+    return [
+      `  - ${it.quantity} x ${it.productName}${it.variantLabel ? ` (${it.variantLabel})` : ""}  ${formatMoney(it.unitPrice)} each`,
+      it.addons?.length ? `      Add-ons: ${it.addons.map((a) => `${a.label} (+${formatMoney(a.price)})`).join(", ")}` : "",
+      p.petName ? `      Name: ${p.petName}` : "",
+      p.dates ? `      Dates: ${p.dates}` : "",
+      p.engravingNote ? `      Line to engrave: ${p.engravingNote}` : "",
+      p.buildSummary ? `      Build: ${p.buildSummary}` : "",
+      it.studioConfig
+        ? `      Design: font ${it.studioConfig.fontId}, symbol ${it.studioConfig.symbolId}${it.studioConfig.materialLabel ? `, ${it.studioConfig.materialLabel}` : ""}`
+        : "",
+      p.pawMeasurement ? `      Paw print: ${p.pawMeasurement}` : "",
+      p.photoFileName ? `      Photo for this piece: ${p.photoFileName}` : "",
+      p.wrapPaper ? `      Gift wrap: ${p.wrapPaper}` : "",
+      p.layout ? `      CUSTOM LAYOUT: ${p.layout}` : "",
+      p.symbolStyle === "raised"
+        ? "      RAISED SYMBOL: cut from 1/8\" stock (green layer), do not engrave"
+        : "",
+      p.letteringStyle === "raised" || it.studioConfig?.letteringStyle === "raised"
+        ? "      RAISED LETTERS: cut name from 1/8\" stock (green layer), do not engrave"
+        : "",
+      p.subLetteringStyle === "raised"
+        ? "      RAISED DATES: cut the second line from 1/8\" stock (green layer), do not engrave"
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  });
+
+  return [
+    `New order ${reference}`,
+    `Received ${o.receivedAt}`,
+    "",
+    `Name:  ${o.customerName}`,
+    `Email: ${o.email}`,
+    `Phone: ${o.phone || "—"}`,
+    `Clinic: ${o.clinic || "—"}`,
+    `Fulfilment: ${o.fulfillment} · ${o.shippingLabel}`,
+    ...(o.address ? [`Address: ${o.address}, ${o.city}, ${o.state} ${o.zip}`] : []),
+    ...(o.isGift
+      ? [
+          "",
+          `GIFT for ${o.giftRecipient || "(no name given)"}. Send the proof to the buyer, not to them.`,
+          ...(o.giftNote ? [`Gift note: ${o.giftNote}`] : []),
+        ]
+      : []),
+    "",
+    "Items:",
+    ...lines,
+    ...(o.have.length ? ["", `They have: ${o.have.join(", ")}`] : []),
+    ...(o.notes ? ["", `Notes: ${o.notes}`] : []),
+    "",
+    `Subtotal: ${formatMoney(o.subtotal)}`,
+    ...(o.discountAmount ? [`${o.discountLabel}: -${formatMoney(o.discountAmount)}`] : []),
+    ...(partial
+      ? ["Shipping and sales tax are not in this total: the form doesn't ask for an address."]
+      : [
+          `Shipping: ${formatMoney(o.shippingCost)}`,
+          `Illinois sales tax: ${o.taxAmount ? `${formatMoney(o.taxAmount)} (${o.taxRate}%)` : "none"}`,
+        ]),
+    `Total: ${formatMoney(o.total)}`,
+    `Payment plan: ${o.paymentPlan === "full" ? "Pay in full" : `${o.depositPercent}% deposit to lock in`}`,
+    `They would like to pay by: ${PAYMENT_METHOD_LABELS[o.paymentMethod]}`,
+    "",
+    "NOTHING HAS BEEN PAID YET.",
+    `Send a payment link for: ${formatMoney(o.depositAmount)}`,
+    `Remaining after that: ${formatMoney(o.balanceDue)}`,
+    fileNames.length ? `\nAttachments: ${fileNames.join(", ")}` : "\nNo photo attached.",
+  ].join("\n");
 }

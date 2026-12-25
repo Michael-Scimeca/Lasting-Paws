@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { createHandoffToken } from "@/lib/handoffLink";
 import { audit } from "@/lib/admin/audit";
+import { publicOrigin } from "@/lib/publicOrigin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,6 +43,5 @@ export async function POST(request: NextRequest) {
     action: "handoff.link",
     detail: `share link minted for ${body.reference}`,
   });
-  const origin = request.nextUrl.origin;
-  return NextResponse.json({ url: `${origin}/handoff/${token}` });
+  return NextResponse.json({ url: `${publicOrigin(request)}/handoff/${token}` });
 }

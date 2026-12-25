@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import {
   SESSION_COOKIE_NAME,
-  SESSION_MAX_AGE,
   adminConfigured,
   callerKey,
   clearFailures,
   createSessionValue,
   lockoutRemainingMs,
   recordFailure,
+  sessionCookieOptions,
   verifyPassword,
 } from "@/lib/admin/auth";
 import { audit } from "@/lib/admin/audit";
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: lockedFor
-            ? `Too many attempts. Locked for ${lockedFor / 60000} minutes.`
+            ? `Too many attempts. Locked for ${Math.ceil(lockedFor / 60000)} minutes.`
             : "That password is not right.",
         },
         { status: 401 },
@@ -65,12 +65,6 @@ export async function POST(request: Request) {
   ]);
 
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE_NAME, createSessionValue(), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
-  });
+  res.cookies.set(SESSION_COOKIE_NAME, createSessionValue(), sessionCookieOptions());
   return res;
 }
