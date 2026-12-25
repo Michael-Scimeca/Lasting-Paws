@@ -393,7 +393,7 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
       // The symbol is engraved or glued on, not a recess the name has to clear,
       // and the customer may well have placed it beside the lettering on
       // purpose. Letting it push the name down would undo their arrangement.
-      if (id === "symbol" || id === "text") return lowest;
+      if (id === "symbol" || id === "text" || id === "name" || id === "sub") return lowest;
       const h = id === "clay" && clayDiscMm ? clayDiscMm : layoutSizes?.[id]?.hMm ?? 0;
       return Math.max(lowest, flipY(pos.yMm) + h / 2);
     }, 0);
@@ -510,9 +510,13 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     if (group) body.push(group);
   }
 
+  const placedName = arranged?.name;
+  const nameCx = placedName ? placedName.xMm : cx;
+  const nameY = placedName ? flipY(placedName.yMm) + nameSizeMm * 0.35 : y;
+
   const name = uppercaseName ? petName.toUpperCase() : petName;
   if (name.trim()) {
-    const { d } = centredTextPath(name, fontId, nameSizeMm, cx, y, letterSpacingEm);
+    const { d } = centredTextPath(name, fontId, nameSizeMm, nameCx, nameY, letterSpacingEm);
     if (raisedName) {
       // Cut, not burned: these become loose letters. They are drawn where they
       // will be glued so the workshop can see the arrangement, but they run on
@@ -525,13 +529,22 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     }
   }
 
+  const placedSub = arranged?.sub;
+  const subCx = placedSub ? placedSub.xMm : cx;
+  const datesY = placedSub ? flipY(placedSub.yMm) + datesSizeMm * 0.35 : y + nameSizeMm * 0.85;
+  const lineY = placedSub
+    ? dates?.trim()
+      ? datesY + lineSizeMm * 1.45
+      : flipY(placedSub.yMm) + lineSizeMm * 0.35
+    : y + nameSizeMm * 1.75;
+
   if (dates?.trim()) {
-    const { d } = centredTextPath(dates, fontId, datesSizeMm, cx, y + nameSizeMm * 0.85, 0.18);
+    const { d } = centredTextPath(dates, fontId, datesSizeMm, subCx, datesY, 0.18);
     body.push(`  <path d="${d}" fill="${subLayer}"/>`);
   }
 
   if (line?.trim()) {
-    const { d } = centredTextPath(line, fontId, lineSizeMm, cx, y + nameSizeMm * 1.75, 0.02);
+    const { d } = centredTextPath(line, fontId, lineSizeMm, subCx, lineY, 0.02);
     body.push(`  <path d="${d}" fill="${subLayer}"/>`);
   }
 

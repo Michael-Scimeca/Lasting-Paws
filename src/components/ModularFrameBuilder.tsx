@@ -127,6 +127,10 @@ export interface ModularFrameConfig {
   showVial: boolean;
   furStyle?: FurStyle;
   showText: boolean;
+  /** Independently show/hide the pet name inside the lettering band (default true). */
+  showName?: boolean;
+  /** Independently show/hide the dates & quote line inside the lettering band (default true). */
+  showSub?: boolean;
   swapSides: boolean;
   fontId: EngravingFontId;
   symbolId: EngravingSymbolId;
@@ -541,18 +545,20 @@ export function formatModularFrameSummary(config: ModularFrameConfig): string {
     parts.push(config.collarStyle === "leather" ? "Collar slot (leather)" : "Collar slot (woven)");
   }
   if (config.showText) {
+    const showName = config.showName !== false;
+    const showSub = config.showSub !== false;
     const fontLabel =
       ENGRAVING_FONTS.find((f) => f.id === config.fontId)?.label ?? config.fontId;
     const symLabel =
       config.symbolId !== "none"
         ? getEngravingSymbol(config.symbolId).label
         : null;
-    if (config.letteringStyle === "raised") {
+    if (config.letteringStyle === "raised" && showName) {
       const finLabel = getRaisedLetterFinish(config.raisedFinish).label;
       parts.push(
-        `Raised 3D ${finLabel} wood name (${fontLabel}${symLabel ? ` · ${symLabel}` : ""}) + engraved dates`
+        `Raised 3D ${finLabel} wood name (${fontLabel}${symLabel ? ` · ${symLabel}` : ""})${showSub ? " + engraved dates" : ""}`
       );
-    } else {
+    } else if (showName || showSub || symLabel) {
       parts.push(symLabel ? `Engraving (${fontLabel} · ${symLabel})` : `Engraving (${fontLabel})`);
     }
   }
@@ -1598,10 +1604,12 @@ export function ModularFrameBuilder({
       }),
   });
 
-  /* The symbol is placed like every other piece: same drag, same arrow-key
-   * nudge, same clash tint. Read once so the style merge below can put the
-   * slot's transform back after the symbol's own sizing. */
+  /* The symbol and lettering are placed like every other piece: same drag,
+   * same arrow-key nudge, same clash tint. Read once so the style merges below
+   * can put each slot's transform back after its own sizing. */
   const symbolSlot = arrange.slotProps("symbol");
+  const nameSlot = arrange.slotProps("name");
+  const subSlot = arrange.slotProps("sub");
 
   /**
    * Remove one piece straight from the preview.
@@ -1653,7 +1661,12 @@ export function ModularFrameBuilder({
    * The same badge for what is burned rather than cut: the symbol and the
    * lettering. Every element on the piece can be taken off where it sits.
    */
-  const markDelete = (label: string, patch: Partial<ModularFrameConfig>, style?: React.CSSProperties) =>
+  const markDelete = (
+    label: string,
+    patch: Partial<ModularFrameConfig>,
+    clearLayoutIds?: string[],
+    style?: React.CSSProperties
+  ) =>
     readOnly ? null : (
       <button
         type="button"
@@ -1664,7 +1677,16 @@ export function ModularFrameBuilder({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
-          emit(patch);
+          if (clearLayoutIds && config.layoutMm) {
+            const nextLayout = { ...config.layoutMm };
+            for (const id of clearLayoutIds) delete nextLayout[id];
+            emit({
+              ...patch,
+              layoutMm: Object.keys(nextLayout).length > 0 ? nextLayout : undefined,
+            });
+          } else {
+            emit(patch);
+          }
         }}
       >
         ×
@@ -1680,7 +1702,11 @@ export function ModularFrameBuilder({
   const topCount =
     (config.showClay ? 1 : 0) + (config.showPhoto ? 1 : 0) + (config.showVial ? 1 : 0);
   const isStackedBand = topCount === 0 || isPortraitOrSquare;
-  const hasAnything = topCount > 0 || config.showText || config.showCollar;
+  const nameOn = config.showText && config.showName !== false;
+  const subOn = config.showText && config.showSub !== false;
+  const subVisible = subOn && Boolean(subLine);
+  const symbolVisible = config.showText && config.symbolId !== "none";
+  const hasAnything = topCount > 0 || nameOn || subVisible || symbolVisible || config.showCollar;
 
   const update = (patch: Partial<ModularFrameConfig>) => {
     emit(patch);
@@ -2293,22 +2319,29 @@ export function ModularFrameBuilder({
                                 ) : (
                                   <EngravingSymbolSvg id={config.symbolId} />
                                 )}
-                                {markDelete("the symbol", { symbolId: "none" })}
+                                {markDelete(
+                                  "the symbol",
+                                  !nameOn && !subVisible
+                                    ? { symbolId: "none", showText: false }
+                                    : { symbolId: "none" },
+                                  ["symbol"]
+                                )}
                               </span>
                             )}
-                            {isRaised &&
-                              markDelete("the name and dates", { showText: false }, {
-                                top: 0,
-                                right: "2%",
-                              })}
-                            {isRaised ? (
+                            {nameOn && (isRaised ? (
                               <RaisedWoodText
                                 text={displayName}
                                 finish={activeRaisedFinish}
                                 shadowConfig={activeRaisedShadow}
                                 strokeThicknessPx={strokeThickness}
-                                innerRef={arrange.textProps("name").ref}
-                                dataClash={arrange.textProps("name")["data-clash"]}
+                                slotProps={nameSlot}
+                                badge={markDelete(
+                                  "the pet name",
+                                  !subVisible && !symbolVisible
+                                    ? { showName: false, showText: false }
+                                    : { showName: false },
+                                  ["name"]
+                                )}
                                 className={styles.engraveName}
                                 textStyle={{
                                   fontFamily: activeFont.familyCss,
@@ -2321,7 +2354,7 @@ export function ModularFrameBuilder({
                               />
                             ) : (
                               <span
-                                {...arrange.textProps("name")}
+                                {...nameSlot}
                                 className={styles.engraveName}
                                 style={{
                                   fontFamily: activeFont.familyCss,
@@ -2333,13 +2366,20 @@ export function ModularFrameBuilder({
                                   filter: burnFilter,
                                   ...engravedStrokeStyle,
                                   fontSize: computedNameCqw,
+                                  ...nameSlot.style,
                                 }}
                               >
-                                {markDelete("the name and dates", { showText: false })}
+                                {markDelete(
+                                  "the pet name",
+                                  !subVisible && !symbolVisible
+                                    ? { showName: false, showText: false }
+                                    : { showName: false },
+                                  ["name"]
+                                )}
                                 {displayName}
                               </span>
-                            )}
-                            {subLine && topCount > 0 && !isPortraitOrSquare && (
+                            ))}
+                            {nameOn && subVisible && topCount > 0 && !isPortraitOrSquare && !config.layoutMm?.name && !config.layoutMm?.sub && (
                               <span
                                 className={`${styles.engraveDivider} ${isRaised && !subIsRaised
                                   ? isDarkBacker
@@ -2351,14 +2391,20 @@ export function ModularFrameBuilder({
                                 aria-hidden="true"
                               />
                             )}
-                            {subLine && (subIsRaised ? (
+                            {subVisible && (subIsRaised ? (
                               <RaisedWoodText
                                 text={subLine}
                                 finish={activeRaisedFinish}
                                 shadowConfig={activeRaisedShadow}
                                 strokeThicknessPx={strokeThickness}
-                                innerRef={arrange.textProps("sub").ref}
-                                dataClash={arrange.textProps("sub")["data-clash"]}
+                                slotProps={subSlot}
+                                badge={markDelete(
+                                  "the dates and quote",
+                                  !nameOn && !symbolVisible
+                                    ? { showSub: false, showText: false }
+                                    : { showSub: false },
+                                  ["sub"]
+                                )}
                                 className={`${styles.engraveSub} ${styles.engraveNameRaised}`}
                                 textStyle={{
                                   fontFamily:
@@ -2371,7 +2417,7 @@ export function ModularFrameBuilder({
                               />
                             ) : (
                               <span
-                                {...arrange.textProps("sub")}
+                                {...subSlot}
                                 className={`${styles.engraveSub} ${isRaised
                                   ? isDarkBacker
                                     ? styles.engraveSubEngravedWalnut
@@ -2387,8 +2433,16 @@ export function ModularFrameBuilder({
                                   marginLeft: !isStackedBand && subGap !== 0 ? `${subGap.toFixed(1)}cqw` : undefined,
                                   opacity: burnOpacity,
                                   filter: burnFilter,
+                                  ...subSlot.style,
                                 }}
                               >
+                                {markDelete(
+                                  "the dates and quote",
+                                  !nameOn && !symbolVisible
+                                    ? { showSub: false, showText: false }
+                                    : { showSub: false },
+                                  ["sub"]
+                                )}
                                 {subLine}
                               </span>
                             ))}
@@ -2642,15 +2696,50 @@ export function ModularFrameBuilder({
                     </button>
                   )}
                   {caps.text && (
-                    <button
-                      type="button"
-                      aria-pressed={config.showText}
-                      className={`${styles.toggleChip}${config.showText ? ` ${styles.toggleChipActive}` : ""}`}
-                      onClick={() => update({ showText: !config.showText })}
-                    >
-                      <span className={styles.chipCheck}>{config.showText ? "✓" : ""}</span>
-                      Engraving
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        aria-pressed={nameOn}
+                        className={`${styles.toggleChip}${nameOn ? ` ${styles.toggleChipActive}` : ""}`}
+                        onClick={() =>
+                          nameOn
+                            ? update(
+                                !subOn && !symbolVisible
+                                  ? { showName: false, showText: false }
+                                  : { showName: false }
+                              )
+                            : update({
+                                showText: true,
+                                showName: true,
+                                ...(config.showText ? {} : { showSub: config.showSub ?? false }),
+                              })
+                        }
+                      >
+                        <span className={styles.chipCheck}>{nameOn ? "✓" : ""}</span>
+                        Pet Name
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={subOn}
+                        className={`${styles.toggleChip}${subOn ? ` ${styles.toggleChipActive}` : ""}`}
+                        onClick={() =>
+                          subOn
+                            ? update(
+                                !nameOn && !symbolVisible
+                                  ? { showSub: false, showText: false }
+                                  : { showSub: false }
+                              )
+                            : update({
+                                showText: true,
+                                showSub: true,
+                                ...(config.showText ? {} : { showName: config.showName ?? false }),
+                              })
+                        }
+                      >
+                        <span className={styles.chipCheck}>{subOn ? "✓" : ""}</span>
+                        Dates &amp; Quote
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

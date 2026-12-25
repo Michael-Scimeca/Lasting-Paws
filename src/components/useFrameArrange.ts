@@ -120,6 +120,8 @@ export function useFrameArrange({
 
   const interiorRef = useRef<HTMLDivElement | null>(null);
   const slotRefs = useRef<Partial<Record<ArrangeId, HTMLElement | null>>>({});
+  const layoutRef = useRef<LayoutMm | undefined>(layout);
+  layoutRef.current = layout;
   const drag = useRef<{
     id: ArrangeId;
     startX: number;
@@ -242,11 +244,13 @@ export function useFrameArrange({
    * recesses and so carries its offset like them. The collar does not: it is
    * a strap in a fixed row, measured only so the symbol can be kept off it.
    */
-  const PLACEABLE = new Set<ArrangeId>(["clay", "vial", "photo", "symbol"]);
+  const PLACEABLE = new Set<ArrangeId>(["clay", "vial", "photo", "symbol", "name", "sub"]);
   const isPlaceable = (id: ArrangeId) => PLACEABLE.has(id);
 
-  const artOf = (el: HTMLElement): HTMLElement =>
-    (el.querySelector(":scope > *:not(button)") as HTMLElement | null) ?? el;
+  const artOf = (el: HTMLElement, id?: ArrangeId): HTMLElement =>
+    id === "collar" || id === "name" || id === "sub"
+      ? el
+      : (el.querySelector(":scope > *:not(button)") as HTMLElement | null) ?? el;
 
   /** Half an artwork's size, in board millimetres. */
   const halfSizeMm = useCallback(
@@ -284,7 +288,7 @@ export function useFrameArrange({
       if (!isPlaceable(id)) return;
       const el = slotRefs.current[id];
       if (!el) return;
-      const ar = artOf(el).getBoundingClientRect();
+      const ar = artOf(el, id).getBoundingClientRect();
       const { xMm: seenX, yMm: seenY } = m.toMm(ar);
       const pos = layout?.[id];
       // What is on screen already includes the offset, so take it back out.
@@ -365,7 +369,7 @@ export function useFrameArrange({
       if (!isPlaceable(id)) return;
       const el = slotRefs.current[id];
       if (!el) return;
-      const ar = artOf(el).getBoundingClientRect();
+      const ar = artOf(el, id).getBoundingClientRect();
       const { xMm, yMm } = m.toMm(ar);
       const er = el.getBoundingClientRect();
       natural.current[id] = { xMm, yMm };
@@ -374,6 +378,12 @@ export function useFrameArrange({
         yMm: Math.round(yMm),
         artWPct: er.width > 0 ? (ar.width / er.width) * 100 : 100,
         artHPct: er.height > 0 ? (ar.height / er.height) * 100 : 100,
+        ...(id === "name" || id === "sub"
+          ? {
+              wMm: Math.max(1, Math.round(ar.width / m.pxPerMm)),
+              hMm: Math.max(1, Math.round(ar.height / m.pxPerMm)),
+            }
+          : {}),
       };
     });
     return Object.keys(seeded).length > 0 ? seeded : null;
@@ -409,6 +419,8 @@ export function useFrameArrange({
      * intends it to be. Dragging it seeds it on the spot, so a customer who
      * does want it somewhere else still gets a stored position. */
     delete seeded.symbol;
+    delete seeded.name;
+    delete seeded.sub;
     if (Object.keys(seeded).length > 0) onLayoutChange(seeded, false);
   }, [layout, host.w, seedFromDom, onLayoutChange]);
 
@@ -424,9 +436,10 @@ export function useFrameArrange({
   const pieceAt = useCallback((clientX: number, clientY: number): ArrangeId | null => {
     let found: ArrangeId | null = null;
     (Object.keys(slotRefs.current) as ArrangeId[]).forEach((id) => {
+      if (!isPlaceable(id)) return;
       const el = slotRefs.current[id];
       if (!el) return;
-      const r = artOf(el).getBoundingClientRect();
+      const r = artOf(el, id).getBoundingClientRect();
       if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
         found = id;
       }
@@ -438,19 +451,38 @@ export function useFrameArrange({
     (requested: ArrangeId) => (e: React.PointerEvent) => {
       // The remove badge sits on top of the piece; clicking it must not drag.
       if ((e.target as HTMLElement).closest("button")) return;
-      // Prefer whatever artwork is actually under the cursor.
-      const id = pieceAt(e.clientX, e.clientY) ?? requested;
+      // Prefer the requested piece when the pointer is directly over its artwork
+      // (respecting z-index and paint order); otherwise hit-test for pieces whose
+      // artwork spills outside their flex cell (like the clay rim).
+      const reqEl = slotRefs.current[requested];
+      const reqRect = reqEl ? artOf(reqEl, requested).getBoundingClientRect() : null;
+      const insideRequested =
+        !!reqRect &&
+        e.clientX >= reqRect.left &&
+        e.clientX <= reqRect.right &&
+        e.clientY >= reqRect.top &&
+        e.clientY <= reqRect.bottom;
+      const id = insideRequested ? requested : pieceAt(e.clientX, e.clientY) ?? requested;
       const el = slotRefs.current[id];
       if (!el || !interiorRef.current) return;
       e.preventDefault();
       e.stopPropagation();
 
-      let current = layout;
+      let current = layoutRef.current;
       if (!current?.[id]) {
         const seeded = seedFromDom();
-        if (!seeded) return;
-        current = seeded;
-        onLayoutChange(seeded);
+        if (!seeded?.[id]) return;
+        if (current) {
+          current = { ...current, [id]: seeded[id] };
+        } else {
+          const next: LayoutMm = {};
+          for (const k of ["clay", "vial", "photo", id] as ArrangeId[]) {
+            if (seeded[k]) next[k] = seeded[k];
+          }
+          current = next;
+        }
+        layoutRef.current = current;
+        onLayoutChange(current, touched);
       }
       const pos = current[id];
       if (!pos) return;
@@ -465,14 +497,15 @@ export function useFrameArrange({
       e.currentTarget.setPointerCapture?.(e.pointerId);
       setDragging(id);
     },
-    [layout, onLayoutChange, pieceAt, seedFromDom]
+    [layout, onLayoutChange, pieceAt, seedFromDom, touched]
   );
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent) => {
       const d = drag.current;
       const m = metrics();
-      if (!d || !m || !layout) return;
+      const activeLayout = layoutRef.current;
+      if (!d || !m || !activeLayout) return;
       const el = slotRefs.current[d.id];
       if (!el) return;
 
@@ -489,7 +522,7 @@ export function useFrameArrange({
       const hitY: number[] = [];
       const candidatesX: number[] = [(area.minX + area.maxX) / 2];
       const candidatesY: number[] = [(area.minY + area.maxY) / 2];
-      for (const [oid, opos] of Object.entries(layout)) {
+      for (const [oid, opos] of Object.entries(activeLayout)) {
         if (oid === d.id) continue;
         candidatesX.push(opos.xMm);
         candidatesY.push(opos.yMm);
@@ -510,11 +543,13 @@ export function useFrameArrange({
       }
       showGuides({ xPct: hitX, yPct: hitY });
 
-      const cur = layout[d.id];
+      const cur = activeLayout[d.id];
       if (!cur || (cur.xMm === next.xMm && cur.yMm === next.yMm)) return;
-      onLayoutChange({ ...layout, [d.id]: { ...cur, ...next } }, true);
+      const updated = { ...activeLayout, [d.id]: { ...cur, ...next } };
+      layoutRef.current = updated;
+      onLayoutChange(updated, true);
     },
-    [area, innerW, innerH, metrics, layout, onLayoutChange, showGuides]
+    [area, innerW, innerH, metrics, onLayoutChange, showGuides]
   );
 
   const endDrag = useCallback((e: React.PointerEvent) => {
@@ -526,7 +561,6 @@ export function useFrameArrange({
   /** Arrow keys nudge 1 mm, or 5 mm with shift — finer than any drag. */
   const onKeyDown = useCallback(
     (id: ArrangeId) => (e: React.KeyboardEvent) => {
-      if (!layout?.[id]) return;
       const step = e.shiftKey ? 5 : 1;
       const moves: Record<string, [number, number]> = {
         ArrowLeft: [-step, 0],
@@ -537,13 +571,20 @@ export function useFrameArrange({
       const m = moves[e.key];
       if (!m) return;
       e.preventDefault();
-      const cur = layout[id];
+      let current = layout;
+      if (!current?.[id]) {
+        const seeded = seedFromDom();
+        if (!seeded?.[id]) return;
+        current = current ? { ...current, [id]: seeded[id] } : { [id]: seeded[id] };
+      }
+      const cur = current[id];
+      if (!cur) return;
       onLayoutChange({
-        ...layout,
+        ...current,
         [id]: { ...cur, ...roundMm({ xMm: cur.xMm + m[0], yMm: cur.yMm + m[1] }) },
       }, true);
     },
-    [layout, onLayoutChange]
+    [layout, onLayoutChange, seedFromDom]
   );
 
   /**
@@ -593,12 +634,7 @@ export function useFrameArrange({
     const boxOf = (id: ArrangeId) => {
       const el = slotRefs.current[id];
       if (!el) return null;
-      /* artOf() takes a slot's first non-button child, which is the artwork
-       * for every piece that is dragged. The collar is not one of those: its
-       * first child is the narrow brass slot at the left-hand end, so artOf
-       * measured a sliver at the edge of the board and the strap itself was
-       * never in the way of anything. Its own box is the strap. */
-      const target = id === "collar" ? el : artOf(el);
+      const target = artOf(el, id);
       const ar = target.getBoundingClientRect();
       if (ar.width <= 0 || ar.height <= 0) return null;
       const cut = cutSizes?.[id];
@@ -678,12 +714,51 @@ export function useFrameArrange({
       }
     }
 
+    // Deflate a text line box down to the ink it actually burns.
+    const inkRect = (el: HTMLElement): DOMRect | null => {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return null;
+      const cs = getComputedStyle(el);
+      const fs = parseFloat(cs.fontSize) || 0;
+      const padT = parseFloat(cs.paddingTop) || 0;
+      const padB = parseFloat(cs.paddingBottom) || 0;
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const lineH = parseFloat(cs.lineHeight) || fs;
+      const ink = fs * 0.97;
+      const lead = Math.max(0, (lineH - ink) / 2);
+      const top = r.top + padT + lead;
+      const bottom = r.bottom - padB - lead;
+      if (bottom <= top) return null;
+      return new DOMRect(r.left + padL, top, Math.max(0, r.width - padL - padR), bottom - top);
+    };
+
+    const textBoxes: Partial<
+      Record<"name" | "sub", { xMm: number; yMm: number; wMm: number; hMm: number }>
+    > = {};
+    for (const part of ["name", "sub"] as const) {
+      const el = slotRefs.current[part] ?? textRefs.current[part];
+      if (!el) continue;
+      const r = inkRect(el);
+      if (!r) continue;
+      textBoxes[part] = {
+        xMm: (r.left + r.width / 2 - fr.left) / pxPerMm,
+        yMm: heightMm - (r.top + r.height / 2 - fr.top) / pxPerMm,
+        wMm: r.width / pxPerMm,
+        hMm: r.height / pxPerMm,
+      };
+    }
+
     // The symbol may sit close to a recess but not over one — there would be
     // no surface left to burn, and appliqué would be glued onto a hole.
     let symbolOver = false;
     let symbolOnText = false;
     let symbolOnCollar = false;
+    let textOver = false;
+    let textOnCollar = false;
+    let textOverlap = false;
     const sym = boxes.get("symbol");
+    const collar = boxes.get("collar");
     if (sym) {
       for (const id of RECESSES) {
         const b = boxes.get(id);
@@ -695,55 +770,15 @@ export function useFrameArrange({
         }
       }
 
-      /* The lettering is the other thing it must stay off. Burned over a
-       * burned name the two muddle into one dark patch; glued over it the
-       * appliqué hides the name outright. The union of the name and the dates
-       * is the footprint to clear. */
-      /* A line box is not the lettering. It carries the element's padding and
-       * the leading above and below the glyphs, which here is about 5 px at
-       * the top of the name alone — enough that the symbol in its own resting
-       * place overlapped the name's box by 0.8 px and everything went red
-       * before anyone had dragged anything. Deflate each line down to the ink
-       * it actually burns.
-       *
-       * Ink height is taken as 0.97 x the font size rather than measured on a
-       * canvas: every face offered here is a text face with ordinary ascent
-       * and descent, the figure is within half a pixel of the measured ink for
-       * the default name, and this runs inside a layout effect on every
-       * render, where a canvas measure per line would not pay for itself. */
-      const inkRect = (el: HTMLElement): DOMRect | null => {
-        const r = el.getBoundingClientRect();
-        if (r.width <= 0 || r.height <= 0) return null;
-        const cs = getComputedStyle(el);
-        const fs = parseFloat(cs.fontSize) || 0;
-        const padT = parseFloat(cs.paddingTop) || 0;
-        const padB = parseFloat(cs.paddingBottom) || 0;
-        const padL = parseFloat(cs.paddingLeft) || 0;
-        const padR = parseFloat(cs.paddingRight) || 0;
-        const lineH = parseFloat(cs.lineHeight) || fs;
-        const ink = fs * 0.97;
-        const lead = Math.max(0, (lineH - ink) / 2);
-        const top = r.top + padT + lead;
-        const bottom = r.bottom - padB - lead;
-        if (bottom <= top) return null;
-        return new DOMRect(r.left + padL, top, Math.max(0, r.width - padL - padR), bottom - top);
-      };
       /* Each line is judged on its own. Unioning the name and the dates into
        * one block meant a symbol resting on the name turned the dates red as
        * well, pointing at lettering that was never in the way. */
       for (const part of ["name", "sub"] as const) {
-        const el = textRefs.current[part];
-        if (!el) continue;
-        const r = inkRect(el);
-        if (!r) continue;
-        const lineBox = {
-          xMm: (r.left + r.width / 2 - fr.left) / pxPerMm,
-          yMm: heightMm - (r.top + r.height / 2 - fr.top) / pxPerMm,
-          wMm: r.width / pxPerMm,
-          hMm: r.height / pxPerMm,
-        };
+        const lineBox = textBoxes[part];
+        if (!lineBox) continue;
         if (overlapsShaped(sym, lineBox, MIN_ENGRAVE_CLEARANCE_MM)) {
           bad.add("symbol");
+          bad.add(part);
           textHits.add(part);
           symbolOnText = true;
         }
@@ -751,7 +786,6 @@ export function useFrameArrange({
 
       /* The collar is the last thing in its way. Burned under the strap the
        * mark is simply hidden; glued there the strap no longer lies flat. */
-      const collar = boxes.get("collar");
       if (collar && overlapsShaped(sym, collar, MIN_ENGRAVE_CLEARANCE_MM)) {
         bad.add("symbol");
         bad.add("collar");
@@ -768,6 +802,43 @@ export function useFrameArrange({
       }
     }
 
+    // Lettering can be dragged too, so check each moved line against recesses,
+    // the collar, and the frame edge.
+    for (const part of ["name", "sub"] as const) {
+      const lineBox = textBoxes[part];
+      if (!lineBox || !layout?.[part]) continue;
+      if (outOfBounds(board, { xMm: lineBox.xMm, yMm: lineBox.yMm }, lineBox.wMm / 2, lineBox.hMm / 2)) {
+        bad.add(part);
+        textHits.add(part);
+        anyOutside = true;
+      }
+      for (const id of RECESSES) {
+        const b = boxes.get(id);
+        if (!b) continue;
+        if (overlapsShaped(lineBox, b, MIN_ENGRAVE_CLEARANCE_MM)) {
+          bad.add(part);
+          textHits.add(part);
+          bad.add(id);
+          textOver = true;
+        }
+      }
+      if (collar && overlapsShaped(lineBox, collar, MIN_ENGRAVE_CLEARANCE_MM)) {
+        bad.add(part);
+        textHits.add(part);
+        bad.add("collar");
+        textOnCollar = true;
+      }
+    }
+    if ((layout?.name || layout?.sub) && textBoxes.name && textBoxes.sub) {
+      if (overlapsShaped(textBoxes.name, textBoxes.sub, 0)) {
+        bad.add("name");
+        bad.add("sub");
+        textHits.add("name");
+        textHits.add("sub");
+        textOverlap = true;
+      }
+    }
+
     const reason = anyOutside
       ? "The pieces marked in red fall outside the frame — bring them back inside."
       : symbolOnText
@@ -776,9 +847,15 @@ export function useFrameArrange({
           ? "The symbol is sitting on the collar — drag it clear, or make it smaller."
           : symbolOver
             ? "The symbol marked in red sits over a recess — drag it clear, or make it smaller."
-            : thinWall
-              ? `The pieces marked in red leave less than ${MIN_WALL_MM} mm of wood between them — move them apart a little.`
-              : null;
+            : textOver
+              ? "The lettering marked in red sits over a recess — drag it clear, or make it smaller."
+              : textOnCollar
+                ? "The lettering marked in red sits on the collar — drag it clear, or make it smaller."
+                : textOverlap
+                  ? "The name and dates are overlapping — drag them apart a little."
+                  : thinWall
+                    ? `The pieces marked in red leave less than ${MIN_WALL_MM} mm of wood between them — move them apart a little.`
+                    : null;
 
     return { bad, textHits, reason };
   }, [board, cutSizes, heightMm, layout, widthMm]);
@@ -925,6 +1002,7 @@ export function useFrameArrange({
             : {}),
           cursor: dragging === id ? "grabbing" : "grab",
           touchAction: "none" as const,
+          userSelect: "none" as const,
         },
         tabIndex: 0,
         role: "button" as const,

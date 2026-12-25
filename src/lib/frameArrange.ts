@@ -40,10 +40,13 @@ export type LayoutMm = Record<
     /** Artwork size as a share of its slot, for pinning the remove badge. */
     artWPct?: number;
     artHPct?: number;
+    /** Rendered width/height in mm for variable-size items like lettering. */
+    wMm?: number;
+    hMm?: number;
   }
 >;
 
-export type ArrangeId = "clay" | "vial" | "photo" | "collar" | "text" | "symbol";
+export type ArrangeId = "clay" | "vial" | "photo" | "collar" | "text" | "symbol" | "name" | "sub";
 
 /**
  * Wood left standing between two recesses.
@@ -238,12 +241,15 @@ export function serializeLayout(
   );
 
   const parts: string[] = [];
-  // The symbol is draggable too, and its size is not one of defaultElements'
-  // recesses — it depends on the chosen art and scale — so it only travels
-  // when the caller supplies it through sizeOverrides.
-  for (const id of ["clay", "vial", "photo", "symbol"] as const) {
+  // The symbol and lettering are draggable too; their sizes depend on the
+  // chosen art/font/scale, so they come from sizeOverrides or the measured box.
+  for (const id of ["clay", "vial", "photo", "symbol", "name", "sub"] as const) {
     const pos = layout[id];
-    const size = sizeOverrides?.[id] ?? sizes.get(id);
+    const measured =
+      (id === "name" || id === "sub") && pos?.wMm && pos?.hMm
+        ? { w: pos.wMm, h: pos.hMm }
+        : undefined;
+    const size = sizeOverrides?.[id] ?? sizes.get(id) ?? measured;
     if (!pos || !size) continue;
     parts.push(
       `${id}:${Math.round(pos.xMm)},${Math.round(pos.yMm)},${Math.round(size.w)},${Math.round(size.h)}`

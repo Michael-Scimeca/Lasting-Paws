@@ -438,12 +438,12 @@ export function LaserTestPanel(p: Props) {
   async function buildSvg(): Promise<{ svg: string; photoPng?: string; box?: ReturnType<typeof photoBox> }> {
     const q = new URLSearchParams({
       ref: "LP-TEST",
-      pet,
+      pet: p.config.showText && p.config.showName !== false ? pet : "",
       font: p.config.fontId,
       w: String(p.widthMm),
       h: String(p.heightMm),
     });
-    if (p.config.showText) {
+    if (p.config.showText && p.config.showSub !== false) {
       // Same placeholders the preview shows while the fields are empty.
       const dates = p.dates.trim() || (p.petName.trim() ? "" : "2008–2025");
       const note = engravableNote(p.engravingNote) || (p.petName.trim() ? "" : "Forever in our hearts");
@@ -479,7 +479,9 @@ export function LaserTestPanel(p: Props) {
               (id !== "photo" || p.config.showPhoto) &&
               (id !== "clay" || p.config.showClay) &&
               (id !== "vial" || p.config.showVial) &&
-              (id !== "symbol" || !!p.config.layoutTouched)
+              (id !== "symbol" || !!p.config.layoutTouched) &&
+              (id !== "name" || (p.config.showText && p.config.showName !== false && !!p.config.layoutTouched)) &&
+              (id !== "sub" || (p.config.showText && p.config.showSub !== false && !!p.config.layoutTouched))
           )
         )
       : undefined;

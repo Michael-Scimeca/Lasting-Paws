@@ -1,31 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Alex_Brush,
-  Allura,
-  Barlow_Condensed,
-  Bodoni_Moda,
-  Caveat,
-  Cinzel,
-  Cormorant_Garamond,
-  Dancing_Script,
-  EB_Garamond,
-  Great_Vibes,
-  Josefin_Sans,
-  Libre_Baskerville,
-  Lora,
-  Merriweather,
-  Montserrat,
-  Open_Sans,
-  Oswald,
-  Pacifico,
-  Parisienne,
-  Permanent_Marker,
-  Playfair_Display,
-  Poppins,
-  Quicksand,
-  Raleway,
-  Sacramento,
-} from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { PawTransitionProvider } from "@/components/PawTransitionProvider";
 import { ElasticSideNav } from "@/components/ElasticSideNav";
@@ -37,199 +11,215 @@ import { getSession } from "@/lib/account/store";
 import { DevColorStudioLoader } from "@/components/DevColorStudioLoader";
 import { IS_PLACEHOLDER_DOMAIN, SITE_URL } from "@/lib/site";
 
-const barlowCondensed = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["700", "800", "900"],
+const barlowCondensed = localFont({
+  src: [
+    { path: "../../fonts/web/barlow-condensed-700.woff2", weight: "700", style: "normal" },
+    { path: "../../fonts/web/barlow-condensed-800.woff2", weight: "800", style: "normal" },
+    { path: "../../fonts/web/barlow-condensed-900.woff2", weight: "900", style: "normal" },
+  ],
   variable: "--font-barlow-condensed",
   display: "swap",
 });
 
-const openSans = Open_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const openSans = localFont({
+  src: "../../fonts/web/open-sans-400-700.woff2",
+  weight: "400 700",
   variable: "--font-open-sans",
   display: "swap",
 });
 
-const permanentMarker = Permanent_Marker({
-  subsets: ["latin"],
-  weight: ["400"],
+const permanentMarker = localFont({
+  src: "../../fonts/web/permanent-marker-400.woff2",
+  weight: "400",
   variable: "--font-permanent-marker",
   display: "swap",
   preload: false,
 });
 
-const ebGaramond = EB_Garamond({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const ebGaramond = localFont({
+  src: "../../fonts/web/eb-garamond-500-700.woff2",
+  weight: "500 700",
   variable: "--font-eb-garamond",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const playfairDisplay = localFont({
+  src: "../../fonts/web/playfair-display-500-700.woff2",
+  weight: "500 700",
   variable: "--font-playfair-display",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const libreBaskerville = Libre_Baskerville({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+const libreBaskerville = localFont({
+  src: [
+    { path: "../../fonts/web/libre-baskerville-400.woff2", weight: "400", style: "normal" },
+    { path: "../../fonts/web/libre-baskerville-700.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-libre-baskerville",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const cinzel = Cinzel({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const cinzel = localFont({
+  src: "../../fonts/web/cinzel-500-700.woff2",
+  weight: "500 700",
   variable: "--font-cinzel",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const montserrat = localFont({
+  src: "../../fonts/web/montserrat-500-700.woff2",
+  weight: "500 700",
   variable: "--font-montserrat",
   display: "swap",
   preload: false,
 });
 
-const josefinSans = Josefin_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+const josefinSans = localFont({
+  src: "../../fonts/web/josefin-sans-400-700.woff2",
+  weight: "400 700",
   variable: "--font-josefin-sans",
   display: "swap",
   preload: false,
 });
 
-const cormorantGaramond = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const cormorantGaramond = localFont({
+  src: "../../fonts/web/cormorant-garamond-500-700.woff2",
+  weight: "500 700",
   variable: "--font-cormorant-garamond",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const lora = Lora({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const lora = localFont({
+  src: "../../fonts/web/lora-500-700.woff2",
+  weight: "500 700",
   variable: "--font-lora",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const merriweather = Merriweather({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+const merriweather = localFont({
+  src: "../../fonts/web/merriweather-400-700.woff2",
+  weight: "400 700",
   variable: "--font-merriweather",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const bodoniModa = Bodoni_Moda({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const bodoniModa = localFont({
+  src: "../../fonts/web/bodoni-moda-500-700.woff2",
+  weight: "500 700",
   variable: "--font-bodoni-moda",
   display: "swap",
   preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
-const raleway = Raleway({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const raleway = localFont({
+  src: "../../fonts/web/raleway-500-700.woff2",
+  weight: "500 700",
   variable: "--font-raleway",
   display: "swap",
   preload: false,
 });
 
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const poppins = localFont({
+  src: [
+    { path: "../../fonts/web/poppins-500.woff2", weight: "500", style: "normal" },
+    { path: "../../fonts/web/poppins-600.woff2", weight: "600", style: "normal" },
+    { path: "../../fonts/web/poppins-700.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-poppins",
   display: "swap",
   preload: false,
 });
 
-const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const oswald = localFont({
+  src: "../../fonts/web/oswald-500-700.woff2",
+  weight: "500 700",
   variable: "--font-oswald",
   display: "swap",
   preload: false,
 });
 
-const quicksand = Quicksand({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const quicksand = localFont({
+  src: "../../fonts/web/quicksand-500-700.woff2",
+  weight: "500 700",
   variable: "--font-quicksand",
   display: "swap",
   preload: false,
 });
 
-const greatVibes = Great_Vibes({
-  subsets: ["latin"],
-  weight: ["400"],
+const greatVibes = localFont({
+  src: "../../fonts/web/great-vibes-400.woff2",
+  weight: "400",
   variable: "--font-great-vibes",
   display: "swap",
   preload: false,
 });
 
-const dancingScript = Dancing_Script({
-  subsets: ["latin"],
-  weight: ["600", "700"],
+const dancingScript = localFont({
+  src: "../../fonts/web/dancing-script-600-700.woff2",
+  weight: "600 700",
   variable: "--font-dancing-script",
   display: "swap",
   preload: false,
 });
 
-const alexBrush = Alex_Brush({
-  subsets: ["latin"],
-  weight: ["400"],
+const alexBrush = localFont({
+  src: "../../fonts/web/alex-brush-400.woff2",
+  weight: "400",
   variable: "--font-alex-brush",
   display: "swap",
   preload: false,
 });
 
-const allura = Allura({
-  subsets: ["latin"],
-  weight: ["400"],
+const allura = localFont({
+  src: "../../fonts/web/allura-400.woff2",
+  weight: "400",
   variable: "--font-allura",
   display: "swap",
   preload: false,
 });
 
-const pacifico = Pacifico({
-  subsets: ["latin"],
-  weight: ["400"],
+const pacifico = localFont({
+  src: "../../fonts/web/pacifico-400.woff2",
+  weight: "400",
   variable: "--font-pacifico",
   display: "swap",
   preload: false,
 });
 
-const sacramento = Sacramento({
-  subsets: ["latin"],
-  weight: ["400"],
+const sacramento = localFont({
+  src: "../../fonts/web/sacramento-400.woff2",
+  weight: "400",
   variable: "--font-sacramento",
   display: "swap",
   preload: false,
 });
 
-const parisienne = Parisienne({
-  subsets: ["latin"],
-  weight: ["400"],
+const parisienne = localFont({
+  src: "../../fonts/web/parisienne-400.woff2",
+  weight: "400",
   variable: "--font-parisienne",
   display: "swap",
   preload: false,
 });
 
-const caveat = Caveat({
-  subsets: ["latin"],
-  weight: ["600", "700"],
+const caveat = localFont({
+  src: "../../fonts/web/caveat-600-700.woff2",
+  weight: "600 700",
   variable: "--font-caveat",
   display: "swap",
   preload: false,

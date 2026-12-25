@@ -1073,6 +1073,9 @@
   font-size: calc(0.195 * var(--mfb-in));
   letter-spacing: 0.06em;
   opacity: 0.88;
+  padding: 0.14em 0.24em;
+  margin: -0.14em -0.24em;
+  overflow: visible;
 }
 
 /* ─── Horizontal Slotted Collar Row ─── */
@@ -2615,7 +2618,9 @@
    to set `inset`, which overrode the shared rule's top and left but left its
    centring translate in place, and the result was a box sitting half its own
    size up and to the left of the symbol it was marking. */
-.engraveSymbol[data-clash="true"]::after {
+.engraveSymbol[data-clash="true"]::after,
+.engraveName[data-clash="true"]::after,
+.engraveSub[data-clash="true"]::after {
   border-style: dashed;
   background: rgba(214, 48, 38, 0.26);
 }

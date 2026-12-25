@@ -178,14 +178,19 @@ function buildCutFileQuery(
 ): string {
   const c = item.frameConfig;
   const d = item.frameDimensions;
-  const p = new URLSearchParams({ ref: reference, pet: item.personalization?.petName ?? "" });
+  const showName = c ? c.showText && c.showName !== false : true;
+  const showSub = c ? c.showText && c.showSub !== false : true;
+  const p = new URLSearchParams({
+    ref: reference,
+    pet: showName ? (item.personalization?.petName ?? "") : "",
+  });
   if (c?.fontId) p.set("font", c.fontId);
   if (d?.widthMm) p.set("w", String(d.widthMm));
   if (d?.heightMm) p.set("h", String(d.heightMm));
-  if (item.personalization?.dates) p.set("dates", item.personalization?.dates);
+  if (showSub && item.personalization?.dates) p.set("dates", item.personalization.dates);
   /* The note is burn text from here on, so anything in it that was a message
    * to the workshop rather than to the customer's dog comes out first. */
-  const note = engravableNote(item.personalization?.engravingNote);
+  const note = showSub ? engravableNote(item.personalization?.engravingNote) : "";
   if (note) p.set("line", note);
   if (c?.showClay && d?.clayDiscMm) p.set("disc", String(Math.round(d.clayDiscMm)));
   if (c?.symbolId && c.symbolId !== "none") p.set("symbol", c.symbolId);

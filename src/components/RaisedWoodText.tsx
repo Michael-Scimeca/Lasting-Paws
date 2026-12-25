@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import {
   DEFAULT_RAISED_SHADOW,
   buildRaised3DTextShadow,
@@ -34,23 +34,40 @@ export function RaisedWoodText({
   className,
   innerRef,
   dataClash,
+  slotProps,
+  badge,
 }: RaisedWoodTextProps & {
   /** Lets the arrangement measure the raised lettering for collisions. */
   innerRef?: (node: HTMLSpanElement | null) => void;
   /** Paints the shared red clearance mark over the lettering. */
   dataClash?: "true";
+  /** Drag, keyboard-nudge, and positioning props from useFrameArrange. */
+  slotProps?: Omit<HTMLAttributes<HTMLSpanElement>, "className"> & {
+    ref?: (node: HTMLElement | null) => void;
+    "data-clash"?: string;
+  };
+  /** Optional remove badge rendered inside the moved wrapper. */
+  badge?: ReactNode;
 }) {
   const extrusionShadow = buildRaised3DTextShadow(finish, shadowConfig);
   const faceHighlight = buildRaisedFaceHighlightFilter(finish, shadowConfig);
   const hasStroke = strokeThicknessPx > 0.02;
+  const {
+    ref: slotRef,
+    style: slotStyle,
+    "data-clash": slotClash,
+    ...restSlotProps
+  } = slotProps ?? {};
 
   return (
     <span
-      ref={innerRef}
-      data-clash={dataClash}
+      {...restSlotProps}
+      ref={slotRef ?? innerRef}
+      data-clash={slotClash ?? dataClash}
       className={`${styles.wrap}${className ? ` ${className}` : ""}`}
-      style={textStyle}
+      style={{ ...textStyle, ...slotStyle }}
     >
+      {badge}
       {/* Back 3D charred wood sidewall + directional studio cast shadow */}
       <span
         className={styles.backLayer}
