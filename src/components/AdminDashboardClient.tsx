@@ -1,8 +1,6 @@
 "use client";
 
 import { WorkshopBuildSheet } from "./WorkshopBuildSheet";
-import { collarSlotsMm } from "@/data/collarSlots";
-import { engravableNote } from "@/lib/engravingText";
 import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { GrowthPlaybook } from "./GrowthPlaybook";
 import { CutFileButton } from "./CutFileButton";
@@ -35,7 +33,7 @@ import type {
   AdminOrderItem,
 } from "@/lib/admin/store";
 import { OrderFramePreview } from "./OrderFramePreview";
-import { serializeLayout } from "@/lib/frameArrange";
+import { hasSomethingToCut, withBoard } from "@/lib/itemBoard";
 import { AdminBuildEditor } from "./AdminBuildEditor";
 
 const money = (n: number) =>
@@ -145,87 +143,6 @@ function statusTone(status: OrderWorkflowStatus): string {
 
 function depositStatusLabel(status: DepositPaymentStatus): string {
   return DEPOSIT_STATUSES.find((s) => s.value === status)?.label ?? status;
-}
-
-/**
- * The exact query the Download SVG button uses, built from what the customer
- * actually chose rather than from the operator's guesses.
- *
- * The build sheet reads its positions back out of the file this produces, so
- * both it and the download describe one and the same cut.
- */
-/**
- * Real recess sizes for the serializer, so a re-positioned piece keeps the
- * pocket the customer actually bought rather than the generic one.
- */
-function layoutSizeOverrides(
-  item: AdminOrderItem
-): Partial<Record<string, { w: number; h: number }>> | undefined {
-  const out: Partial<Record<string, { w: number; h: number }>> = {};
-  const vial = item.personalization?.vialPocket?.match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/i);
-  if (vial) out.vial = { w: Number(vial[1]), h: Number(vial[2]) };
-  const photo = item.personalization?.photoAperture?.match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/i);
-  if (photo) out.photo = { w: Number(photo[1]), h: Number(photo[2]) };
-  const mm = item.personalization?.symbolMm;
-  if (mm && mm > 0) out.symbol = { w: mm, h: mm };
-  return Object.keys(out).length > 0 ? out : undefined;
-}
-
-function buildCutFileQuery(
-  reference: string,
-  item: AdminOrderItem,
-  strapThicknessMm: number
-): string {
-  const c = item.frameConfig;
-  const d = item.frameDimensions;
-  const showName = c ? c.showText && c.showName !== false : true;
-  const showSub = c ? c.showText && c.showSub !== false : true;
-  const p = new URLSearchParams({
-    ref: reference,
-    pet: showName ? (item.personalization?.petName ?? "") : "",
-  });
-  if (c?.fontId) p.set("font", c.fontId);
-  if (d?.widthMm) p.set("w", String(d.widthMm));
-  if (d?.heightMm) p.set("h", String(d.heightMm));
-  if (showSub && item.personalization?.dates) p.set("dates", item.personalization.dates);
-  /* The note is burn text from here on, so anything in it that was a message
-   * to the workshop rather than to the customer's dog comes out first. */
-  const note = showSub ? engravableNote(item.personalization?.engravingNote) : "";
-  if (note) p.set("line", note);
-  if (c?.showClay && d?.clayDiscMm) p.set("disc", String(Math.round(d.clayDiscMm)));
-  if (c?.symbolId && c.symbolId !== "none") p.set("symbol", c.symbolId);
-  /* A collar on the piece means slots in the board. Derived from the same
-   * strap spec the preview draws, so the slots match the strap shown. */
-  if (c?.showCollar && d?.widthMm) {
-    const slots = collarSlotsMm(d.widthMm, undefined, strapThicknessMm);
-    p.set("collar", `${slots.wMm},${slots.hMm},${slots.spanMm}`);
-  }
-  /* The arrangement comes from frameConfig, which is what the preview draws and
-   * what the workshop edits. personalization.layout is the same thing frozen as
-   * a string at checkout, and it is only a fallback now, for orders placed
-   * before the build was stored. Reading the string first would mean a piece
-   * the workshop re-positioned looked right on screen and cut where the
-   * customer left it.
-   *
-   * Only when the layout was actually touched. layoutMm is filled in for every
-   * order, because it records where the pieces came to rest under the automatic
-   * layout as well as where anyone dragged them. Serializing it unconditionally
-   * would put a layout override on every order that never had one and push the
-   * cut file down its arranged branch, which places lettering by a different
-   * rule - a silent change to the file for orders nobody has touched. */
-  const arranged =
-    c?.layoutTouched && c?.layoutMm && d?.widthMm && d?.heightMm
-      ? serializeLayout(d.widthMm, d.heightMm, c.layoutMm, layoutSizeOverrides(item))
-      : undefined;
-  const layoutParam = arranged ?? item.personalization?.layout;
-  if (layoutParam) p.set("layout", layoutParam);
-  if (item.personalization?.letteringStyle === "raised") p.set("style", "raised");
-  if (item.personalization?.subLetteringStyle === "raised") p.set("subStyle", "raised");
-  if (item.personalization?.symbolMm) p.set("symbolMm", String(item.personalization?.symbolMm));
-  if (item.personalization?.symbolStyle === "raised") p.set("symStyle", "raised");
-  if (item.personalization?.vialPocket) p.set("vial", item.personalization?.vialPocket);
-  if (item.personalization?.photoAperture) p.set("photo", item.personalization?.photoAperture);
-  return p.toString();
 }
 
 export function AdminDashboardClient({
@@ -1747,7 +1664,7 @@ export function AdminDashboardClient({
                   <div className="lp-admin-detail-block">
                     <h3>Purchased Items &amp; Engraving ({selectedOrder.items.length})</h3>
                     <div className="lp-admin-items-stack">
-                      {selectedOrder.items.map((item, idx) => (
+                      {selectedOrder.items.map(withBoard).map((item, idx) => (
                         <div key={item.lineId || idx} className="lp-admin-item-card">
                           {/* The catalogue photograph is a picture of a different
                               plaque with another pet's name on it. The bench needs
@@ -1811,37 +1728,11 @@ export function AdminDashboardClient({
                                     <strong>{item.personalization.pawMeasurement}</strong>
                                   </div>
                                 )}
-                                {item.personalization.petName && (
+                                {hasSomethingToCut(item) && (
                                   <CutFileButton
                                     reference={selectedOrder.reference}
-                                    petName={item.personalization.petName}
-                                    dates={item.personalization?.dates}
-                                    line={item.personalization?.engravingNote}
-                                    pawMeasurement={item.personalization.pawMeasurement}
-                                    productSlug={item.productSlug}
-                                    variantLabel={item.variantLabel}
-                                    layout={item.personalization?.layout}
-                                    letteringStyle={item.personalization?.letteringStyle}
-                                    symbolMm={item.personalization?.symbolMm}
-                                    symbolStyle={item.personalization?.symbolStyle}
-                                    vialPocket={item.personalization?.vialPocket}
-                                    photoAperture={item.personalization?.photoAperture}
+                                    item={item}
                                     strapThicknessMm={settings.strapThicknessMm}
-                                    pieceHas={{
-                                      clay: item.frameConfig?.showClay,
-                                      vial: item.frameConfig?.showVial,
-                                      photo: item.frameConfig?.showPhoto,
-                                      collar: item.frameConfig?.showCollar,
-                                    }}
-                                    burnDarkness={item.frameConfig?.burnDarkness}
-                                    blankMm={
-                                      item.frameDimensions
-                                        ? {
-                                            widthMm: item.frameDimensions.widthMm,
-                                            heightMm: item.frameDimensions.heightMm,
-                                          }
-                                        : undefined
-                                    }
                                     gateReason={(() => {
                                       const st = proofState[`${selectedOrder.folder}:${idx}`];
                                       if (!st || st.needed === 0) return null;
@@ -1866,7 +1757,7 @@ export function AdminDashboardClient({
                                     }
                                   />
                                 )}
-                                {item.frameConfig && item.personalization.petName && (
+                                {hasSomethingToCut(item) && (
                                   <WorkshopBuildSheet
                                     onProofChange={(st) =>
                                       setProofState((prev) => {
@@ -1878,13 +1769,9 @@ export function AdminDashboardClient({
                                         return { ...prev, [key]: st };
                                       })
                                     }
-                                    config={item.frameConfig}
-                                    dimensions={item.frameDimensions}
-                                    cutFileQuery={buildCutFileQuery(
-                                      selectedOrder.reference,
-                                      item,
-                                      settings.strapThicknessMm
-                                    )}
+                                    reference={selectedOrder.reference}
+                                    item={item}
+                                    strapThicknessMm={settings.strapThicknessMm}
                                   />
                                 )}
                               </div>

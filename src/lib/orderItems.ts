@@ -1,6 +1,7 @@
 import type { ModularFrameConfig } from "@/components/ModularFrameBuilder";
 import type { AdminOrderItem } from "@/lib/admin/store";
 import type { PhysicalDimensions } from "@/lib/dimensions";
+import type { PlacedMm } from "@/lib/frameArrange";
 import type { StudioConfig } from "@/lib/studioConfig";
 
 /**
@@ -62,6 +63,31 @@ function cleanLayoutMm(v: unknown): ModularFrameConfig["layoutMm"] {
       const n = cleanNumber(pos[extra], 0, 5000);
       if (n !== undefined) out[key][extra] = n;
     }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Where the preview had each piece and line of lettering, for the cut file. */
+function cleanPlacedMm(v: unknown): PlacedMm | undefined {
+  const src = record(v);
+  if (!src) return undefined;
+  const at = (raw: unknown) => {
+    const r = record(raw);
+    const xMm = cleanNumber(r?.xMm, -2000, 2000);
+    const yMm = cleanNumber(r?.yMm, -2000, 2000);
+    return xMm === undefined || yMm === undefined ? undefined : { xMm, yMm };
+  };
+  const out: PlacedMm = {};
+  for (const id of ["clay", "vial", "photo", "symbol", "collar"] as const) {
+    const pos = at(src[id]);
+    if (pos) out[id] = pos;
+  }
+  for (const id of ["name", "sub"] as const) {
+    const pos = at(src[id]);
+    const raw = record(src[id])?.lines;
+    if (!pos || !Array.isArray(raw)) continue;
+    const lines = raw.slice(0, 12).map((l) => cleanText(l, 200)).filter(Boolean);
+    if (lines.length > 0) out[id] = { ...pos, lines };
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -134,6 +160,8 @@ export function cleanFrameConfig(v: unknown): ModularFrameConfig | undefined {
   if (shadow) out.raisedShadow = shadow;
   const layoutMm = cleanLayoutMm(src.layoutMm);
   if (layoutMm) out.layoutMm = layoutMm;
+  const placedMm = cleanPlacedMm(src.placedMm);
+  if (placedMm) out.placedMm = placedMm;
   return out as unknown as ModularFrameConfig;
 }
 

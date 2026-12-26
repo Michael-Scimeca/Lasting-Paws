@@ -50,6 +50,10 @@ export interface BurnPlan {
   profile: MachineProfile;
   plan: JobPlan;
   layers: PlannedLayer[];
+  /** The sheet this job is for. */
+  sheet: BurnSheet;
+  /** The piece also has raised parts, which run on a sheet of their own. */
+  hasRaised: boolean;
   /** Blocking warnings must stop the run; the rest are advisory. */
   blocking: string[];
   advisory: string[];
@@ -118,11 +122,33 @@ export async function materialOptions(): Promise<{ engrave: MaterialPreset[]; cu
   return { engrave: presetsFor(basis, "engrave"), cut: presetsFor(basis, "cut") };
 }
 
+/**
+ * Which sheet is on the bed. A raised piece is cut from its own 1/8" stock, so
+ * an order with raised lettering is two runs, never one.
+ */
+export type BurnSheet = "board" | "raised";
+
+/**
+ * The order operations run in. The board is burned and scored while it is
+ * still one solid sheet, and cut last: once it is cut free it can shift, and
+ * whatever burns after that lands in the wrong place.
+ */
+const ROLE_ORDER: BurnRole[] = ["engrave", "score", "cut", "applique"];
+
+/**
+ * A score is a line to glue to, not a cut. The library starts every line layer
+ * at full power, which would go most of the way through the board, so scores
+ * get their own starting point until a preset is chosen.
+ */
+const SCORE_DEFAULT = { speed: 1500, power: 25, passes: 1 };
+
 export interface PlanBurnOptions {
   /** The same /api/admin/cutfile URL the Download SVG button points at. */
   cutFileUrl: string;
   /** Shown on the layer and used to name objects. */
   reference: string;
+  /** The board itself, or the sheet the raised pieces are cut from. */
+  sheet?: BurnSheet;
   engravePresetId?: string;
   cutPresetId?: string;
   /**
@@ -144,8 +170,15 @@ export interface PlanBurnOptions {
  * the layer's own mode wins and we say so.
  */
 export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
-  const { cutFileUrl, reference, engravePresetId, cutPresetId, engraveDarknessPercent, signal } =
-    options;
+  const {
+    cutFileUrl,
+    reference,
+    sheet = "board",
+    engravePresetId,
+    cutPresetId,
+    engraveDarknessPercent,
+    signal,
+  } = options;
 
   const [{ compileJob }, project, importMod] = await Promise.all([
     import("libopenlaser/cam"),
@@ -168,12 +201,29 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
   const built = importMod.buildProjectObjectsFromSvg(imported, [], makeId, { name: reference });
 
   let doc: Project = createProject({ name: reference });
-  for (const layer of built.layersToAdd) doc = addLayer(doc, layer);
+  const layers = built.layersToAdd
+    .map((layer) => {
+      const role = roleForColor(layer.color);
+      return {
+        ...layer,
+        // Only the engrave layer is shaded in. A raised symbol is drawn filled,
+        // but what the machine does with it is cut round it.
+        mode: role === "engrave" ? layer.mode : ("line" as const),
+        output: (role === "applique") === (sheet === "raised"),
+      };
+    })
+    .sort(
+      (a, b) =>
+        ROLE_ORDER.indexOf(roleForColor(a.color)) - ROLE_ORDER.indexOf(roleForColor(b.color))
+    );
+  const hasRaised = layers.some((l) => roleForColor(l.color) === "applique");
+  for (const layer of layers) doc = addLayer(doc, layer);
   doc = addObjects(doc, built.objects, built.assets);
 
   // Apply the chosen settings per role, keeping each layer's own mode.
   const planned: PlannedLayer[] = [];
   for (const layer of doc.layers) {
+    if (!layer.output) continue;
     const role = roleForColor(layer.color);
     // Appliqué cuts clean through 1/8" stock, so it takes the cut settings, not
     // the engrave ones.
@@ -197,6 +247,9 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
       const patch = presetLayerPatch(layer, preset);
       // A cut preset would turn a fill into a line; the file's own mode is the intent.
       doc = updateLayer(doc, layer.id, { ...patch, mode: layer.mode });
+      settled = doc.layers.find((l) => l.id === layer.id) ?? layer;
+    } else if (role === "score") {
+      doc = updateLayer(doc, layer.id, SCORE_DEFAULT);
       settled = doc.layers.find((l) => l.id === layer.id) ?? layer;
     }
 
@@ -254,24 +307,6 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
   const profile = await ray5Profile();
   const plan = compileJob({ project: doc, profile, assets: new Map() });
 
-  /* Appliqué is cut from a separate sheet of 1/8" stock. Running it in the same
-   * pass as the backer would cut letter shapes into the customer's blank, so the
-   * operator has to swap material and run it on its own. That is a stop, not a
-   * note: it is not recoverable once it has burned. */
-  const appliqueLayers = planned.filter((l) => l.role === "applique");
-  const backerLayers = planned.filter((l) => l.role !== "applique");
-  const appliqueStop =
-    appliqueLayers.length > 0 && backerLayers.length > 0
-      ? [
-          `This file has ${appliqueLayers.length} appliqué layer` +
-            `${appliqueLayers.length === 1 ? "" : "s"} (raised wood) alongside ` +
-            `${backerLayers.length} backer layer` +
-            `${backerLayers.length === 1 ? "" : "s"}. Appliqué runs on its own ` +
-            `sheet of 1/8" stock — run the backer layers first, then change ` +
-            `material and run the appliqué on its own.`,
-        ]
-      : [];
-
   /* Read our own output back before it is allowed near the machine. The file is
    * checked rather than the plan so the identical rules cover a file the operator
    * loaded from the TF card or exported from LightBurn, which pass through none
@@ -286,12 +321,18 @@ export async function planBurn(options: PlanBurnOptions): Promise<BurnPlan> {
     profile,
     plan,
     layers: planned,
+    sheet,
+    hasRaised,
     blocking: [
-      ...appliqueStop,
       ...plan.warnings.filter((w) => w.blocking).map((w) => w.message),
       ...fileCheck.findings.filter((f) => f.severity === "stop").map((f) => f.message),
     ],
     advisory: [
+      ...(sheet === "raised"
+        ? ["This run cuts the raised pieces. Put the 1/8\" sheet on the bed, not the board."]
+        : hasRaised
+          ? ["This run is the board only. The raised pieces are a second run on 1/8\" stock."]
+          : []),
       ...plan.warnings.filter((w) => !w.blocking).map((w) => w.message),
       ...fileCheck.findings.filter((f) => f.severity !== "stop").map((f) => f.message),
       ...planned

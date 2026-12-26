@@ -11,6 +11,7 @@ import styles from "./engraving-preview.module.css";
 
 export type PreviewMaterial = "pale-wood" | "walnut" | "slate" | "metal" | "leather";
 export type PreviewShape = "rect" | "round";
+import type { StudioConfig } from "@/lib/studioConfig";
 import {
   ENGRAVING_FONTS,
   type EngravingFontId,
@@ -476,6 +477,47 @@ const STUDIO_FRAME_WOODS: {
   { id: "maple", label: "Hard Maple", swatch: "#E6CFA6" },
   { id: "none", label: "No Border", swatch: "transparent" },
 ];
+
+/** Everything chosen on the preview, as the order carries it. */
+export function studioConfigFrom(
+  state: EngravingPreviewState,
+  letteringStyle: LetteringStyle,
+  raisedFinish: RaisedLetterFinishId
+): StudioConfig {
+  return {
+    fontId: state.fontId,
+    symbolId: state.symbolId,
+    material: state.activeMaterial,
+    materialLabel: studioWoodLabel(state),
+    frameWood: state.frameWood ?? undefined,
+    backerWood: state.backerWood ?? undefined,
+    letteringStyle,
+    raisedFinish,
+    nameScale: state.nameScale,
+    subScale: state.subScale,
+    symbolScale: state.symbolScale,
+    letterSpacingOffset: state.letterSpacingOffset,
+    subLetterSpacingOffset: state.subLetterSpacingOffset,
+    lineGapScale: state.lineGapScale,
+    symbolGap: state.symbolGap,
+    subGap: state.subGap,
+    strokeThickness: state.strokeThickness,
+    textCase: state.textCase,
+    verticalNudge: state.verticalNudge,
+    burnDarkness: state.burnDarkness,
+  };
+}
+
+/** The woods picked on the preview, by shop name, or undefined if left as sold. */
+function studioWoodLabel(
+  state: Pick<EngravingPreviewState, "frameWood" | "backerWood">
+): string | undefined {
+  const board = STUDIO_WOODS.find((w) => w.id === state.backerWood)?.label;
+  const frame = STUDIO_FRAME_WOODS.find((w) => w.id === state.frameWood)?.label;
+  return [board && `${board} board`, frame && (state.frameWood === "none" ? "no border" : `${frame} border`)]
+    .filter(Boolean)
+    .join(", ") || undefined;
+}
 
 export type EngravingTextCase = "auto" | "none" | "uppercase" | "lowercase";
 

@@ -4,14 +4,22 @@ import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PawLink } from "./PawTransitionProvider";
 import { KEEPSAKES } from "@/data/keepsakes";
 import { IDEAS } from "@/data/ideas";
-import { addToPriceString, getAddonImage, getAddonsForProduct, UNIVERSAL_ADDONS } from "@/data/addons";
+import { getAddonImage, getAddonsForProduct, UNIVERSAL_ADDONS } from "@/data/addons";
 import { CustomerAvatar, useSession } from "./SessionProvider";
 import { useLanguage } from "./LanguageProvider";
 import {
   EngravingPreview,
   getPreviewMaterial,
   getPreviewShape,
+  studioConfigFrom,
+  useEngravingPreviewState,
 } from "./EngravingPreview";
+import { useStoreSettings } from "./StoreSettingsProvider";
+import { isRaisedLetteringIncluded, type LetteringStyle, type RaisedLetterFinishId } from "@/data/lettering";
+import { basePriceOf, formatMoney, isProductAvailable, priceItem } from "@/lib/pricing";
+import { depositRate, type PublicSettings } from "@/lib/publicSettings";
+import { orderFormItem } from "@/lib/orderFormItem";
+import { readProfile } from "@/lib/savedProfile";
 import { intakePhoto } from "@/lib/photoIntake";
 import { getProductBySlug } from "@/data/catalog";
 import { ClayPrintMeasure } from "./ClayPrintMeasure";
@@ -30,13 +38,10 @@ import {
   checkEngravingDimensions,
 } from "@/lib/uploadValidation";
 
-const EMAIL = "hello@lastingpaws.example";
-
 interface ProductOption {
   id: string;
   label: string;
   title: string;
-  price: string;
   meta: string;
   image?: string;
 }
@@ -44,33 +49,29 @@ interface ProductOption {
 const PRODUCT_OPTIONS: ProductOption[] = [
   {
     id: "case-8x10",
-    label: "The Keepsake Case — 8×10″ (from $85)",
+    label: "The Keepsake Case — 8×10″",
     title: "The Keepsake Case — 8×10″",
-    price: "from $85",
     meta: "Clay paw print + lock of fur + collar",
     image: "/images/keepsake-case.webp",
   },
   {
     id: "case-10x12",
-    label: "The Keepsake Case — 10×12″ (from $110)",
+    label: "The Keepsake Case — 10×12″",
     title: "The Keepsake Case — 10×12″",
-    price: "from $110",
     meta: "Larger frame · clay print + fur + collar",
     image: "/images/keepsake-case.webp",
   },
   ...KEEPSAKES.map((k) => ({
     id: k.id,
-    label: `${k.name} (${k.price})`,
+    label: k.name,
     title: k.name,
-    price: k.price,
     meta: k.meta,
     image: k.image,
   })),
   ...IDEAS.map((idea) => ({
     id: `idea-${idea.id}`,
-    label: `${idea.title} (${idea.price})`,
+    label: idea.title,
     title: idea.title,
-    price: idea.price,
     meta: idea.materials,
     image: idea.image,
   })),
@@ -78,10 +79,18 @@ const PRODUCT_OPTIONS: ProductOption[] = [
     id: "unsure",
     label: "Not sure yet — please advise",
     title: "Not sure yet — please advise",
-    price: "Free proof",
     meta: "Tell us what you have and we'll recommend a piece",
   },
 ];
+
+/** What a choice starts at, with the option the form orders. */
+function startingPrice(option: ProductOption, settings: PublicSettings): string {
+  const chosen = orderFormItem(option.id);
+  const product = chosen && getProductBySlug(chosen.productSlug);
+  if (!product) return "Free proof";
+  const variant = product.variants.find((v) => v.id === chosen.variantId) ?? product.variants[0];
+  return formatMoney(basePriceOf(product, settings) + (variant?.priceDelta ?? 0));
+}
 
 interface OrderFormProps {
   compact?: boolean;
@@ -93,14 +102,24 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
   const uid = useId();
   const { session } = useSession();
   const { t } = useLanguage();
+  const { settings } = useStoreSettings();
+  const email = settings.workshopEmail;
   const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
-  const [selectedIdx, setSelectedIdx] = useState<number>(() => {
-    if (!initialItemId) return 0;
-    const found = PRODUCT_OPTIONS.findIndex(
-      (opt) => opt.id === initialItemId || opt.id === `idea-${initialItemId}`
-    );
-    return found >= 0 ? found : 0;
-  });
+  const [orderUrl, setOrderUrl] = useState<string | null>(null);
+  /** Pieces switched off in the shop can't be ordered here either. */
+  const options = useMemo(
+    () =>
+      PRODUCT_OPTIONS.filter((o) => {
+        const chosen = orderFormItem(o.id);
+        return !chosen || isProductAvailable(chosen.productSlug, settings);
+      }),
+    [settings]
+  );
+  const [selectedId, setSelectedId] = useState<string>(
+    () =>
+      PRODUCT_OPTIONS.find((o) => o.id === initialItemId || o.id === `idea-${initialItemId}`)?.id ??
+      PRODUCT_OPTIONS[0].id
+  );
   const [selectedAddons, setSelectedAddons] = useState<string[]>(initialAddons);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
 
@@ -123,7 +142,13 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  const selected = useMemo(() => PRODUCT_OPTIONS[selectedIdx] ?? PRODUCT_OPTIONS[0], [selectedIdx]);
+  const selected = options.find((o) => o.id === selectedId) ?? options[0];
+  const selectedIdx = options.indexOf(selected);
+  const choose = (id: string) => {
+    if (id === selected.id) return;
+    setSelectedId(id);
+    setSelectedAddons([]);
+  };
   const availableAddons = useMemo(() => {
     if (selected.id === "unsure") return [];
     const specific = getAddonsForProduct(selected.id);
@@ -134,9 +159,6 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
     () => availableAddons.filter((a) => selectedAddons.includes(a.id)),
     [availableAddons, selectedAddons]
   );
-  const addonTotal = activeAddons.reduce((sum, a) => sum + a.price, 0);
-  const liveSelectedPrice = addToPriceString(selected.price, addonTotal);
-
   const toggleAddon = (addonId: string) => {
     setSelectedAddons((prev) =>
       prev.includes(addonId) ? prev.filter((id) => id !== addonId) : [...prev, addonId]
@@ -152,6 +174,23 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
     [previewProduct, selected.meta, selected.id]
   );
   const previewShape = useMemo(() => getPreviewShape(selected.id), [selected.id]);
+
+  /* The design on the preview goes with the order. It used to stay on the
+   * page: the workshop got a name and no idea which font it was drawn in. */
+  const previewState = useEngravingPreviewState(previewMaterial);
+  const [letteringStyle, setLetteringStyle] = useState<LetteringStyle>("engraved");
+  const [raisedFinish, setRaisedFinish] = useState<RaisedLetterFinishId>("walnut");
+  const chosen = orderFormItem(selected.id);
+  const productSlug = chosen?.productSlug;
+  useEffect(() => {
+    setLetteringStyle(productSlug && isRaisedLetteringIncluded(productSlug) ? "raised" : "engraved");
+  }, [productSlug]);
+  const studioConfig = studioConfigFrom(previewState, letteringStyle, raisedFinish);
+
+  // The same sum the server does when this arrives.
+  const priced = chosen ? priceItem({ ...chosen, addons: activeAddons, studioConfig }, settings) : null;
+  const livePrice = priced ? formatMoney(priced.unitPrice) : "Free proof";
+  const extras = priced?.addons.reduce((sum, a) => sum + a.price, 0) ?? 0;
 
   /**
    * Files are normalized before they are accepted, not after.
@@ -231,6 +270,15 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
     setUploadNote("");
   };
 
+  // Details they asked this browser to remember. Read after the page is up, as
+  // the server has no way to know them.
+  const [profile, setProfile] = useState({ name: "", email: "" });
+  useEffect(() => {
+    const saved = readProfile();
+    setProfile({ name: saved.name, email: saved.email });
+    if (saved.clinic) setClinic((prev) => prev || saved.clinic);
+  }, []);
+
   // A family arriving from a clinic's QR card shouldn't have to type the code.
   useEffect(() => {
     const stored = readStoredReferral();
@@ -286,7 +334,8 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
       email: val("email"),
       item: selected.title,
       itemId: selected.id,
-      priceDisplay: liveSelectedPrice,
+      priceDisplay: livePrice,
+      studioConfig,
       addons: activeAddons.map((a) => ({ id: a.id, label: a.label, price: a.price })),
       petName: val("pet"),
       dates: val("dates"),
@@ -317,8 +366,9 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
       setSubmittedMsg(
         `Thank you — your request for ${pet} is with the workshop${
           data.reference ? ` as ${data.reference}` : ""
-        }. Your proof comes by email within a day, and nothing is cut until you approve it.`
+        }. Your proof comes by email ${settings.proofTurnaround.toLowerCase()}, and nothing is cut until you approve it.`
       );
+      setOrderUrl(typeof data.orderUrl === "string" ? data.orderUrl : null);
       setFiles([]);
       form.reset();
       setPetName("");
@@ -357,10 +407,12 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
     setErrorMsg(
       "We couldn't reach the workshop, so we've opened your email app instead — please attach your photos before sending."
     );
-    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(
+    window.location.href = `mailto:${email}?subject=${encodeURIComponent(
       subject
     )}&body=${encodeURIComponent(emailBody)}`;
   };
+
+  const rate = depositRate(settings);
 
   return (
     <form
@@ -383,11 +435,26 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
         <div className="row2">
           <div className="field">
             <label htmlFor={`${uid}-your-name`}>Your name</label>
-            <input id={`${uid}-your-name`} name="yourname" autoComplete="name" required />
+            <input
+              id={`${uid}-your-name`}
+              name="yourname"
+              autoComplete="name"
+              defaultValue={profile.name}
+              key={`name-${profile.name}`}
+              required
+            />
           </div>
           <div className="field">
             <label htmlFor={`${uid}-email`}>Your email</label>
-            <input id={`${uid}-email`} name="email" type="email" autoComplete="email" required />
+            <input
+              id={`${uid}-email`}
+              name="email"
+              type="email"
+              autoComplete="email"
+              defaultValue={profile.email}
+              key={`email-${profile.email}`}
+              required
+            />
           </div>
         </div>
       )}
@@ -411,11 +478,11 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
               if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setMenuOpen(true);
-                setSelectedIdx((i) => Math.min(PRODUCT_OPTIONS.length - 1, i + 1));
+                choose(options[Math.min(options.length - 1, selectedIdx + 1)].id);
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setMenuOpen(true);
-                setSelectedIdx((i) => Math.max(0, i - 1));
+                choose(options[Math.max(0, selectedIdx - 1)].id);
               } else if (e.key === "Enter" && menuOpen) {
                 e.preventDefault();
                 setMenuOpen(false);
@@ -431,8 +498,8 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
             <span className="lp-select-copy">
               <strong>{selected.title}</strong>
               <small>
-                {liveSelectedPrice}
-                {addonTotal > 0 ? ` (includes +$${addonTotal} add-ons)` : ""} &middot; {selected.meta}
+                {livePrice}
+                {extras > 0 ? ` (includes ${formatMoney(extras)} of add-ons)` : ""} &middot; {selected.meta}
               </small>
             </span>
             <span className="lp-select-caret" aria-hidden="true">&#9662;</span>
@@ -445,8 +512,8 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
               role="listbox"
               aria-labelledby={`${uid}-item-label`}
             >
-              {PRODUCT_OPTIONS.map((opt, idx) => {
-                const isSelected = idx === selectedIdx;
+              {options.map((opt) => {
+                const isSelected = opt.id === selected.id;
                 return (
                   <button
                     key={opt.id}
@@ -455,8 +522,7 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
                     aria-selected={isSelected}
                     className={`lp-select-opt${isSelected ? " is-selected" : ""}`}
                     onClick={() => {
-                      setSelectedIdx(idx);
-                      setSelectedAddons([]);
+                      choose(opt.id);
                       setMenuOpen(false);
                     }}
                   >
@@ -470,7 +536,7 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
                       <strong>{opt.title}</strong>
                       <small>{opt.meta}</small>
                     </span>
-                    <span className="lp-select-opt-price">{opt.price}</span>
+                    <span className="lp-select-opt-price">{startingPrice(opt, settings)}</span>
                   </button>
                 );
               })}
@@ -519,6 +585,7 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
             name="pet"
             dir="auto"
             placeholder="Biscuit"
+            maxLength={120}
             value={petName}
             onChange={(e) => setPetName(e.target.value)}
             required
@@ -533,6 +600,7 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
             name="dates"
             dir="auto"
             placeholder="2011 — 2026"
+            maxLength={120}
             value={dates}
             onChange={(e) => setDates(e.target.value)}
           />
@@ -548,6 +616,7 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
           name="message"
           dir="auto"
           placeholder="Good boy. Always."
+          maxLength={400}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
         />
@@ -564,6 +633,14 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
           message={message}
           material={previewMaterial}
           shape={previewShape}
+          productSlug={productSlug}
+          previewState={previewState}
+          letteringStyle={letteringStyle}
+          raisedFinish={raisedFinish}
+          onLetteringChange={(style, finish) => {
+            setLetteringStyle(style);
+            setRaisedFinish(finish);
+          }}
         />
       </div>
 
@@ -745,24 +822,42 @@ export function OrderForm({ compact = false, initialItemId, initialAddons = [] }
         className="btn btn-primary"
         type="submit"
         style={{ width: "100%" }}
-        disabled={submitting}
+        disabled={submitting || !settings.acceptingOrders}
       >
         {submitting ? "Sending to the workshop…" : t("order.submit")}
       </button>
-      {submittedMsg && <div className="form-toast">{submittedMsg}</div>}
+      {!settings.acceptingOrders && (
+        <div className="form-toast" role="status">
+          {settings.pauseMessage}
+        </div>
+      )}
+      {submittedMsg && (
+        <div className="form-toast" role="status">
+          {submittedMsg}
+          {orderUrl && (
+            <>
+              {" "}
+              <PawLink href={orderUrl}>See your order</PawLink>
+            </>
+          )}
+        </div>
+      )}
       {errorMsg && (
         <div className="form-toast" role="alert">
           {errorMsg}
         </div>
       )}
       <p className="form-note">
-        A 50% deposit locks in your workshop spot &amp; scaled proof (100% refundable before you
-        approve). Prefer email?{" "}
-        <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+        {rate > 0
+          ? `A ${Math.round(rate * 100)}% deposit holds your place in the workshop and is 100% refundable before you approve your proof. `
+          : "Nothing is due until you approve your proof. "}
+        Prefer email?{" "}
+        <a href={`mailto:${email}`}>{email}</a>
       </p>
       <p className="form-note">
-        Please never send a card number by email — we send a secure deposit link to lock in your
-        spot, and the remaining 50% balance is due only after you approve your proof. Your photos
+        Please never send a card number by email. We send a secure payment link instead
+        {rate > 0 && rate < 1 ? ", and the balance is due only after you approve your proof" : ""}.
+        Your photos
         are used only to make your keepsake: we never run face recognition on them, never feed them
         to an AI, and never post them.{" "}
         <PawLink href="/privacy">How we handle your information</PawLink> ·{" "}

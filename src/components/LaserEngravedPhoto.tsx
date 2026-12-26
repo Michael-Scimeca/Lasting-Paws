@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PHOTO_SHAPE_ASPECT, type EngravedPhotoShape } from "@/lib/handArt";
 
 /**
  * A pet photo the way a diode laser burns it into the backer board.
@@ -15,32 +16,6 @@ import { useEffect, useState } from "react";
  * The dot pitch here is coarser than the real 0.08 mm line interval so the
  * dither still reads at preview size; the character of the result is the same.
  */
-
-export type EngravedPhotoShape = "circle" | "oval" | "square" | "rounded" | "arch";
-
-/** Shapes a photo can be engraved in. Frame-only styles fall back to these. */
-export function engravedShapeFor(style: string): EngravedPhotoShape {
-  switch (style) {
-    case "circle":
-    case "oval":
-    case "square":
-    case "rounded":
-    case "arch":
-      return style;
-    case "scalloped":
-      return "rounded";
-    default:
-      return "square";
-  }
-}
-
-const SHAPE_ASPECT: Record<EngravedPhotoShape, number> = {
-  circle: 1,
-  oval: 487 / 640,
-  square: 1,
-  rounded: 1,
-  arch: 452 / 640,
-};
 
 const SHAPE_RADIUS: Record<EngravedPhotoShape, string> = {
   circle: "50%",
@@ -178,7 +153,7 @@ export function LaserEngravedPhoto({
   darkWood: boolean;
 }) {
   const [burned, setBurned] = useState<string | null>(null);
-  const aspect = SHAPE_ASPECT[shape];
+  const aspect = PHOTO_SHAPE_ASPECT[shape];
 
   useEffect(() => {
     let live = true;

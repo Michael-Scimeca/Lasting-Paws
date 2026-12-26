@@ -30,9 +30,7 @@ import { LAYER_DISPLAY, RUN_ORDER, type CutLayerRole } from "./cutLayers";
  */
 
 /** Sampling step along a curved path, mm. */
-const STEP_MM = 0.2;
-/** A jump larger than this between samples means a new subpath began. */
-const SUBPATH_JUMP_MM = STEP_MM * 5;
+const STEP_MM = 0.1;
 /** How far a dropped vertex may sit from the line that replaces it, mm. */
 const SIMPLIFY_MM = 0.02;
 
@@ -100,42 +98,75 @@ function simplify(pts: Pt[], tol: number): Pt[] {
 }
 
 /**
+ * A shape's contours, each as a path of its own.
+ *
+ * Every letter's counter and every letter after the first starts with a move,
+ * and a path split anywhere else welds two of them together. Only the moves
+ * are read here; the curves in between are left as they were written. A
+ * relative move is counted from where the contour before it ended, which the
+ * browser is asked for rather than worked out.
+ */
+function contoursOf(el: SVGGeometryElement): { geo: SVGGeometryElement; closed: boolean }[] {
+  if (el.tagName.toLowerCase() !== "path") return [{ geo: el, closed: false }];
+  const chunks = (el.getAttribute("d") ?? "").match(/[Mm][^Mm]*/g) ?? [];
+  const out: { geo: SVGGeometryElement; closed: boolean }[] = [];
+  let at = { x: 0, y: 0 };
+  for (const chunk of chunks) {
+    const head = /^[Mm][\s,]*(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)[\s,]*(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/i.exec(chunk);
+    if (!head) continue;
+    const relative = chunk[0] === "m";
+    const start = {
+      x: Number(head[1]) + (relative ? at.x : 0),
+      y: Number(head[2]) + (relative ? at.y : 0),
+    };
+    // Numbers after a relative move are relative lines, so they say so.
+    const rest = chunk.slice(head[0].length).replace(/^[\s,]*(?=[-.\d])/, relative ? " l" : " L");
+    const closed = /z\s*$/i.test(chunk);
+    const geo = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    geo.setAttribute("d", `M${start.x} ${start.y}${rest}`);
+    out.push({ geo, closed });
+    at = closed ? start : geo.getPointAtLength(geo.getTotalLength());
+  }
+  return out;
+}
+
+/**
  * A shape's outline as polylines, in the blank's millimetres.
  *
  * Walked with the browser's own getPointAtLength rather than by parsing the
- * `d` attribute. Path data from an outlined font runs to thousands of curve
- * segments in every command form there is, and a hand-written parser that is
- * subtly wrong produces a file that looks fine and cuts wrong. This asks the
- * engine that already renders it.
- *
- * Subpaths are found by watching for a jump: length runs continuously across a
- * moveto while position does not, so a sample that lands far from the last one
- * marks the start of a new contour — a letter's counter, a second slot.
+ * curves. Path data from an outlined font runs to thousands of curve segments
+ * in every command form there is, and a hand-written parser that is subtly
+ * wrong produces a file that looks fine and cuts wrong. This asks the engine
+ * that already renders it.
  */
-function sampleToPolylines(el: SVGGraphicsElement, toMm: DOMMatrix): Pt[][] {
-  const geo = el as SVGGeometryElement;
-  if (typeof geo.getTotalLength !== "function") return [];
-  const total = geo.getTotalLength();
-  if (!(total > 0)) return [];
-
-  const out: Pt[][] = [];
-  let run: Pt[] = [];
-  let last: Pt | null = null;
-  const steps = Math.max(2, Math.ceil(total / STEP_MM));
-  for (let i = 0; i <= steps; i++) {
-    const at = (total * i) / steps;
-    const raw = geo.getPointAtLength(at);
-    const p = new DOMPoint(raw.x, raw.y).matrixTransform(toMm);
-    const here = { x: p.x, y: p.y };
-    if (last && Math.hypot(here.x - last.x, here.y - last.y) > SUBPATH_JUMP_MM) {
-      if (run.length > 1) out.push(run);
-      run = [];
+function sampleToPolylines(
+  el: SVGGraphicsElement,
+  toMm: DOMMatrix,
+  filled: boolean
+): { pts: Pt[]; closed: boolean }[] {
+  const shape = el as SVGGeometryElement;
+  if (typeof shape.getTotalLength !== "function") return [];
+  // Steps are taken along the shape's own units, which a symbol's group scales.
+  const scale = Math.hypot(toMm.a, toMm.b) || 1;
+  const out: { pts: Pt[]; closed: boolean }[] = [];
+  for (const { geo, closed } of contoursOf(shape)) {
+    const total = geo.getTotalLength();
+    if (!(total > 0)) continue;
+    const steps = Math.max(2, Math.ceil((total * scale) / STEP_MM));
+    const run: Pt[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const raw = geo.getPointAtLength((total * i) / steps);
+      const p = new DOMPoint(raw.x, raw.y).matrixTransform(toMm);
+      run.push({ x: p.x, y: p.y });
     }
-    run.push(here);
-    last = here;
+    const pts = simplifyRun(run, SIMPLIFY_MM);
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const meets = Math.hypot(first.x - last.x, first.y - last.y) < SIMPLIFY_MM * 2;
+    // An open contour cannot be shaded in, so a filled one is always closed.
+    out.push({ pts: meets ? pts.slice(0, -1) : pts, closed: closed || meets || filled });
   }
-  if (run.length > 1) out.push(run);
-  return out.map((r) => simplifyRun(r, SIMPLIFY_MM));
+  return out;
 }
 
 /**
@@ -307,12 +338,8 @@ export function svgToLightburn(svgText: string, opts: LightburnOptions): string 
       }
 
       if (!emitted) {
-        for (const line of sampleToPolylines(el, toMm)) {
-          if (line.length < 2) continue;
-          const closed =
-            Math.hypot(line[0].x - line[line.length - 1].x, line[0].y - line[line.length - 1].y) <
-            STEP_MM;
-          const pts = (closed ? line.slice(0, -1) : line).map((p) => ({ x: p.x, y: flip(p.y) }));
+        for (const { pts: line, closed } of sampleToPolylines(el, toMm, s.filled)) {
+          const pts = line.map((p) => ({ x: p.x, y: flip(p.y) }));
           if (pts.length < 2) continue;
           shapes.push(
             `  <Shape Type="Path" CutIndex="${plan.index}">\n` +

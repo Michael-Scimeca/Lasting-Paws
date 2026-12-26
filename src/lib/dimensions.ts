@@ -4,6 +4,8 @@
  * (portrait, landscape, square, round, or wide strip) and inch/mm dimensions.
  */
 
+import { parsePrintSizeMm } from "./measurement";
+
 export type ProductOrientationShape =
   | "portrait"
   | "landscape"
@@ -138,24 +140,10 @@ export const PRODUCT_SIZE_DEFAULTS: Record<string, ProductSizeSpec> = {
   "scallop-photo-clay-collar-frame": { widthIn: 10, heightIn: 8, depthIn: 1.75, shape: "landscape", clayDiscIn: 3.75 },
 };
 
-/** Extract clay disc diameter in inches from `pawMeasurement` like `3.75 inch` or `95 mm`. */
+/** The clay disc's diameter in inches, read from the customer's own words. */
 export function parseClayDiscInches(text?: string): number | null {
-  if (!text) return null;
-  const mmMatch = text.match(/(\d+(?:\.\d+)?)\s*mm\b/i);
-  if (mmMatch) {
-    const mm = Number.parseFloat(mmMatch[1]);
-    if (Number.isFinite(mm) && mm >= 25 && mm <= 200) {
-      return Math.round((mm / IN_TO_MM) * 100) / 100;
-    }
-  }
-  const inMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:″|"|in(?:ch(?:es)?)?)/i);
-  if (inMatch) {
-    const inches = Number.parseFloat(inMatch[1]);
-    if (Number.isFinite(inches) && inches >= 1.5 && inches <= 7.5) {
-      return Math.round(inches * 100) / 100;
-    }
-  }
-  return null;
+  const mm = parsePrintSizeMm(text);
+  return mm === null ? null : Math.round((mm / IN_TO_MM) * 100) / 100;
 }
 
 export function resolveProductDimensions({

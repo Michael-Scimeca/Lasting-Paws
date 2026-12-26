@@ -22,8 +22,10 @@ export function buildHandoffNote(opts: {
   kerfMm: number;
   piece?: PieceFeatures;
   materialNote?: string;
+  /** What the file could not hold, in its own words. */
+  notInFile?: string[];
 }): string {
-  const { reference, widthMm, heightMm, kerfMm, piece, materialNote } = opts;
+  const { reference, widthMm, heightMm, kerfMm, piece, materialNote, notInFile = [] } = opts;
   /* One decimal: 203 mm is an 8 inch blank, and "7.99" reads as a
    * different size rather than as the same one measured pedantically. */
   const inches = (mm: number) => (Math.round((mm / 25.4) * 10) / 10).toFixed(1);
@@ -70,7 +72,9 @@ are real millimetres, and the text is already converted to outlines, so you
 do not need any of my fonts.
 
 Blank: ${widthMm} x ${heightMm} mm (${inches(widthMm)} x ${inches(heightMm)} in).
-${materialNote ? `Material: ${materialNote}\n` : ""}
+${materialNote ? `Material: ${materialNote}\n` : ""}${
+    notInFile.length > 0 ? `\nNOT IN THIS FILE\n${notInFile.map((n) => `  - ${n}`).join("\n")}\n` : ""
+  }
 LAYERS
   ${CUT_LAYERS.engrave}   engrave - filled areas, burned into the face
   ${CUT_LAYERS.cut}   cut - through the blank

@@ -13,7 +13,8 @@ import { normalizeClinicCode } from "@/data/clinics";
 import { stateCode } from "@/data/usStates";
 import { isValidEmail, isValidZip } from "@/lib/contactChecks";
 import { writeFileAtomic } from "@/lib/fileLock";
-import { missingGlyphReport } from "@/lib/glyphCheck";
+import { handSetCharacters, missingGlyphReport } from "@/lib/glyphCheck";
+import { orderFormItem } from "@/lib/orderFormItem";
 import { cleanOrderItems, cleanText } from "@/lib/orderItems";
 import { formatMoney, isProductAvailable, priceItem, quoteOrder, type ShippingTier } from "@/lib/pricing";
 import { publicOrigin } from "@/lib/publicOrigin";
@@ -57,22 +58,20 @@ function tooMany(retryAfterSeconds: number) {
 
 /** The /order form describes one piece in its own words; this is that piece. */
 function itemsFromOrderForm(payload: Record<string, unknown>): unknown[] {
-  const id = cleanText(payload.itemId, 80).replace(/^idea-/, "");
+  const chosen = orderFormItem(cleanText(payload.itemId, 80));
   const personalization = {
     petName: payload.petName,
     dates: payload.dates,
     engravingNote: payload.engravingNote,
     pawMeasurement: /clay disc: [\d.]+ ?mm/i.exec(cleanText(payload.notes, 1000))?.[0],
   };
-  if (!id || id === "unsure") {
+  if (!chosen) {
     return [{ productName: "Not sure yet, please advise", unitPrice: 0, quantity: 1, personalization }];
   }
-  const sized: Record<string, string> = { "case-8x10": "8x10-maple", "case-10x12": "10x12-maple" };
   return [
     {
-      productSlug: sized[id] ? "the-keepsake-case" : id,
-      productName: cleanText(payload.item, 200) || id,
-      variantId: sized[id],
+      ...chosen,
+      productName: cleanText(payload.item, 200) || chosen.productSlug,
       quantity: 1,
       addons: payload.addons,
       personalization,
@@ -409,17 +408,20 @@ function orderSummary(
       it.studioConfig
         ? `      Design: font ${it.studioConfig.fontId}, symbol ${it.studioConfig.symbolId}${it.studioConfig.materialLabel ? `, ${it.studioConfig.materialLabel}` : ""}`
         : "",
+      handSetCharacters(it).length > 0
+        ? `      SET BY HAND: the cutting fonts don't have ${handSetCharacters(it).join(" ")}`
+        : "",
       p.pawMeasurement ? `      Paw print: ${p.pawMeasurement}` : "",
       p.photoFileName ? `      Photo for this piece: ${p.photoFileName}` : "",
       p.wrapPaper ? `      Gift wrap: ${p.wrapPaper}` : "",
       p.layout ? `      CUSTOM LAYOUT: ${p.layout}` : "",
-      p.symbolStyle === "raised"
+      p.symbolStyle === "raised" || it.frameConfig?.symbolStyle === "raised"
         ? "      RAISED SYMBOL: cut from 1/8\" stock (green layer), do not engrave"
         : "",
-      p.letteringStyle === "raised" || it.studioConfig?.letteringStyle === "raised"
+      p.letteringStyle === "raised" || (it.frameConfig ?? it.studioConfig)?.letteringStyle === "raised"
         ? "      RAISED LETTERS: cut name from 1/8\" stock (green layer), do not engrave"
         : "",
-      p.subLetteringStyle === "raised"
+      p.subLetteringStyle === "raised" || it.frameConfig?.subLetteringStyle === "raised"
         ? "      RAISED DATES: cut the second line from 1/8\" stock (green layer), do not engrave"
         : "",
     ]

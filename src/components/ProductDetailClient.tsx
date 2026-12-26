@@ -1,26 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { boardFromMm, serializeLayout } from "@/lib/frameArrange";
-import { defaultElements } from "@/lib/keepsakeLayout";
-import {
-  DEFAULT_FUR_VIAL_ID,
-  getFurVial,
-  vialPocketMm,
-} from "@/data/furVials";
-import { symbolSizeMmFor } from "@/lib/symbolLegibility";
-import { isRaisedSafeSymbol } from "@/data/lettering";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import type { CatalogProduct } from "@/data/catalog";
+import type { CatalogProduct, ProductVariant } from "@/data/catalog";
 import { getAddonImage } from "@/data/addons";
-import { useCart } from "./CartProvider";
+import { WRAP_PAPERS, type WrapPaperId } from "@/data/wrap-papers";
+import { useCart, type NewCartItem } from "./CartProvider";
 import { PawLink, usePawTransition } from "./PawTransitionProvider";
-import { calculateDeposit, DEPOSIT_PERCENT } from "@/lib/deposit";
+import { useStoreSettings } from "./StoreSettingsProvider";
 import { ArrivalEstimate } from "./ArrivalEstimate";
 import {
   getPreviewMaterial,
   getPreviewShape,
+  studioConfigFrom,
   useEngravingPreviewState,
+  type EngravingPreviewState,
 } from "./EngravingPreview";
 import { EngravingStudio } from "./EngravingStudio";
 import {
@@ -33,15 +27,32 @@ import {
 } from "./ModularFrameBuilder";
 import { SavePieceButton } from "./SavePieceButton";
 import { LaserTestPanel } from "./LaserTestPanel";
+import { keepBagPhoto, keepDraftPhoto, loadDraftPhoto } from "@/lib/bagPhotos";
+import { calculateDeposit } from "@/lib/deposit";
+import { clearDraft, readDraft, writeDraft } from "@/lib/designDraft";
 import { resolveProductDimensions } from "@/lib/dimensions";
+import type { PlacedMm } from "@/lib/frameArrange";
 import {
-  RAISED_LETTERING_PRICE,
-  getRaisedLetterFinish,
+  addonsForVariant,
+  basePriceOf,
+  formatMoney,
+  isProductAvailable,
+  priceItem,
+  priceText,
+  roundCents,
+} from "@/lib/pricing";
+import { MAX_QUANTITY } from "@/lib/orderItems";
+import { depositRate } from "@/lib/publicSettings";
+import { variantForBoard, woodsForVariant } from "@/lib/variantWoods";
+import {
   isRaisedLetteringIncluded,
   type LetteringStyle,
   type RaisedLetterFinishId,
 } from "@/data/lettering";
 
+const IN_DEVELOPMENT = process.env.NODE_ENV !== "production";
+
+/** Sample pets for the "Fill test pet" button, which only exists in development. */
 const TEST_PET_PRESETS = [
   {
     petName: "Biscuit",
@@ -75,6 +86,14 @@ const TEST_PET_PRESETS = [
   },
 ];
 
+/** A frame as it is first shown: the product's defaults in its option's woods. */
+function startingFrame(product: CatalogProduct): ModularFrameConfig {
+  return {
+    ...getModularFrameDefaults(product.slug),
+    ...(woodsForVariant(product.variants[0]?.label) ?? {}),
+  };
+}
+
 export function ProductDetailClient({
   product,
   related,
@@ -85,6 +104,7 @@ export function ProductDetailClient({
   const searchParams = useSearchParams();
   const { addItem } = useCart();
   const { navigateWithPaw } = usePawTransition();
+  const { settings } = useStoreSettings();
 
   const [selectedVariantId, setSelectedVariantId] = useState(
     product.variants[0]?.id ?? "standard"
@@ -95,9 +115,7 @@ export function ProductDetailClient({
   const [engravingNote, setEngravingNote] = useState("");
   const [pawMeasurement, setPawMeasurement] = useState("");
   const isModularFrame = supportsModularFrameBuilder(product.slug);
-  const [frameConfig, setFrameConfig] = useState<ModularFrameConfig>(() =>
-    getModularFrameDefaults(product.slug)
-  );
+  const [frameConfig, setFrameConfig] = useState<ModularFrameConfig>(() => startingFrame(product));
   const [studioLetteringStyle, setStudioLetteringStyle] = useState<LetteringStyle>(() =>
     isRaisedLetteringIncluded(product.slug) ? "raised" : "engraved"
   );
@@ -106,19 +124,13 @@ export function ProductDetailClient({
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(product.image);
   const [addedFlash, setAddedFlash] = useState(false);
+  const [adding, setAdding] = useState(false);
+  /** Said once under the buttons when the photo could not be kept. */
+  const [bagNote, setBagNote] = useState<string | null>(null);
   const [wrapSignal, setWrapSignal] = useState(0);
   const [presetIdx, setPresetIdx] = useState(0);
 
   const frameRuntime = useModularFrameRuntime(wrapSignal);
-
-  useEffect(() => {
-    setSelectedVariantId(product.variants[0]?.id ?? "standard");
-    setFrameConfig(getModularFrameDefaults(product.slug));
-    setStudioLetteringStyle(isRaisedLetteringIncluded(product.slug) ? "raised" : "engraved");
-    setStudioRaisedFinish("walnut");
-    setHeroViewMode("builder");
-    setActiveImage(product.image);
-  }, [product.slug, product.image, product.variants]);
 
   const handleQuickFill = () => {
     const sample = TEST_PET_PRESETS[presetIdx % TEST_PET_PRESETS.length];
@@ -138,6 +150,10 @@ export function ProductDetailClient({
     setEngravingNote("");
     setPawMeasurement("");
     setSelectedAddons([]);
+    if (isModularFrame) {
+      frameRuntime.setPhotoFile(null);
+      frameRuntime.setUploadedPhotoUrl(null);
+    }
   };
 
   // Pre-select add-ons if passed via query string (?addons=walnut-upgrade,matching-keychain)
@@ -166,7 +182,48 @@ export function ProductDetailClient({
     [product.materials, product.slug, activeVariant?.label]
   );
 
-  const engravingState = useEngravingPreviewState(previewMaterial);
+  const studioState = useEngravingPreviewState(previewMaterial);
+
+  /** Picks an option, and puts the piece in its woods if they differ. */
+  const chooseVariant = (next: ProductVariant) => {
+    const before = woodsForVariant(activeVariant?.label);
+    const after = woodsForVariant(next.label);
+    setSelectedVariantId(next.id);
+    // A size change alone leaves the customer's own finishes as they set them.
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    if (isModularFrame) {
+      if (after) setFrameConfig((prev) => ({ ...prev, ...after }));
+    } else {
+      studioState.setBackerWood(null);
+      studioState.setFrameWood(null);
+    }
+  };
+
+  /** Solid walnut is an option with a price, so picking the wood picks it. */
+  const followBoardWood = (boardWood: string) => {
+    if (!activeVariant) return;
+    const match = variantForBoard(product, activeVariant, boardWood);
+    if (match.id !== activeVariant.id) setSelectedVariantId(match.id);
+  };
+
+  // One steady function: the builder listens to it from effects of its own.
+  const onFrameChange = useRef<(next: ModularFrameConfig) => void>(() => {});
+  onFrameChange.current = (next) => {
+    if (next.backerWood !== frameConfig.backerWood) followBoardWood(next.backerWood);
+    setFrameConfig(next);
+  };
+  const handleFrameChange = useCallback(
+    (next: ModularFrameConfig) => onFrameChange.current(next),
+    []
+  );
+
+  const engravingState: EngravingPreviewState = {
+    ...studioState,
+    setBackerWood: (wood) => {
+      studioState.setBackerWood(wood);
+      if (wood) followBoardWood(wood);
+    },
+  };
 
   const activeDimensions = useMemo(
     () =>
@@ -190,106 +247,131 @@ export function ProductDetailClient({
     ]
   );
 
-  // Sync ModularFrameBuilder frame & backer wood when user picks a Birch/Maple vs Solid Walnut variant
-  useEffect(() => {
-    if (!isModularFrame || !activeVariant?.label) return;
-    const lbl = activeVariant.label.toLowerCase();
-    if (lbl.includes("solid") && lbl.includes("walnut") && !lbl.includes("birch")) {
-      setFrameConfig((prev) => ({
-        ...prev,
-        outerFinish: "solid-walnut",
-        frameWood: "walnut",
-        backerWood: "walnut",
-      }));
-    } else if (lbl.includes("charcoal")) {
-      setFrameConfig((prev) => ({
-        ...prev,
-        outerFinish: "charcoal-birch",
-        frameWood: "charcoal",
-        backerWood: "birch",
-      }));
-    } else if (lbl.includes("birch") || lbl.includes("maple")) {
-      // "Hard Maple Shadow Frame" is a maple moulding; "Hard Maple & Birch" is a
-      // walnut moulding over a maple backer. Reading maple as the frame only when
-      // birch is absent keeps the preview matching the SKU the customer paid for.
-      const mapleFrame = lbl.includes("maple") && !lbl.includes("birch");
-      setFrameConfig((prev) => ({
-        ...prev,
-        outerFinish: "walnut-birch",
-        frameWood: mapleFrame ? "maple" : "walnut",
-        backerWood: mapleFrame ? "maple" : "birch",
-      }));
-    }
-  }, [isModularFrame, activeVariant?.label]);
+  const studioConfig = studioConfigFrom(studioState, studioLetteringStyle, studioRaisedFinish);
+  /** The design as the order carries it: a frame's build, or everything else's lettering. */
+  const design = isModularFrame ? { frameConfig } : { studioConfig };
 
-  /**
-   * The pocket for the bottle this customer actually chose.
-   *
-   * Only set when they picked something other than the stock 3 ml, so an
-   * order nobody customised still takes the untouched automatic path and
-   * produces the same cut file it always did.
-   */
-  const vialPocketOverride = useMemo(() => {
-    if (!frameConfig.showVial) return undefined;
-    const pocket = vialPocketMm(getFurVial(frameConfig.vialSizeId ?? DEFAULT_FUR_VIAL_ID));
-    return { w: pocket.widthMm, h: pocket.heightMm };
-  }, [frameConfig.showVial, frameConfig.vialSizeId]);
-
-  /**
-   * The pocket every vial order carries, default size included.
-   *
-   * Rounded to whole millimetres because that is what the cut file parses,
-   * and the laser cannot hold a tenth anyway.
-   */
-  /**
-   * The photo window, sized for this board the same way the preview sizes it.
-   *
-   * Without this the automatic cut file had no aperture at all, so a piece
-   * with a photo window arrived as solid wood.
-   */
-  const photoAperture = useMemo(() => {
-    if (!frameConfig.showPhoto) return undefined;
-    const w = activeDimensions?.widthMm ?? 0;
-    const h = activeDimensions?.heightMm ?? 0;
-    if (w <= 0 || h <= 0) return undefined;
-    const el = defaultElements(boardFromMm(w, h)).find((e) => e.id === "photo");
-    if (!el) return undefined;
-    return `${Math.round(el.widthMm)}x${Math.round(el.heightMm)}`;
-  }, [frameConfig.showPhoto, activeDimensions?.widthMm, activeDimensions?.heightMm]);
-
-  const vialPocket = useMemo(() => {
-    if (!frameConfig.showVial) return undefined;
-    const pocket = vialPocketMm(getFurVial(frameConfig.vialSizeId ?? DEFAULT_FUR_VIAL_ID));
-    return `${Math.round(pocket.widthMm)}x${Math.round(pocket.heightMm)}`;
-  }, [frameConfig.showVial, frameConfig.vialSizeId]);
-
-  const chosenAddonObjects = useMemo(
-    () => product.addons.filter((a) => selectedAddons.includes(a.id)),
-    [product.addons, selectedAddons]
+  /** Add-ons this option doesn't already include, which is all that is offered. */
+  const offeredAddons = useMemo(
+    () => addonsForVariant(product, activeVariant),
+    [product, activeVariant]
   );
 
-  const activeLetteringStyle: LetteringStyle = isModularFrame
-    ? frameConfig.letteringStyle
-    : studioLetteringStyle;
-  const activeRaisedFinish: RaisedLetterFinishId = isModularFrame
-    ? frameConfig.raisedFinish
-    : studioRaisedFinish;
-  /* Raising only the dates is still appliqué work on the bench, so it carries
-   * the same charge as raising the name. Billing it off the name alone let a
-   * raised date line through for free. */
-  const anyRaisedLettering =
-    activeLetteringStyle === "raised" ||
-    (isModularFrame && frameConfig.subLetteringStyle === "raised");
-  const raisedUpsellDelta =
-    anyRaisedLettering && !isRaisedLetteringIncluded(product.slug)
-      ? RAISED_LETTERING_PRICE
-      : 0;
+  /* The same sum the server does when the order is placed, so the price on
+   * the button is the price that is charged. */
+  const priced = priceItem(
+    {
+      productSlug: product.slug,
+      variantId: activeVariant?.id,
+      addons: offeredAddons.filter((a) => selectedAddons.includes(a.id)),
+      ...design,
+    },
+    settings
+  );
+  const basePrice = basePriceOf(product, settings);
+  const unitPrice = priced?.unitPrice ?? basePrice;
+  const orderPrice = roundCents(unitPrice * qty);
+  const deposit = calculateDeposit(orderPrice, "deposit", depositRate(settings));
+  const available = isProductAvailable(product.slug, settings);
 
-  const unitPrice = useMemo(() => {
-    const variantDelta = activeVariant?.priceDelta ?? 0;
-    const addonsTotal = chosenAddonObjects.reduce((s, a) => s + a.price, 0);
-    return product.basePrice + variantDelta + addonsTotal + raisedUpsellDelta;
-  }, [product.basePrice, activeVariant, chosenAddonObjects, raisedUpsellDelta]);
+  /* Measured off the preview while it is on screen. Looking at a gallery photo
+   * takes the preview down, so the last measurement is kept with the design it
+   * belongs to and only used if that design hasn't changed since. */
+  const designKey = JSON.stringify([frameConfig, petName, dates, engravingNote, activeVariant?.id]);
+  const lastPlaced = useRef<{ key: string; placed: PlacedMm } | null>(null);
+  const measure = useCallback((): PlacedMm | undefined => {
+    const placed = frameRuntime.measureRef.current?.();
+    if (placed) {
+      lastPlaced.current = { key: designKey, placed };
+      return placed;
+    }
+    return lastPlaced.current?.key === designKey ? lastPlaced.current.placed : undefined;
+  }, [designKey, frameRuntime.measureRef]);
+
+  const showView = (mode: "builder" | "photo") => {
+    if (mode === "photo") measure();
+    setHeroViewMode(mode);
+  };
+
+  /* ── The design in progress, kept on this device ── */
+
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const draft = readDraft(product.slug);
+    if (!draft) return;
+    if (product.variants.some((v) => v.id === draft.variantId)) setSelectedVariantId(draft.variantId);
+    if (!searchParams.get("addons")) setSelectedAddons(draft.addons ?? []);
+    setPetName(draft.petName ?? "");
+    setDates(draft.dates ?? "");
+    setEngravingNote(draft.engravingNote ?? "");
+    setPawMeasurement(draft.pawMeasurement ?? "");
+    if (draft.frameConfig) setFrameConfig((prev) => ({ ...prev, ...draft.frameConfig }));
+    const wrap = WRAP_PAPERS.find((w) => w.id === draft.wrapPaperId);
+    if (wrap) frameRuntime.setWrapPaperId(wrap.id as WrapPaperId);
+    const st = draft.studioConfig;
+    if (st) {
+      setStudioLetteringStyle(st.letteringStyle);
+      if (st.raisedFinish) setStudioRaisedFinish(st.raisedFinish);
+      studioState.setFontId(st.fontId);
+      studioState.setSymbolId(st.symbolId);
+      studioState.setNameScale(st.nameScale);
+      studioState.setSubScale(st.subScale);
+      studioState.setSymbolScale(st.symbolScale);
+      studioState.setFrameWood((st.frameWood as EngravingPreviewState["frameWood"]) ?? null);
+      studioState.setBackerWood((st.backerWood as EngravingPreviewState["backerWood"]) ?? null);
+      studioState.setLetterSpacingOffset(st.letterSpacingOffset ?? 0);
+      studioState.setSubLetterSpacingOffset(st.subLetterSpacingOffset ?? 0);
+      studioState.setLineGapScale(st.lineGapScale ?? 100);
+      studioState.setSymbolGap(st.symbolGap ?? 0);
+      studioState.setSubGap(st.subGap ?? 0);
+      studioState.setStrokeThickness(st.strokeThickness ?? 0);
+      studioState.setTextCase(st.textCase ?? "auto");
+      studioState.setVerticalNudge(st.verticalNudge ?? 0);
+      studioState.setBurnDarkness(st.burnDarkness ?? 100);
+    }
+    if (isModularFrame) {
+      void loadDraftPhoto(product.slug).then((file) => {
+        if (!file) return;
+        frameRuntime.setPhotoFile(file);
+        frameRuntime.setUploadedPhotoUrl(URL.createObjectURL(file));
+      });
+    }
+    // Once per visit. The setters it calls never change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Kept only once something has been changed, so looking at a piece doesn't
+   * leave a design behind. */
+  const draftBody = JSON.stringify({
+    variantId: activeVariant?.id ?? "",
+    addons: selectedAddons,
+    petName,
+    dates,
+    engravingNote,
+    pawMeasurement,
+    ...design,
+    wrapPaperId: isModularFrame ? frameRuntime.wrapPaperId : undefined,
+  });
+  const untouched = useRef<string | null>(null);
+  useEffect(() => {
+    if (untouched.current === null) {
+      untouched.current = draftBody;
+      return;
+    }
+    if (untouched.current === draftBody) return;
+    const t = window.setTimeout(() => writeDraft(product.slug, JSON.parse(draftBody)), 400);
+    return () => window.clearTimeout(t);
+  }, [draftBody, product.slug]);
+
+  const { photoFile } = frameRuntime;
+  const keptPhoto = useRef<File | null>(null);
+  useEffect(() => {
+    if (photoFile === keptPhoto.current) return;
+    keptPhoto.current = photoFile;
+    void keepDraftPhoto(product.slug, photoFile);
+  }, [photoFile, product.slug]);
 
   const gallery = useMemo(() => {
     const imgs: { src: string; label: string }[] = [{ src: product.image, label: product.name }];
@@ -316,31 +398,30 @@ export function ProductDetailClient({
     );
   };
 
-  const buildPayload = () => {
-    const baseNote = engravingNote.trim();
-    /* The build used to be appended to the customer's quote as
-     * "[Frame layout: …]", because it was the only way to get it to the
-     * workshop. That string is engraving text as far as the cut file is
-     * concerned: it goes through as the second lettering line and gets burned
-     * into the plaque. On an 8x10 the combined line measured 214.5mm wide on a
-     * 203mm blank, so it ran off the board as well.
-     *
-     * The whole arrangement now travels on the order as frameConfig and the
-     * admin's build sheet reads it, so the note is the customer's words and
-     * nothing else. */
-    const buildSummary = isModularFrame
-      ? formatModularFrameSummary(frameConfig)
-      : undefined;
-    const extraAddons =
-      anyRaisedLettering
-        ? [
-            {
-              id: "raised-3d-letters",
-              label: `Raised 3D Wood Letters (${getRaisedLetterFinish(activeRaisedFinish).label})`,
-              price: raisedUpsellDelta,
-            },
-          ]
-        : [];
+  const words = {
+    petName: petName.trim(),
+    dates: dates.trim(),
+    engravingNote: engravingNote.trim(),
+    pawMeasurement: pawMeasurement.trim() || undefined,
+  };
+
+  const buildPayload = async (): Promise<NewCartItem> => {
+    const placedMm = isModularFrame ? measure() : undefined;
+
+    /* The photo is a file and the bag is text, so it is put beside the bag and
+     * the line carries its name. */
+    let photo: NewCartItem["photo"];
+    setBagNote(null);
+    if (isModularFrame && frameConfig.showPhoto && photoFile) {
+      photo = (await keepBagPhoto(photoFile, photoFile.name)) ?? undefined;
+      if (!photo) {
+        setBagNote(
+          "This browser would not keep your photo. Please add it again at checkout, where you can attach files."
+        );
+      }
+    }
+    const wrap = WRAP_PAPERS.find((w) => w.id === frameRuntime.wrapPaperId);
+
     return {
       productSlug: product.slug,
       productName: product.name,
@@ -349,77 +430,38 @@ export function ProductDetailClient({
       variantLabel: activeVariant?.label ?? "Standard Studio Edition",
       unitPrice,
       quantity: qty,
-      addons: [
-        ...chosenAddonObjects.map((a) => ({ id: a.id, label: a.label, price: a.price })),
-        ...extraAddons,
-      ],
+      addons: priced?.addons ?? [],
       personalization: {
-        petName: petName.trim(),
-        dates: dates.trim(),
-        engravingNote: baseNote,
-        /* Workshop-facing only. Never reaches the cut file. */
-        buildSummary,
-        pawMeasurement: pawMeasurement.trim() || undefined,
-        // Without this the arrangement dies at "Add to bag": the preview would
-        // show one thing and the workshop would cut another.
-        layout: frameConfig.layoutTouched
-          ? serializeLayout(
-              activeDimensions?.widthMm ?? 0,
-              activeDimensions?.heightMm ?? 0,
-              frameConfig.layoutMm,
-              {
-                ...(vialPocketOverride ? { vial: vialPocketOverride } : {}),
-                // The symbol's footprint is the art at the chosen scale, which
-                // only this side knows; without it the drag is serialised with
-                // no size and dropped.
-                ...(frameConfig.symbolId && frameConfig.symbolId !== "none"
-                  ? {
-                      symbol: (() => {
-                        const mm = symbolSizeMmFor(
-                          frameConfig.symbolId,
-                          frameConfig.symbolScale
-                        );
-                        return { w: mm, h: mm };
-                      })(),
-                    }
-                  : {}),
-              }
-            )
-          : undefined,
-        // The pocket travels on its own so the automatic layout can cut it
-        // too. Without this a customer who never dragged anything got a
-        // frame with nowhere for the bottle to sit.
-        vialPocket,
-        photoAperture,
-        // Paid-for appliqué has to reach the workshop as appliqué.
-        letteringStyle:
-          frameConfig.letteringStyle === "raised" ? "raised" : undefined,
-        subLetteringStyle:
-          frameConfig.subLetteringStyle === "raised" ? "raised" : undefined,
-        // Without this the cut file falls back to its own 14 mm, which is far
-        // too small for breed line art whatever the customer chose.
-        symbolMm:
-          frameConfig.symbolId && frameConfig.symbolId !== "none"
-            ? symbolSizeMmFor(frameConfig.symbolId, frameConfig.symbolScale)
-            : undefined,
-        symbolStyle:
-          frameConfig.symbolStyle === "raised" &&
-          isRaisedSafeSymbol(
-            frameConfig.symbolId,
-            symbolSizeMmFor(frameConfig.symbolId, frameConfig.symbolScale)
-          )
-            ? "raised"
-            : undefined,
+        ...words,
+        /* The build in words, for the bench. Never part of the engraving note,
+         * which is burned as it stands. */
+        ...(isModularFrame
+          ? { buildSummary: formatModularFrameSummary(frameConfig), wrapPaper: wrap?.name }
+          : {}),
+        ...(photo ? { photoFileName: photo.name } : {}),
       },
-      // The whole arrangement, so the receipt can show what they built.
-      ...(isModularFrame
-        ? { frameConfig, frameDimensions: activeDimensions }
-        : {}),
+      // The design itself. The receipt redraws it and the laser cuts from it.
+      ...(isModularFrame ? { frameConfig: { ...frameConfig, placedMm } } : { studioConfig }),
+      frameDimensions: activeDimensions,
+      photo,
     };
   };
 
-  const handleAddToBag = () => {
-    addItem(buildPayload(), true);
+  const addDesign = async (openDrawer: boolean) => {
+    setAdding(true);
+    try {
+      addItem(await buildPayload(), openDrawer);
+      // It is in the bag now. Coming back starts a new one.
+      clearDraft(product.slug);
+      void keepDraftPhoto(product.slug, null);
+      untouched.current = draftBody;
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleAddToBag = async () => {
+    await addDesign(true);
     if (isModularFrame && heroViewMode === "builder") {
       setWrapSignal((n) => n + 1);
     }
@@ -427,8 +469,8 @@ export function ProductDetailClient({
     setTimeout(() => setAddedFlash(false), 1800);
   };
 
-  const handleBuyNow = () => {
-    addItem(buildPayload(), false);
+  const handleBuyNow = async () => {
+    await addDesign(false);
     navigateWithPaw("/checkout");
   };
 
@@ -458,9 +500,9 @@ export function ProductDetailClient({
                 engravingNote={engravingNote}
                 dimensions={activeDimensions}
                 config={frameConfig}
-                onChange={setFrameConfig}
+                onChange={handleFrameChange}
                 viewMode={heroViewMode}
-                onViewModeChange={setHeroViewMode}
+                onViewModeChange={showView}
                 section="stage"
                 runtime={frameRuntime}
               />
@@ -484,7 +526,7 @@ export function ProductDetailClient({
                   setStudioRaisedFinish(finish);
                 }}
                 viewMode={heroViewMode}
-                onViewModeChange={setHeroViewMode}
+                onViewModeChange={showView}
                 section="stage"
                 previewState={engravingState}
               />
@@ -500,7 +542,7 @@ export function ProductDetailClient({
                       }`}
                     onClick={() => {
                       setActiveImage(g.src);
-                      setHeroViewMode("photo");
+                      showView("photo");
                     }}
                     title={g.label}
                   >
@@ -516,7 +558,7 @@ export function ProductDetailClient({
           <div className="lp-pdp-buy">
             <h1 className="lp-pdp-title">{product.name}</h1>
             <div className="lp-pdp-price-row">
-              <strong className="lp-pdp-price">${unitPrice}</strong>
+              <strong className="lp-pdp-price">{formatMoney(unitPrice)}</strong>
               {product.meta && <span className="lp-pdp-meta">{product.meta}</span>}
             </div>
             <p className="lp-pdp-desc">{product.description}</p>
@@ -546,14 +588,15 @@ export function ProductDetailClient({
                         key={v.id}
                         type="button"
                         className={`lp-pdp-variant-btn${active ? " is-active" : ""}`}
-                        onClick={() => setSelectedVariantId(v.id)}
+                        aria-pressed={active}
+                        onClick={() => chooseVariant(v)}
                       >
                         <div>
                           <strong>{v.label}</strong>
                           {v.note && <small>{v.note}</small>}
                         </div>
                         <span className="lp-pdp-variant-price">
-                          ${product.basePrice + v.priceDelta}
+                          {formatMoney(basePrice + v.priceDelta)}
                         </span>
                       </button>
                     );
@@ -583,9 +626,9 @@ export function ProductDetailClient({
                   engravingNote={engravingNote}
                   dimensions={activeDimensions}
                   config={frameConfig}
-                  onChange={setFrameConfig}
+                  onChange={handleFrameChange}
                   viewMode={heroViewMode}
-                  onViewModeChange={setHeroViewMode}
+                  onViewModeChange={showView}
                   section="controls"
                   runtime={frameRuntime}
                 />
@@ -609,7 +652,7 @@ export function ProductDetailClient({
                     setStudioRaisedFinish(finish);
                   }}
                   viewMode={heroViewMode}
-                  onViewModeChange={setHeroViewMode}
+                  onViewModeChange={showView}
                   section="controls"
                   previewState={engravingState}
                 />
@@ -621,13 +664,11 @@ export function ProductDetailClient({
               <div className="lp-pdp-block-label">
                 <span>3. Engraving details</span>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <button
-                    type="button"
-                    className="lp-test-fill-btn"
-                    onClick={handleQuickFill}
-                  >
-                    Fill test pet ({TEST_PET_PRESETS[presetIdx % TEST_PET_PRESETS.length].petName})
-                  </button>
+                  {IN_DEVELOPMENT && (
+                    <button type="button" className="lp-test-fill-btn" onClick={handleQuickFill}>
+                      Fill test pet ({TEST_PET_PRESETS[presetIdx % TEST_PET_PRESETS.length].petName})
+                    </button>
+                  )}
                   {(petName || dates || engravingNote || pawMeasurement) && (
                     <button
                       type="button"
@@ -647,6 +688,7 @@ export function ProductDetailClient({
                     value={petName}
                     onChange={(e) => setPetName(e.target.value)}
                     placeholder="e.g. Biscuit, Luna, モチ, Реx..."
+                    maxLength={120}
                   />
                 </label>
                 <label className="lp-field">
@@ -656,16 +698,18 @@ export function ProductDetailClient({
                     value={dates}
                     onChange={(e) => setDates(e.target.value)}
                     placeholder="e.g. 2011 – 2026"
+                    maxLength={120}
                   />
                 </label>
               </div>
               <label className="lp-field" style={{ marginTop: 12 }}>
-                <span>Short line, quote, or print/collar note (optional)</span>
+                <span>Short line or quote to engrave (optional)</span>
                 <textarea
                   rows={2}
                   value={engravingNote}
                   onChange={(e) => setEngravingNote(e.target.value)}
-                  placeholder="e.g. Good boy. Always. — or clay print diameter / collar width"
+                  placeholder="e.g. Good boy. Always."
+                  maxLength={400}
                 />
               </label>
               <label className="lp-field" style={{ marginTop: 12 }}>
@@ -680,13 +724,13 @@ export function ProductDetailClient({
             </div>
 
             {/* 4. Optional Add-Ons */}
-            {product.addons.length > 0 && (
+            {offeredAddons.length > 0 && (
               <div className="lp-pdp-block">
                 <div className="lp-pdp-block-label">
                   <span>4. Optional add-ons</span>
                 </div>
                 <div className="lp-pdp-addons">
-                  {product.addons.map((addon) => {
+                  {offeredAddons.map((addon) => {
                     const checked = selectedAddons.includes(addon.id);
                     const imgSrc = addon.image ?? getAddonImage(addon.id);
                     return (
@@ -700,7 +744,7 @@ export function ProductDetailClient({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img decoding="async" src={imgSrc} alt="" className="lp-pdp-addon-thumb" />
                         <span className="lp-pdp-addon-name">{addon.label}</span>
-                        <strong className="lp-pdp-addon-price">+${addon.price}</strong>
+                        <strong className="lp-pdp-addon-price">+{formatMoney(addon.price)}</strong>
                       </button>
                     );
                   })}
@@ -723,7 +767,7 @@ export function ProductDetailClient({
                   <button
                     type="button"
                     aria-label="Increase quantity"
-                    onClick={() => setQty((n) => n + 1)}
+                    onClick={() => setQty((n) => Math.min(MAX_QUANTITY, n + 1))}
                   >
                     +
                   </button>
@@ -732,9 +776,14 @@ export function ProductDetailClient({
                   type="button"
                   className="btn btn-primary"
                   style={{ flex: 1 }}
-                  onClick={handleAddToBag}
+                  onClick={() => void handleAddToBag()}
+                  disabled={adding || !available || !settings.acceptingOrders}
                 >
-                  {addedFlash ? "Added to bag ✓" : `Add to bag — $${unitPrice * qty}`}
+                  {addedFlash
+                    ? "Added to bag ✓"
+                    : available
+                      ? `Add to bag — ${formatMoney(orderPrice)}`
+                      : "Not available right now"}
                 </button>
               </div>
 
@@ -742,39 +791,56 @@ export function ProductDetailClient({
                 type="button"
                 className="btn btn-ghost"
                 style={{ width: "100%", marginTop: 10 }}
-                onClick={handleBuyNow}
+                onClick={() => void handleBuyNow()}
+                disabled={adding || !available || !settings.acceptingOrders}
               >
-                Buy now &mdash; lock in with ${calculateDeposit(unitPrice * qty, "deposit").depositAmount} deposit
+                {deposit.depositAmount > 0
+                  ? `Buy now — lock in with ${formatMoney(deposit.depositAmount)} deposit`
+                  : "Buy now"}
               </button>
-              {process.env.NODE_ENV !== "production" &&
-                isModularFrame &&
-                activeDimensions?.widthMm &&
-                activeDimensions?.heightMm && (
-                  <LaserTestPanel
-                    config={frameConfig}
-                    widthMm={activeDimensions.widthMm}
-                    heightMm={activeDimensions.heightMm}
-                    clayDiscMm={activeDimensions.clayDiscMm}
-                    vialPocket={vialPocket}
-                    vialPocketOverride={vialPocketOverride}
-                    photoAperture={photoAperture}
-                    petName={petName}
-                    dates={dates}
-                    engravingNote={engravingNote}
-                    photoUrl={frameRuntime.uploadedPhotoUrl}
-                  />
-                )}
+              {!settings.acceptingOrders && (
+                <p className="lp-pdp-deposit-note" role="status">
+                  {settings.pauseMessage}
+                </p>
+              )}
+              {bagNote && (
+                <p className="lp-pdp-deposit-note" role="status">
+                  {bagNote}
+                </p>
+              )}
+              {IN_DEVELOPMENT && isModularFrame && (
+                <LaserTestPanel
+                  item={{
+                    productSlug: product.slug,
+                    personalization: words,
+                    frameConfig,
+                    frameDimensions: activeDimensions,
+                  }}
+                  measure={measure}
+                  photoUrl={frameRuntime.uploadedPhotoUrl}
+                />
+              )}
 
-              <p className="lp-pdp-deposit-note">
-                <strong>{DEPOSIT_PERCENT}% deposit (${calculateDeposit(unitPrice * qty, "deposit").depositAmount})</strong>{" "}
-                locks in your workshop spot &amp; scaled proof within 24 hours. Remaining{" "}
-                <strong>${calculateDeposit(unitPrice * qty, "deposit").balanceDue}</strong> balance due
-                only after you approve &mdash; 100% refundable before approval.
-              </p>
+              {deposit.depositAmount > 0 ? (
+                <p className="lp-pdp-deposit-note">
+                  <strong>
+                    {deposit.depositPercent}% deposit ({formatMoney(deposit.depositAmount)})
+                  </strong>{" "}
+                  holds your place in the workshop. Your scaled proof comes{" "}
+                  {settings.proofTurnaround.toLowerCase()}. The remaining{" "}
+                  <strong>{formatMoney(deposit.balanceDue)}</strong> is due only after you approve it
+                  &mdash; 100% refundable before approval.
+                </p>
+              ) : (
+                <p className="lp-pdp-deposit-note">
+                  Your scaled proof comes {settings.proofTurnaround.toLowerCase()}, and nothing is
+                  due until you approve it.
+                </p>
+              )}
 
               <div className="lp-pdp-save">
                 <SavePieceButton slug={product.slug} name={product.name} image={product.image} />
-                <span>No account, no email — it waits on this device until you are ready.</span>
+                <span>No account, no email — your design waits on this device until you are ready.</span>
               </div>
 
               <ArrivalEstimate />
@@ -865,7 +931,7 @@ export function ProductDetailClient({
                       <PawLink href={`/shop/${item.slug}`} className="lp-shop-card-title">
                         {item.name}
                       </PawLink>
-                      <span className="lp-shop-card-price">{item.priceDisplay}</span>
+                      <span className="lp-shop-card-price">{priceText(item, settings)}</span>
                     </div>
                     <PawLink
                       href={`/shop/${item.slug}`}

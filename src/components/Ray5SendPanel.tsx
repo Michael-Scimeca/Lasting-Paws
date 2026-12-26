@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MaterialPreset } from "libopenlaser/project";
 import {
   formatDuration,
@@ -8,6 +8,7 @@ import {
   materialOptions,
   planBurn,
   type BurnPlan,
+  type BurnSheet,
 } from "@/lib/ray5";
 import { customPresets, type CustomPreset } from "@/lib/ray5-presets";
 import { useRay5 } from "./useRay5";
@@ -17,6 +18,8 @@ interface Props {
   /** The same /api/admin/cutfile URL the Download SVG button uses. */
   cutFileUrl: string;
   reference: string;
+  /** The piece has raised parts, so there is a second sheet to run. */
+  hasRaised?: boolean;
   /** Set when the blank will not fit the bed — compiling is pointless and burning is unsafe. */
   blockedReason?: string | null;
   /** The customer's burn-darkness setting, 55-135, trimmed onto engrave power. */
@@ -38,6 +41,7 @@ interface Props {
 export function Ray5SendPanel({
   cutFileUrl,
   reference,
+  hasRaised = false,
   blockedReason,
   engraveDarknessPercent,
 }: Props) {
@@ -49,6 +53,8 @@ export function Ray5SendPanel({
   const [saved, setSaved] = useState<CustomPreset[]>([]);
   const [engraveId, setEngraveId] = useState<string>("");
   const [cutId, setCutId] = useState<string>("");
+  const [picked, setSheet] = useState<BurnSheet>("board");
+  const sheet: BurnSheet = hasRaised ? picked : "board";
   const [busy, setBusy] = useState<null | "compiling" | "framing" | "burning">(null);
 
   useEffect(() => {
@@ -63,6 +69,14 @@ export function Ray5SendPanel({
     };
   }, []);
 
+  /* A compiled job is the design and the settings as they were at that moment.
+   * Change either and it describes a piece nobody asked for, so it is thrown
+   * away rather than left there with a live Burn button. */
+  const inputs = [cutFileUrl, engraveId, cutId, sheet, engraveDarknessPercent ?? ""].join("|");
+  const latest = useRef(inputs);
+  latest.current = inputs;
+  useEffect(() => setBurn(null), [inputs]);
+
   const compile = useCallback(async () => {
     setBusy("compiling");
     ray5.setError(null);
@@ -70,18 +84,20 @@ export function Ray5SendPanel({
       const next = await planBurn({
         cutFileUrl,
         reference,
+        sheet,
         engravePresetId: engraveId || undefined,
         cutPresetId: cutId || undefined,
         engraveDarknessPercent,
       });
-      setBurn(next);
+      // The settings may have moved while this was compiling.
+      if (latest.current === inputs) setBurn(next);
     } catch (e) {
       setBurn(null);
       ray5.setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(null);
     }
-  }, [cutFileUrl, reference, engraveId, cutId, engraveDarknessPercent, ray5]);
+  }, [cutFileUrl, reference, sheet, engraveId, cutId, engraveDarknessPercent, inputs, ray5]);
 
   const runFrame = useCallback(async () => {
     if (!burn) return;
@@ -119,6 +135,18 @@ export function Ray5SendPanel({
   return (
     <div className="lp-ray5">
       <Ray5MachineStatus ray5={ray5} title="Send to the Ray5" />
+
+      {hasRaised && (
+        <div className="lp-cut-row">
+          <label>
+            <span>What is on the bed</span>
+            <select value={sheet} onChange={(e) => setSheet(e.target.value as BurnSheet)}>
+              <option value="board">1 · The board (engrave, score and cut)</option>
+              <option value="raised">2 · 1/8″ sheet for the raised pieces</option>
+            </select>
+          </label>
+        </div>
+      )}
 
       {presets && (
         <div className="lp-cut-row">

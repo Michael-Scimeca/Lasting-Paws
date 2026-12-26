@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { engravableNote } from "@/lib/engravingText";
-import { collarSlotsMm } from "@/data/collarSlots";
-import { cutFileReadiness, type PieceFeatures } from "@/lib/cutFileReadiness";
+import { useEffect, useMemo, useState } from "react";
+import type { AdminOrderItem } from "@/lib/admin/store";
+import { cutFileReadiness } from "@/lib/cutFileReadiness";
+import { cutFileNotes } from "@/lib/cutFileShapes";
+import { cutJobBoard, cutJobDiscMm, cutJobPieces, cutQueryForItem } from "@/lib/cutJob";
 import { buildHandoffNote } from "@/lib/handoffNote";
 import { svgToLightburn } from "@/lib/lightburnExport";
 import { downloadFromUrl, downloadText } from "@/lib/svgExport";
@@ -16,134 +17,49 @@ import {
 } from "./EngravingSymbols";
 import { Ray5SendPanel } from "./Ray5SendPanel";
 
-/** Finished sizes in millimetres, so the file imports at 1:1 in LightBurn. */
+/** Common blanks, for the times a piece is cut on a different board. */
 const SIZE_PRESETS: { id: string; label: string; w: number; h: number }[] = [
-  { id: "8x10", label: '8 × 10″ case', w: 203, h: 254 },
-  { id: "10x12", label: '10 × 12″ case', w: 254, h: 305 },
-  { id: "6x8", label: '6 × 8″ board', w: 152, h: 203 },
-  { id: "5x7", label: '5 × 7″ slate', w: 127, h: 178 },
-  { id: "12x14", label: '12 × 14″ clinic plaque', w: 305, h: 356 },
-  { id: "tag", label: "1.25″ round tag", w: 32, h: 32 },
+  { id: "8x10", label: "8 × 10″", w: 203, h: 254 },
+  { id: "10x8", label: "10 × 8″", w: 254, h: 203 },
+  { id: "10x12", label: "10 × 12″", w: 254, h: 305 },
+  { id: "6x8", label: "6 × 8″", w: 152, h: 203 },
+  { id: "5x7", label: "5 × 7″", w: 127, h: 178 },
+  { id: "9x9", label: "9 × 9″", w: 229, h: 229 },
+  { id: "12x14", label: "12 × 14″", w: 305, h: 356 },
 ];
 
 const BED_MM = 400;
+const AS_ORDERED = "ordered";
 
 interface Props {
   reference: string;
-  petName: string;
-  dates?: string;
-  line?: string;
-  pawMeasurement?: string;
-  productSlug?: string;
-  variantLabel?: string;
   /**
-   * The customer's own arrangement, in cut-file form, if they moved anything.
-   * Passed straight through: it was validated when it was built and is
-   * validated again at the endpoint before a single line is cut.
+   * The order line itself. Everything the file needs is read from it by the
+   * same builder the build sheet uses, so the two cannot describe different
+   * pieces.
    */
-  layout?: string;
-  /** "raised" switches the name onto the appliqué layer. */
-  letteringStyle?: string;
-  /** Engraved size of the symbol in mm, as chosen on the product page. */
-  symbolMm?: number;
-  /** "raised" puts the symbol on the appliqué layer. */
-  symbolStyle?: string;
-  /** Fur vial pocket as "24x52" in mm, so the recess matches the bottle sold. */
-  vialPocket?: string;
-  /** Photo aperture as "58x56" in mm, when the piece has a window. */
-  photoAperture?: string;
-  /**
-   * What the finished piece is made of, from the order.
-   *
-   * Used twice: the collar slots are measured for whichever blank is selected
-   * here (sent as fixed numbers, exporting a 6x8 from an 8x10 order would put
-   * a slot through the edge), and the export is checked against this list so
-   * a file that is short of a whole feature cannot leave quietly.
-   */
-  pieceHas?: PieceFeatures;
+  item: AdminOrderItem;
   /** Measured strap thickness from the workshop settings, mm. */
   strapThicknessMm?: number;
-  /**
-   * The customer's burn-darkness setting, 55-135. Does not change the cut file,
-   * which carries geometry only, so it rides to the burn planner instead.
-   */
-  burnDarkness?: number;
-  /**
-   * The blank the order was actually placed for. Used to pick the size above,
-   * and to say so when the operator exports a different one.
-   */
-  blankMm?: { widthMm: number; heightMm: number };
   /** Set while the engraving has not been proofed; holds the Burn button. */
   gateReason?: string | null;
 }
 
-/** Pulls "3.75 inch" or "95 mm" out of whatever the customer typed. */
-function parseDiscMm(raw?: string): number | undefined {
-  if (!raw) return undefined;
-  const mm = raw.match(/([\d.]+)\s*mm/i);
-  if (mm) return Math.round(Number(mm[1]));
-  const inch = raw.match(/([\d.]+)\s*(?:in|inch|"|″)/i);
-  if (inch) return Math.round(Number(inch[1]) * 25.4);
-  const bare = raw.match(/([\d.]+)/);
-  if (bare) {
-    const n = Number(bare[1]);
-    // A bare number under 10 is almost certainly inches.
-    return Math.round(n < 10 ? n * 25.4 : n);
-  }
-  return undefined;
-}
+export function CutFileButton({ reference, item, strapThicknessMm, gateReason }: Props) {
+  const orderedFont = (item.frameConfig?.fontId ?? item.studioConfig?.fontId ?? "garamond") as EngravingFontId;
+  const orderedSymbol = (item.frameConfig?.symbolId ?? item.studioConfig?.symbolId ?? "none") as EngravingSymbolId;
+  const orderedDisc = String(cutJobDiscMm(item) ?? "");
 
-/** Guesses the blank from the variant label, so the usual case is one click. */
-/**
- * The blank this order was placed for.
- *
- * Measurements first, the label only as a fallback. Reading the size out of a
- * label meant matching on the strings somebody happened to write: there was no
- * case for the 12 x 14in clinic plaque, so a 305 x 356 mm order fell through to
- * the 8 x 10 default and offered to cut it at 203 x 254 with nobody having
- * touched anything. Millimetres cannot fall through.
- */
-function orderedPreset(variantLabel?: string, blankMm?: { widthMm: number; heightMm: number }): string {
-  if (blankMm && blankMm.widthMm > 0 && blankMm.heightMm > 0) {
-    const exact = SIZE_PRESETS.find(
-      (p) => Math.abs(p.w - blankMm.widthMm) <= 1 && Math.abs(p.h - blankMm.heightMm) <= 1
-    );
-    if (exact) return exact.id;
-  }
-  const v = (variantLabel ?? "").toLowerCase();
-  if (v.includes("10×12") || v.includes("10x12")) return "10x12";
-  if (v.includes("12×14") || v.includes("12x14") || v.includes("clinic")) return "12x14";
-  if (v.includes("6×8") || v.includes("6x8")) return "6x8";
-  if (v.includes("5×7") || v.includes("5x7")) return "5x7";
-  if (v.includes("round") || v.includes("tag")) return "tag";
-  return "8x10";
-}
-
-export function CutFileButton({
-  reference,
-  petName,
-  dates,
-  line,
-  pawMeasurement,
-  variantLabel,
-  layout,
-  letteringStyle,
-  symbolMm,
-  symbolStyle,
-  vialPocket,
-  photoAperture,
-  pieceHas,
-  strapThicknessMm,
-  burnDarkness,
-  blankMm,
-  gateReason,
-}: Props) {
   const [open, setOpen] = useState(false);
-  const ordered = orderedPreset(variantLabel, blankMm);
-  const [presetId, setPresetId] = useState(ordered);
-  const [fontId, setFontId] = useState<EngravingFontId>("garamond");
-  const [disc, setDisc] = useState<string>(() => String(parseDiscMm(pawMeasurement) ?? ""));
-  const [symbolId, setSymbolId] = useState<EngravingSymbolId>("paw");
+  const [presetId, setPresetId] = useState(AS_ORDERED);
+  const [fontId, setFontId] = useState<EngravingFontId>(orderedFont);
+  const [disc, setDisc] = useState<string>(orderedDisc);
+  const [symbolId, setSymbolId] = useState<EngravingSymbolId>(orderedSymbol);
+  /* A re-made build changes what was ordered, so the choices here follow it. */
+  useEffect(() => setFontId(orderedFont), [orderedFont]);
+  useEffect(() => setSymbolId(orderedSymbol), [orderedSymbol]);
+  useEffect(() => setDisc(orderedDisc), [orderedDisc]);
+
   /* Kerf is a property of this beam on this stock, not of the order, so it is
    * remembered across orders rather than re-typed for every piece. */
   const [kerf, setKerf] = useState<string>(() => {
@@ -152,42 +68,46 @@ export function CutFileButton({
   });
   const kerfMm = Math.min(1, Math.max(0, Number(kerf) || 0));
 
-  const preset = SIZE_PRESETS.find((p) => p.id === presetId) ?? SIZE_PRESETS[0];
+  const board = useMemo(() => cutJobBoard(item), [item]);
+  const pieces = useMemo(() => cutJobPieces(item), [item]);
+  const sizeKnown = Boolean(item.frameDimensions?.widthMm && item.frameDimensions?.heightMm);
+  const chosen = SIZE_PRESETS.find((p) => p.id === presetId);
+  const preset = useMemo(
+    () => (chosen ? { w: chosen.w, h: chosen.h } : { w: board.widthMm, h: board.heightMm }),
+    [chosen, board]
+  );
   const discMm = Number(disc) || 0;
 
   const tooBig = preset.w > BED_MM || preset.h > BED_MM;
   const discTooBig = discMm > 0 && discMm > Math.min(preset.w, preset.h) - 20;
 
-  const href = useMemo(() => {
-    const p = new URLSearchParams({
-      ref: reference,
-      pet: petName,
-      font: fontId,
-      w: String(preset.w),
-      h: String(preset.h),
-    });
-    if (dates) p.set("dates", dates);
-    const note = engravableNote(line);
-    if (note) p.set("line", note);
-    if (discMm > 0) p.set("disc", String(discMm));
-    if (symbolId && symbolId !== "none") p.set("symbol", symbolId);
-    if (layout) p.set("layout", layout);
-    if (letteringStyle === "raised") p.set("style", "raised");
-    if (symbolMm && symbolMm > 0) p.set("symbolMm", String(symbolMm));
-    if (symbolStyle === "raised") p.set("symStyle", "raised");
-    if (vialPocket) p.set("vial", vialPocket);
-    if (photoAperture) p.set("photo", photoAperture);
-    if (pieceHas?.collar) {
-      const slots = collarSlotsMm(preset.w, undefined, strapThicknessMm);
-      p.set("collar", `${slots.wMm},${slots.hMm},${slots.spanMm}`);
-    }
-    if (kerfMm > 0) p.set("kerf", String(kerfMm));
-    return `/api/admin/cutfile?${p.toString()}`;
-  }, [
-    reference, petName, dates, line, fontId, preset, discMm, symbolId,
-    layout, letteringStyle, symbolMm, symbolStyle, vialPocket, photoAperture, kerfMm,
-    pieceHas, strapThicknessMm,
-  ]);
+  const href = useMemo(
+    () =>
+      `/api/admin/cutfile?${cutQueryForItem(reference, item, {
+        strapThicknessMm,
+        kerfMm,
+        sizeMm: { widthMm: preset.w, heightMm: preset.h },
+        fontId,
+        // Only a real change is an override: a symbol the customer switched
+        // off with the rest of the lettering has to stay off.
+        ...(symbolId !== orderedSymbol ? { symbolId } : {}),
+        discMm,
+      })}`,
+    [reference, item, strapThicknessMm, kerfMm, preset, fontId, symbolId, orderedSymbol, discMm]
+  );
+
+  /* What the file itself says it could not hold: a photo to burn by hand, a
+   * letter no font has. Asked of the file, because only the file knows. */
+  const [notes, setNotes] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    const stop = new AbortController();
+    fetch(href, { cache: "no-store", signal: stop.signal })
+      .then((r) => (r.ok ? r.text() : ""))
+      .then((svg) => setNotes(cutFileNotes(svg)))
+      .catch(() => {});
+    return () => stop.abort();
+  }, [open, href]);
 
   const [packing, setPacking] = useState<string | null>(null);
   /* A failed hand-off has to say so. Silently handing back nothing looks
@@ -202,12 +122,12 @@ export function CutFileButton({
   const readiness = useMemo(
     () =>
       cutFileReadiness(
-        pieceHas,
+        pieces,
         new URLSearchParams(href.split("?")[1] ?? ""),
         { widthMm: preset.w, heightMm: preset.h },
-        blankMm
+        sizeKnown ? board : undefined
       ),
-    [pieceHas, href, preset, blankMm]
+    [pieces, href, preset, board, sizeKnown]
   );
 
   if (!open) {
@@ -224,7 +144,10 @@ export function CutFileButton({
         <label>
           <span>Blank</span>
           <select value={presetId} onChange={(e) => setPresetId(e.target.value)}>
-            {SIZE_PRESETS.map((p) => (
+            <option value={AS_ORDERED}>
+              {sizeKnown ? "As ordered" : "Size not on the order"} — {board.widthMm}×{board.heightMm} mm
+            </option>
+            {SIZE_PRESETS.filter((p) => p.w !== board.widthMm || p.h !== board.heightMm).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label} — {p.w}×{p.h} mm
               </option>
@@ -308,12 +231,25 @@ export function CutFileButton({
         </p>
       )}
 
-      {presetId !== ordered && (
+      {readiness.blankNote && (
         <p className="lp-cut-warn">
-          This order was placed for the{" "}
-          {SIZE_PRESETS.find((p) => p.id === ordered)?.label ?? "ordered"} blank. You are
-          exporting a {preset.label} — the build sheet below still describes the blank that
-          was ordered, so the two do not agree.
+          {readiness.blankNote} The pieces are laid out again for this size, and the build
+          sheet below still describes the board that was ordered.
+        </p>
+      )}
+      {!sizeKnown && (
+        <p className="lp-cut-warn">
+          This order does not say how big the board is. Pick the size before you cut.
+        </p>
+      )}
+      {notes.map((n) => (
+        <p key={n} className="lp-cut-warn">
+          Not in this file: {n}
+        </p>
+      ))}
+      {pieces.furBox && (
+        <p className="lp-cut-note">
+          The fur goes in the twine-tied wooden box, which is glued on. No pocket is cut for it.
         </p>
       )}
       {tooBig && (
@@ -451,8 +387,9 @@ export function CutFileButton({
                   widthMm: preset.w,
                   heightMm: preset.h,
                   kerfMm: 0,
-                  piece: pieceHas,
-                  materialNote: variantLabel,
+                  piece: pieces,
+                  materialNote: item.variantLabel,
+                  notInFile: notes,
                 }),
                 `${base}-README.txt`
               );
@@ -486,8 +423,9 @@ export function CutFileButton({
       <Ray5SendPanel
         cutFileUrl={href}
         reference={reference}
-        engraveDarknessPercent={burnDarkness}
-blockedReason={
+        hasRaised={/(?:^|&)(?:style|subStyle|symStyle)=raised/.test(href.split("?")[1] ?? "")}
+        engraveDarknessPercent={item.frameConfig?.burnDarkness ?? item.studioConfig?.burnDarkness}
+        blockedReason={
           tooBig
             ? `${preset.w}\u00d7${preset.h} mm will not fit the Ray5's 400\u00d7400 mm bed.`
             : (gateReason ?? null)

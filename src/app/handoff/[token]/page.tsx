@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { buildCutFileSvg } from "@/lib/cutfile";
+import { cutFileNotes } from "@/lib/cutFileShapes";
 import { specFromQuery } from "@/lib/cutFileQuery";
 import { readHandoffToken } from "@/lib/handoffLink";
 import { buildHandoffNote } from "@/lib/handoffNote";
@@ -40,6 +41,7 @@ export default async function HandoffPage({
       photo: Boolean(spec.photoApertureMm),
       collar: Boolean(spec.collarSlotMm),
     },
+    notInFile: cutFileNotes(svg),
   });
 
   const expires = new Date(payload.exp * 1000).toLocaleDateString("en-US", {

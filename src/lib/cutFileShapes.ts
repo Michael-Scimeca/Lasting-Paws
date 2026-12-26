@@ -26,6 +26,30 @@ import { CUT_LAYERS, type CutLayerRole } from "./cutLayers";
  * each discovering the file's shape separately.
  */
 
+/**
+ * What the file says it could not include: a photo burned by hand, a letter no
+ * font has. Written into the header by buildCutFileSvg so it travels with the
+ * file, and read back here so the bench sees it without opening the SVG.
+ */
+export function cutFileNotes(svgText: string): string[] {
+  const header = /<!--([\s\S]*?)-->/.exec(svgText)?.[1] ?? "";
+  return [...header.matchAll(/NOT IN THIS FILE: (.+)/g)].map((m) => m[1].trim());
+}
+
+/** What each operation in a cut file is, in the words the bench uses. */
+export const CUT_OP_LABEL: Record<string, string> = {
+  clay: "Clay paw recess",
+  vial: "Fur vial pocket",
+  photo: "Photo window",
+  collar: "Collar slot",
+  symbol: "Symbol",
+  name: "Name",
+  "name-guide": "Glue guide for the name",
+  sub: "Dates and quote",
+  "sub-guide": "Glue guide for the dates",
+  outline: "Board outline",
+};
+
 const SHAPE_TAGS = new Set(["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"]);
 const CONTAINER_TAGS = new Set(["g", "svg", "a"]);
 

@@ -69,11 +69,36 @@ export async function loadBagPhoto(photo: BagPhoto): Promise<File | null> {
   }
 }
 
-/** Drops every photo no longer in the bag. */
+const DRAFT = "design:";
+
+/** The photo in the design being worked on for a product, or null to forget it. */
+export async function keepDraftPhoto(slug: string, file: File | null): Promise<void> {
+  try {
+    await run("readwrite", (s) => (file ? s.put(file, DRAFT + slug) : s.delete(DRAFT + slug)));
+  } catch {
+    // Private window: the design comes back without its photo.
+  }
+}
+
+export async function loadDraftPhoto(slug: string): Promise<File | null> {
+  try {
+    const file = await run<File | Blob | undefined>("readonly", (s) => s.get(DRAFT + slug));
+    if (!file) return null;
+    return file instanceof File ? file : new File([file], "photo.jpg", { type: file.type });
+  } catch {
+    return null;
+  }
+}
+
+/** Drops every photo no longer in the bag. Designs in progress keep theirs. */
 export async function pruneBagPhotos(keepIds: string[]): Promise<void> {
   try {
     const keys = await run<IDBValidKey[]>("readonly", (s) => s.getAllKeys());
-    for (const k of keys) if (!keepIds.includes(String(k))) await run("readwrite", (s) => s.delete(k));
+    for (const key of keys) {
+      const k = String(key);
+      if (keepIds.includes(k) || k.startsWith(DRAFT)) continue;
+      await run("readwrite", (s) => s.delete(k));
+    }
   } catch {
     // Nothing kept, or nothing reachable. Either way there is nothing to drop.
   }

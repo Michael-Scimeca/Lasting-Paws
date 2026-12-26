@@ -1,23 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import type { ModularFrameConfig } from "./ModularFrameBuilder";
-import type { PhysicalDimensions } from "@/lib/dimensions";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { AdminOrderItem } from "@/lib/admin/store";
+import { cutJobBoard, cutJobDiscMm, cutJobPieces, cutQueryForItem } from "@/lib/cutJob";
+import { engravedPhotoSizeMm } from "@/lib/handArt";
 import { CUT_LAYERS } from "@/lib/cutLayers";
-import { getFurVial, vialPocketMm } from "@/data/furVials";
+import { DEFAULT_FUR_VIAL_ID, getFurVial, vialPocketMm } from "@/data/furVials";
 import { ENGRAVING_FONTS } from "@/data/engraving-fonts";
 import { buildBenchSheet } from "@/lib/printSheet";
 import { CutLayerView } from "./CutLayerView";
 import { CutProofComposite } from "./CutProofComposite";
 import { ProofLayers } from "./ProofLayers";
-import type { CutOp } from "@/lib/cutFileShapes";
+import { CUT_OP_LABEL, cutFileNotes, type CutOp } from "@/lib/cutFileShapes";
 import { LAYER_DISPLAY, RUN_ORDER, type CutLayerRole } from "@/lib/cutLayers";
 
 interface Props {
-  /** The query string the cut-file endpoint is called with, minus the leading ?. */
-  cutFileQuery: string;
-  config?: ModularFrameConfig;
-  dimensions?: PhysicalDimensions;
+  reference: string;
+  /** The order line. The cut file is built from it, and so is this sheet. */
+  item: AdminOrderItem;
+  /** Measured strap thickness from the workshop settings, mm. */
+  strapThicknessMm?: number;
   /**
    * Reports whether the engraving has been proofed, so the page can hold the
    * Burn button until it has. Reported rather than enforced here: this
@@ -62,11 +64,18 @@ const LAYER_LABEL: Record<CutOp["layer"], string> = {
  * from numbers that were never true.
  */
 export function WorkshopBuildSheet({
-  cutFileQuery,
-  config,
-  dimensions,
+  reference,
+  item,
+  strapThicknessMm,
   onProofChange,
 }: Props) {
+  const config = item.frameConfig;
+  const design = config ?? item.studioConfig;
+  const dimensions = item.frameDimensions;
+  const cutFileQuery = useMemo(
+    () => cutQueryForItem(reference, item, { strapThicknessMm }),
+    [reference, item, strapThicknessMm]
+  );
   const [ops, setOps] = useState<CutOp[] | null>(null);
   /** The cut file itself, kept so each layer can be drawn on its own. */
   const [svgText, setSvgText] = useState<string | null>(null);
@@ -123,30 +132,17 @@ export function WorkshopBuildSheet({
           );
         };
 
-        const nameFor = (el: Element, layer: CutOp["layer"], i: number): string => {
-          const tag = el.tagName.toLowerCase();
-          if (tag === "circle") return "Clay paw recess";
-          if (tag === "rect") {
-            const w = Number(el.getAttribute("width")) || 0;
-            const h = Number(el.getAttribute("height")) || 0;
-            if (Math.abs(w - widthMm) < 1 && Math.abs(h - heightMm) < 1) return "Blank outline";
-            /* A collar slot is tall and narrow like a vial pocket but far
-             * smaller — a strap's thickness across and its width along. Named
-             * before the vial so the pair at the foot of the board do not come
-             * off the sheet as two fur vials. */
-            if (w < 10 && h < 30) return "Collar slot";
-            return h > w ? "Fur vial pocket" : "Photo aperture";
-          }
-          if (tag === "g") return "Symbol";
-          if (layer === "applique") return "Raised lettering";
-          return i === 0 ? "Lettering" : "Lettering (line)";
-        };
+        /* The file says what every shape is. Guessing from its proportions
+         * called a round board a clay recess and a square photo a vial. */
+        const nameFor = (el: Element, layer: CutOp["layer"]): string =>
+          CUT_OP_LABEL[el.getAttribute("data-op") ?? ""] ??
+          (layer === "applique" ? "Raised lettering" : "Lettering");
 
         const targets = [...svg.querySelectorAll("circle, rect, path, g")].filter(
           (el) => !(el.tagName.toLowerCase() === "path" && el.closest("g"))
         );
         const rootCtm = svg.getScreenCTM();
-        targets.forEach((el, i) => {
+        targets.forEach((el) => {
           const g = el as SVGGraphicsElement;
           let box: DOMRect;
           try {
@@ -185,7 +181,7 @@ export function WorkshopBuildSheet({
 
           const layer = colourOf(el);
           found.push({
-            label: nameFor(el, layer, i),
+            label: nameFor(el, layer),
             layer,
             xMm: x,
             yMm: y,
@@ -221,64 +217,84 @@ export function WorkshopBuildSheet({
     setError(null);
   }, [cutFileQuery]);
 
-  const vial = config?.showVial ? getFurVial(config.vialSizeId) : null;
-  const pocket = vial ? vialPocketMm(vial) : null;
-  const font = ENGRAVING_FONTS.find((f) => f.id === config?.fontId);
+  const has = cutJobPieces(item);
+  const board = cutJobBoard(item);
+  const discMm = cutJobDiscMm(item);
+  const font = ENGRAVING_FONTS.find((f) => f.id === design?.fontId);
+  const notes = svgText ? cutFileNotes(svgText) : [];
 
   const spec: Array<[string, string]> = [];
-  if (dimensions) {
-    spec.push(["Blank", `${dimensions.imperialLabel} · ${dimensions.widthMm} × ${dimensions.heightMm} mm`]);
-  }
+  spec.push([
+    "Blank",
+    dimensions
+      ? `${dimensions.imperialLabel} · ${dimensions.widthMm} × ${dimensions.heightMm} mm`
+      : "not recorded on this order, so 203 × 254 mm is assumed",
+  ]);
+  if (item.variantLabel) spec.push(["Option", item.variantLabel]);
   if (config) {
     spec.push(["Outer moulding", config.frameWood]);
     spec.push(["Backer board", config.backerWood]);
+  } else if (item.studioConfig?.materialLabel) {
+    spec.push(["Material", item.studioConfig.materialLabel]);
+  }
+  if (config) {
     const pieces = [
-      config.showClay && "clay paw recess",
-      config.showVial && "fur vial pocket",
-      config.showPhoto && "photo aperture",
-      config.showCollar && "collar slots",
+      has.clay && `clay paw recess${discMm ? ` ⌀ ${discMm} mm` : ""}`,
+      has.engravedPaw && "paw print engraved from the customer's ink print",
+      has.vial && "fur vial pocket",
+      has.furBox && "twine-tied fur box, glued on (no pocket)",
+      has.photo && "photo window",
+      has.engravedPhoto && "photo engraved into the backer (no window)",
+      has.collar && "collar slots",
     ].filter(Boolean) as string[];
     spec.push(["Pieces", pieces.length ? pieces.join(", ") : "lettering only"]);
-    if (config.showPhoto) {
-      spec.push(
-        config.photoFinish === "engraved"
-          ? ["Photo", `laser-engraved into backer · ${config.photoFrameStyle} · dither (Jarvis)`]
-          : ["Photo frame", `${config.photoFrameStyle} · ${config.photoFrameFinish}`]
-      );
-    }
-    if (config.showCollar) spec.push(["Collar", config.collarStyle]);
-    if (pocket) {
+    if (has.engravedPhoto) {
+      const size = engravedPhotoSizeMm(config.photoFrameStyle);
       spec.push([
-        "Fur vial",
-        `${vial?.label ?? config.vialSizeId} · pocket ${pocket.widthMm} × ${pocket.heightMm} mm`,
+        "Photo",
+        `laser-engraved, ${config.photoFrameStyle}, ${Math.round(size.w)} × ${Math.round(size.h)} mm · dither (Jarvis)`,
       ]);
+    } else if (has.photo) {
+      spec.push(["Photo frame", `${config.photoFrameStyle} · ${config.photoFrameFinish}`]);
     }
-    spec.push(["Lettering font", font?.label ?? config.fontId]);
+    if (has.collar) spec.push(["Collar", config.collarStyle]);
+    if (has.vial) {
+      const vial = getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID);
+      const pocket = vialPocketMm(vial);
+      spec.push(["Fur vial", `${vial.label} · pocket ${pocket.widthMm} × ${pocket.heightMm} mm`]);
+    }
+  }
+  if (design) {
+    const raised = `raised appliqué · ${design.raisedFinish}`;
+    const name = item.personalization?.petName?.trim();
+    const showName = !config || (config.showText && config.showName !== false);
+    const showSub = !config || (config.showText && config.showSub !== false);
+    spec.push(["Lettering font", font?.label ?? design.fontId]);
     spec.push([
       "Name",
-      config.letteringStyle === "raised"
-        ? `raised appliqué · ${config.raisedFinish}`
-        : "engraved",
+      !name ? "none given" : !showName ? "switched off by the customer" : design.letteringStyle === "raised" ? raised : "engraved",
     ]);
-    spec.push([
-      "Quote & dates",
-      config.subLetteringStyle === "raised"
-        ? `raised appliqué · ${config.raisedFinish}`
-        : "engraved",
-    ]);
-    if (config.symbolId && config.symbolId !== "none") {
+    if (item.personalization?.dates || item.personalization?.engravingNote) {
+      spec.push([
+        "Quote & dates",
+        !showSub ? "switched off by the customer" : config?.subLetteringStyle === "raised" ? raised : "engraved",
+      ]);
+    }
+    if (design.symbolId && design.symbolId !== "none" && (!config || config.showText)) {
       spec.push([
         "Symbol",
-        `${config.symbolId} · ${config.symbolScale}% · ${
-          config.symbolStyle === "raised" ? "raised appliqué" : "engraved"
+        `${design.symbolId} · ${design.symbolScale}% · ${
+          config?.symbolStyle === "raised" ? raised : "engraved"
         }`,
       ]);
     }
-    spec.push(["Arrangement", config.layoutTouched ? "customer's own" : "automatic"]);
-    if (config.burnDarkness && config.burnDarkness !== 100) {
+    if (config) {
+      spec.push(["Arrangement", config.layoutTouched ? "customer's own" : "automatic"]);
+    }
+    if (design.burnDarkness && design.burnDarkness !== 100) {
       spec.push([
         "Burn darkness",
-        `${config.burnDarkness}% \u2014 trimmed onto engrave power when the job is compiled`,
+        `${design.burnDarkness}% \u2014 trimmed onto engrave power when the job is compiled`,
       ]);
     }
   }
@@ -322,8 +338,8 @@ export function WorkshopBuildSheet({
         spec,
         ops,
         svg: svgText,
-        widthMm: qNum("w", dimensions?.widthMm ?? 203),
-        heightMm: qNum("h", dimensions?.heightMm ?? 254),
+        widthMm: qNum("w", 203),
+        heightMm: qNum("h", 254),
       });
       /* An iframe rather than a pop-up window. The obvious version opens a tab
        * and prints that, and it works right up until the browser's pop-up
@@ -371,14 +387,14 @@ export function WorkshopBuildSheet({
     } finally {
       setPrinting(false);
     }
-  }, [cutFileQuery, ops, spec, dimensions]);
+  }, [cutFileQuery, ops, spec]);
 
   /* What the file will burn as words, to read the drawing against. A glyph the
    * font could not supply, or a name that came out mirrored, both look like a
    * name until someone compares them letter by letter. */
   const q = new URLSearchParams(cutFileQuery);
   const proofItems = [
-    { key: "pet", label: "Name", value: q.get("pet") ?? "" },
+    { key: "pet", label: "Name", value: q.has("noname") ? "" : (q.get("pet") ?? "") },
     { key: "dates", label: "Dates", value: q.get("dates") ?? "" },
     { key: "line", label: "Quote", value: q.get("line") ?? "" },
   ].filter((i) => i.value.trim().length > 0);
@@ -428,6 +444,11 @@ export function WorkshopBuildSheet({
       )}
 
       {error && <p className="lp-admin-buildsheet-error">{error}</p>}
+      {notes.map((n) => (
+        <p key={n} className="lp-admin-buildsheet-error">
+          Not in the cut file: {n}
+        </p>
+      ))}
 
       {ops && ops.length > 0 && (
         <>
@@ -478,8 +499,8 @@ export function WorkshopBuildSheet({
               (proofView === "layers" ? (
                 <ProofLayers
                   svgText={svgText}
-                  widthMm={dimensions?.widthMm ?? 203}
-                  heightMm={dimensions?.heightMm ?? 254}
+                  widthMm={board.widthMm}
+                  heightMm={board.heightMm}
                   reference={q.get("ref") ?? "proof"}
                   wood={config?.backerWood}
                   frameWood={config?.frameWood}
@@ -490,8 +511,8 @@ export function WorkshopBuildSheet({
               ) : (
                 <CutProofComposite
                   svgText={svgText}
-                  widthMm={dimensions?.widthMm ?? 203}
-                  heightMm={dimensions?.heightMm ?? 254}
+                  widthMm={board.widthMm}
+                  heightMm={board.heightMm}
                   wood={config?.backerWood}
                   mode={proofView === "wood" ? "wood" : "plan"}
                   boxPx={520}
@@ -589,8 +610,8 @@ export function WorkshopBuildSheet({
                       <CutLayerView
                         svgText={svgText}
                         layer={layer}
-                        widthMm={dimensions?.widthMm ?? 203}
-                        heightMm={dimensions?.heightMm ?? 254}
+                        widthMm={board.widthMm}
+                        heightMm={board.heightMm}
                         boxPx={layer === "engrave" ? 300 : 170}
                       />
                       <figcaption>

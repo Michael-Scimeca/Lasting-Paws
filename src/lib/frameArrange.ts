@@ -46,6 +46,25 @@ export type LayoutMm = Record<
   }
 >;
 
+/** A line-broken block of lettering, centred on its own middle. */
+export interface PlacedText {
+  xMm: number;
+  yMm: number;
+  /** The words as the preview broke them. */
+  lines: string[];
+}
+
+/** Every piece as the preview drew it: centres, mm from the bottom-left. */
+export interface PlacedMm {
+  clay?: { xMm: number; yMm: number };
+  vial?: { xMm: number; yMm: number };
+  photo?: { xMm: number; yMm: number };
+  symbol?: { xMm: number; yMm: number };
+  collar?: { xMm: number; yMm: number };
+  name?: PlacedText;
+  sub?: PlacedText;
+}
+
 export type ArrangeId = "clay" | "vial" | "photo" | "collar" | "text" | "symbol" | "name" | "sub";
 
 /**

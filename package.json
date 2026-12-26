@@ -17,6 +17,7 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "browser-image-compression": "^2.0.2",
+    "clipper2-ts": "2.0.1-18",
     "heic-to": "^1.6.7",
     "libopenlaser": "^0.2.1",
     "next": "^15.3.0",

@@ -11,6 +11,7 @@ import {
   roundMm,
   type ArrangeId,
   type LayoutMm,
+  type PlacedMm,
 } from "@/lib/frameArrange";
 import { innerArea } from "@/lib/keepsakeLayout";
 
@@ -43,6 +44,50 @@ interface Options {
    */
   cutSizes?: Partial<Record<ArrangeId, { wMm: number; hMm: number }>>;
   onLayoutChange: (next: LayoutMm | undefined, touched?: boolean) => void;
+}
+
+/**
+ * The lines a block of lettering was broken into, and the box round them.
+ *
+ * Read character by character off the laid-out text, because the browser never
+ * says where it wrapped. Raised lettering holds its words twice, once as the
+ * shadow; the last run of text is the face.
+ */
+function measureLines(el: HTMLElement): { lines: string[]; rect: DOMRect } | null {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let text: Text | null = null;
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.parentElement?.closest("button") || !node.data.trim()) continue;
+    text = node;
+  }
+  if (!text) return null;
+
+  const range = document.createRange();
+  const lines: string[] = [];
+  let line = "";
+  let bottom = -Infinity;
+  let at = 0;
+  for (const ch of text.data) {
+    range.setStart(text, at);
+    range.setEnd(text, at + ch.length);
+    at += ch.length;
+    const r = range.getClientRects()[0];
+    // A character that starts below the middle of the last one is a new line.
+    if (r && r.height > 0 && r.top + r.height / 2 > bottom) {
+      if (line.trim()) lines.push(line.trim());
+      line = "";
+      bottom = r.bottom;
+    }
+    line += ch;
+  }
+  if (line.trim()) lines.push(line.trim());
+
+  range.selectNodeContents(text);
+  const rect = range.getBoundingClientRect();
+  return lines.length > 0 && rect.width > 0 && rect.height > 0
+    ? { lines: lines.map((l) => l.replace(/\u2060/g, "")), rect }
+    : null;
 }
 
 /**
@@ -1067,8 +1112,40 @@ export function useFrameArrange({
   );
 
 
+  /**
+   * Where everything sits right now, for the cut file.
+   *
+   * Taken when the piece goes in the bag. The stored layout knows the recesses
+   * and whatever was dragged; the lettering, the symbol and the collar ride
+   * the preview's own flow, and only the drawing knows where they came to rest
+   * and where each line of text was broken.
+   */
+  const measurePlaced = useCallback((): PlacedMm | null => {
+    const m = metrics();
+    if (!m) return null;
+    const out: PlacedMm = {};
+    const round = (p: { xMm: number; yMm: number }) => ({
+      xMm: Math.round(p.xMm * 10) / 10,
+      yMm: Math.round(p.yMm * 10) / 10,
+    });
+    for (const id of ["clay", "vial", "photo", "symbol", "collar"] as const) {
+      const el = slotRefs.current[id];
+      if (!el?.isConnected) continue;
+      const r = artOf(el, id).getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out[id] = round(m.toMm(r));
+    }
+    for (const id of ["name", "sub"] as const) {
+      const el = slotRefs.current[id];
+      if (!el?.isConnected) continue;
+      const block = measureLines(el);
+      if (block) out[id] = { ...round(m.toMm(block.rect)), lines: block.lines };
+    }
+    return out;
+  }, [metrics]);
+
   return {
     isCustom,
+    measurePlaced,
     interiorRef,
     slotProps,
     textProps,

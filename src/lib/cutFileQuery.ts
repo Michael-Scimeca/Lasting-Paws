@@ -1,4 +1,4 @@
-import { type CutFileSpec } from "./cutfile";
+import type { CutFileSpec, HandArt } from "./cutfile";
 import { ENGRAVING_FONTS, type EngravingFontId } from "@/data/engraving-fonts";
 import type { EngravingSymbolId } from "@/components/EngravingSymbols";
 
@@ -21,6 +21,9 @@ function num(v: string | null, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+/** Longest dates and quote the shop takes. The file wraps them, never cuts them. */
+const MAX_TEXT = 400;
+
 /** Pieces a customer is allowed to position. Anything else is ignored. */
 const ARRANGEABLE = new Set(["clay", "vial", "photo", "symbol", "name", "sub"]);
 
@@ -36,62 +39,96 @@ const ARRANGEABLE = new Set(["clay", "vial", "photo", "symbol", "name", "sub"]);
  * here cuts a hole in the wrong place.
  */
 function parseLayout(raw: string | null, widthMm: number, heightMm: number) {
-  if (!raw) return { layout: undefined, layoutSizes: undefined };
   const layout: Record<string, { xMm: number; yMm: number }> = {};
-  const layoutSizes: Record<string, { wMm: number; hMm: number }> = {};
-
-  for (const part of raw.split(";")) {
+  for (const part of (raw ?? "").split(";")) {
     const [id, csv] = part.split(":");
     if (!id || !csv || !ARRANGEABLE.has(id)) continue;
     const n = csv.split(",").map(Number);
     if (n.length !== 4 || n.some((v) => !Number.isFinite(v))) continue;
     const [x, y, w, h] = n;
-    // Reject anything outside the blank outright. Clamping would quietly move
-    // the piece somewhere the customer never chose and still cut it.
+    // A position off the blank is ignored, and the file finds the piece a spot
+    // of its own. Clamping would quietly move it somewhere nobody chose.
     if (w <= 0 || h <= 0) continue;
     if (x - w / 2 < 0 || x + w / 2 > widthMm) continue;
     if (y - h / 2 < 0 || y + h / 2 > heightMm) continue;
     layout[id] = { xMm: x, yMm: y };
-    layoutSizes[id] = { wMm: w, hMm: h };
   }
+  return Object.keys(layout).length > 0 ? layout : undefined;
+}
 
-  return Object.keys(layout).length > 0
-    ? { layout, layoutSizes }
-    : { layout: undefined, layoutSizes: undefined };
+/** `photo:66x66@100,140` — a picture burned by hand, and where its middle goes. */
+function parseHandArt(raw: string | null, widthMm: number, heightMm: number): HandArt[] {
+  const out: HandArt[] = [];
+  for (const part of (raw ?? "").split(";")) {
+    const m = /^(photo|paw):([\d.]+)x([\d.]+)(?:@([\d.]+),([\d.]+))?$/.exec(part.trim());
+    if (!m) continue;
+    const [wMm, hMm] = [Number(m[2]), Number(m[3])];
+    if (!(wMm > 0) || !(hMm > 0) || wMm > widthMm || hMm > heightMm) continue;
+    out.push({
+      kind: m[1] as HandArt["kind"],
+      wMm,
+      hMm,
+      ...(m[4] ? { at: { xMm: Number(m[4]), yMm: Number(m[5]) } } : {}),
+    });
+  }
+  return out.slice(0, 2);
+}
+
+/** Lines of lettering, one per row, each short enough to be a line. */
+function parseLines(raw: string | null): string[] | undefined {
+  const lines = (raw ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 12);
+  return lines.length > 0 ? lines.map((l) => l.slice(0, 200)) : undefined;
 }
 
 export function specFromQuery(q: URLSearchParams): CutFileSpec {
-  const rawFont = q.get("font") as EngravingFontId | null;
-  const fontId: EngravingFontId =
-    rawFont && FONT_IDS.includes(rawFont) ? rawFont : "garamond";
+  const font = (key: string): EngravingFontId | undefined => {
+    const raw = q.get(key) as EngravingFontId | null;
+    return raw && FONT_IDS.includes(raw) ? raw : undefined;
+  };
+  const fontId = font("font") ?? "garamond";
   const fontMeta = ENGRAVING_FONTS.find((f) => f.id === fontId);
+  /** A number inside sane limits, or nothing. Tracking may be negative. */
+  const within = (key: string, min: number, max: number) => {
+    const raw = q.get(key);
+    const n = Number(raw);
+    return raw !== null && raw !== "" && Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+  };
 
   // The preview letter-spaces some faces (Cinzel at 0.1em, Josefin at 0.16em).
   // Dropping it here would make the cut differ from the approved proof.
-  const letterSpacingEm = Number.parseFloat(fontMeta?.letterSpacing ?? "0") || 0;
+  const letterSpacingEm =
+    within("track", -0.2, 1) ?? (Number.parseFloat(fontMeta?.letterSpacing ?? "0") || 0);
 
   const spec: CutFileSpec = {
     reference: (q.get("ref") || "LP-DRAFT").slice(0, 32),
-    petName: (q.get("pet") || "").slice(0, 60),
-    dates: (q.get("dates") || "").slice(0, 40),
-    line: (q.get("line") || "").slice(0, 80),
+    petName: (q.get("pet") || "").slice(0, 120),
+    hideName: q.get("noname") === "1",
+    dates: (q.get("dates") || "").slice(0, MAX_TEXT),
+    line: (q.get("line") || "").slice(0, MAX_TEXT),
     fontId,
+    subFontId: font("subFont"),
     letterSpacingEm,
+    subLetterSpacingEm: within("subTrack", -0.2, 1),
+    nameLineHeightEm: within("lead", 0.5, 3),
+    joinSub: q.get("sub") === "joined",
+    nameLines: parseLines(q.get("nameLines")),
+    subLines: parseLines(q.get("subLines")),
     symbolId: (q.get("symbol") as EngravingSymbolId) || undefined,
-    symbolSizeMm: num(q.get("symbolMm"), 14),
+    symbolSizeMm: num(q.get("symbolMm"), 20),
     widthMm: num(q.get("w"), 203),
     heightMm: num(q.get("h"), 254),
     clayDiscMm: q.get("disc") ? num(q.get("disc"), 0) || undefined : undefined,
     uppercaseName: fontMeta?.uppercase ?? q.get("upper") === "1",
-    nameSizeMm: num(q.get("nameMm"), 18),
+    round: q.get("round") === "1",
+    nameSizeMm: Math.min(200, num(q.get("nameMm"), 18)),
+    subSizeMm: Math.min(100, num(q.get("subMm"), 8)),
     /* Clamped: a kerf wider than 1 mm is not a diode beam, it is a typo, and it
      * would silently shrink every recess past usefulness. */
     kerfMm: Math.min(1, Math.max(0, num(q.get("kerf"), 0))),
   };
 
-  const { layout, layoutSizes } = parseLayout(q.get("layout"), spec.widthMm, spec.heightMm);
-  spec.layout = layout;
-  spec.layoutSizes = layoutSizes;
+  spec.layout = parseLayout(q.get("layout"), spec.widthMm, spec.heightMm);
+  spec.handArt = parseHandArt(q.get("art"), spec.widthMm, spec.heightMm);
 
   // Raised letters are a different operation on different material, so the file
   // changes shape rather than just its colours. Anything but an explicit
@@ -110,13 +147,18 @@ export function specFromQuery(q: URLSearchParams): CutFileSpec {
   };
   spec.vialPocketMm = sizeParam(q.get("vial"));
   spec.photoApertureMm = sizeParam(q.get("photo"));
-  /* collar=w,h,span — the pair of slots and the distance between their
-   * centres. Sent only when the piece actually carries a collar. */
+  /* collar=w,h,span[,y] — the pair of slots, the distance between their
+   * centres, and how far up the board they sit when the preview placed them. */
   const collar = q.get("collar");
   if (collar) {
-    const [w, h, span] = collar.split(",").map(Number);
+    const [w, h, span, y] = collar.split(",").map(Number);
     if ([w, h, span].every((n) => Number.isFinite(n) && n > 0)) {
-      spec.collarSlotMm = { wMm: w, hMm: h, spanMm: span };
+      spec.collarSlotMm = {
+        wMm: w,
+        hMm: h,
+        spanMm: span,
+        ...(y > 0 && y < spec.heightMm ? { yMm: y } : {}),
+      };
     }
   }
 

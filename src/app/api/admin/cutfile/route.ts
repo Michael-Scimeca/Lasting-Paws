@@ -14,8 +14,20 @@ export async function GET(request: NextRequest) {
   /* Parsed by the shared reader, which the hand-off link uses too. */
   const spec = specFromQuery(request.nextUrl.searchParams);
 
-  if (!spec.petName.trim()) {
-    return NextResponse.json({ error: "A name is required to cut a file." }, { status: 400 });
+  /* A piece can be ordered with no name on it, so a missing name is fine. A
+   * file with nothing on it at all is not. */
+  const nothingToCut =
+    (!spec.petName.trim() || spec.hideName) &&
+    !spec.dates?.trim() &&
+    !spec.line?.trim() &&
+    !spec.clayDiscMm &&
+    !spec.vialPocketMm &&
+    !spec.photoApertureMm &&
+    !spec.collarSlotMm &&
+    !spec.handArt?.length &&
+    (!spec.symbolId || spec.symbolId === "none");
+  if (nothingToCut) {
+    return NextResponse.json({ error: "There is nothing on this piece to cut." }, { status: 400 });
   }
 
   // The Ray5 bed is 400 x 400 mm — refuse rather than silently clip.

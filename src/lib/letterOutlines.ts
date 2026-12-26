@@ -172,6 +172,17 @@ function layOut(
   return { glyphs, widthMm: x };
 }
 
+/**
+ * How far below the middle of a line its baseline sits, in em.
+ *
+ * A browser centres a font's own ascent and descent in the line, so this is
+ * what puts a burned line at the height the preview showed it.
+ */
+export function baselineDropEm(fontId: EngravingFontId): number {
+  const font = loadFont(fontId);
+  return (font.ascender + font.descender) / 2 / font.unitsPerEm;
+}
+
 /** How wide a line sets, without building its outlines. */
 export function lineWidthMm(
   text: string,

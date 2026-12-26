@@ -1,3 +1,5 @@
+import { BREED_SYMBOL_ASSETS, CLIPART_SYMBOL_ASSETS } from "@/data/engraving-symbol-assets";
+
 /**
  * How large an engraved symbol has to be before the Ray5 can actually cut its
  * detail.
@@ -51,32 +53,38 @@ export const SYMBOL_ART_VIEWBOX = 1142.24;
  */
 export const BREED_P05_INK_VB = 3.1;
 
-/**
- * Chunky built-in glyphs (paw, heart, bone) carry no fine detail and read
- * perfectly at the historical size. Breed art does not.
- */
-export const BUILTIN_SYMBOL_MM = 14;
-export const BREED_SYMBOL_MM = 34;
+const ASPECT_OF = new Map<string, number>(
+  [...BREED_SYMBOL_ASSETS, ...CLIPART_SYMBOL_ASSETS].map((a) => [a.id, a.aspect])
+);
 
 export function isExternalArtSymbol(symbolId: string | undefined): boolean {
   return !!symbolId && (symbolId.startsWith("breed-") || symbolId.startsWith("clipart-"));
 }
 
-/** Baseline engraved size for a symbol, before the customer's own scaling. */
-export function baseSymbolMm(symbolId: string | undefined): number {
-  return isExternalArtSymbol(symbolId) ? BREED_SYMBOL_MM : BUILTIN_SYMBOL_MM;
+/**
+ * How a symbol is drawn at 100%, in inches: the same box the builder's preview
+ * gives it on the true-scale board.
+ */
+export function symbolBoxIn(
+  symbolId: string | undefined,
+  scalePct = 100
+): { widthIn: number; heightIn: number } {
+  const pct = Number.isFinite(scalePct) && scalePct > 0 ? scalePct : 100;
+  const boost = symbolId?.startsWith("breed-") ? 1.45 : symbolId?.startsWith("clipart-") ? 1.2 : 1;
+  const aspect = Math.max(0.65, Math.min(2.2, ASPECT_OF.get(symbolId ?? "") ?? 1));
+  const heightIn = 0.8 * boost * (pct / 100);
+  return { widthIn: heightIn * aspect, heightIn };
 }
 
 /**
- * The size that actually reaches the laser.
+ * The size that reaches the laser: the longer side of the art, in mm.
  *
- * The builder's slider is a percentage against a preview sized in container
- * units, which never had a millimetre value behind it — so the cut file used
- * its own 14 mm default no matter what the customer chose.
+ * Read from the box the preview draws. The two used to be separate tables, and
+ * a paw shown at 20 mm was burned at 14.
  */
 export function symbolSizeMmFor(symbolId: string | undefined, scalePct = 100): number {
-  const pct = Number.isFinite(scalePct) && scalePct > 0 ? scalePct : 100;
-  return Math.round(baseSymbolMm(symbolId) * (pct / 100) * 10) / 10;
+  const box = symbolBoxIn(symbolId, scalePct);
+  return Math.round(Math.max(box.widthIn, box.heightIn) * 25.4 * 10) / 10;
 }
 
 /** Width of the art's finest features at a given engraved size, in mm. */

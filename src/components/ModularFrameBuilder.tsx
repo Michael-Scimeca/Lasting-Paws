@@ -12,7 +12,17 @@ import {
 import { EngravingSymbolPicker } from "./EngravingSymbolPicker";
 import { RaisedWoodSymbol } from "./RaisedWoodSymbol";
 import { elementsForProduct, optionalElementCount } from "@/data/product-elements";
-import { symbolLegibilityNote, symbolSizeMmFor } from "@/lib/symbolLegibility";
+import { symbolBoxIn, symbolLegibilityNote, symbolSizeMmFor } from "@/lib/symbolLegibility";
+import {
+  engravingFont,
+  nameLineHeightEm,
+  nameSizeIn,
+  nameTrackingEm,
+  subFontId,
+  subSizeIn,
+  subTrackingEm,
+  SUB_LINE_HEIGHT_EM,
+} from "@/lib/letteringSize";
 import {
   buildRaised3DDropShadow,
   isRaisedSafeSymbol,
@@ -29,7 +39,7 @@ import {
   type SavedLook,
 } from "@/lib/savedLooks";
 import { useFrameArrange } from "./useFrameArrange";
-import type { LayoutMm } from "@/lib/frameArrange";
+import type { LayoutMm, PlacedMm } from "@/lib/frameArrange";
 import { photoWindowAdvice, intakePhoto } from "@/lib/photoIntake";
 import {
   DEFAULT_FUR_VIAL_ID,
@@ -43,7 +53,8 @@ import { MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
 import { defaultElements } from "@/lib/keepsakeLayout";
 import { boardFromMm, MIN_WALL_MM } from "@/lib/frameArrange";
 import { PhotoCropper } from "./PhotoCropper";
-import { LaserEngravedPhoto, engravedShapeFor } from "./LaserEngravedPhoto";
+import { LaserEngravedPhoto } from "./LaserEngravedPhoto";
+import { engravedShapeFor } from "@/lib/handArt";
 import {
   computeStageScaleLayout,
   computeInteriorFit,
@@ -170,6 +181,12 @@ export interface ModularFrameConfig {
    * order would carry one.
    */
   layoutTouched?: boolean;
+  /**
+   * Where every piece and every line of lettering sat in the preview when the
+   * piece was put in the bag, so the cut file can put them in the same place.
+   * Measured, never edited: a dragged piece is in `layoutMm`.
+   */
+  placedMm?: PlacedMm;
   /**
    * "raised" cuts the symbol from 1/8" stock and glues it proud of the backer,
    * the same appliqué the name can use, rather than burning it in.
@@ -670,6 +687,11 @@ function FramedPetPhoto({
 export interface ModularFrameRuntime {
   uploadedPhotoUrl: string | null;
   setUploadedPhotoUrl: (url: string | null) => void;
+  /** The cropped photo itself, kept so it can go in the bag with the piece. */
+  photoFile: File | null;
+  setPhotoFile: (file: File | null) => void;
+  /** Reads where every piece sits in the preview, while the preview is showing. */
+  measureRef: React.RefObject<(() => PlacedMm | null) | null>;
   wrapPaperId: WrapPaperId;
   setWrapPaperId: (id: WrapPaperId) => void;
   wrapPlaySignal: number;
@@ -688,6 +710,8 @@ export interface ModularFrameRuntime {
 
 export function useModularFrameRuntime(wrapSignal = 0): ModularFrameRuntime {
   const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const measureRef = useRef<(() => PlacedMm | null) | null>(null);
   const [wrapPaperId, setWrapPaperId] = useState<WrapPaperId>("charcoal-woodgrain");
   const [wrapPlaySignal, setWrapPlaySignal] = useState(0);
   const [wrapPauseSignal, setWrapPauseSignal] = useState(0);
@@ -712,6 +736,9 @@ export function useModularFrameRuntime(wrapSignal = 0): ModularFrameRuntime {
   return {
     uploadedPhotoUrl,
     setUploadedPhotoUrl,
+    photoFile,
+    setPhotoFile,
+    measureRef,
     wrapPaperId,
     setWrapPaperId,
     wrapPlaySignal,
@@ -832,6 +859,8 @@ export function ModularFrameBuilder({
   const {
     uploadedPhotoUrl,
     setUploadedPhotoUrl,
+    setPhotoFile,
+    measureRef,
     wrapPaperId,
     setWrapPaperId,
     wrapPlaySignal,
@@ -980,11 +1009,6 @@ export function ModularFrameBuilder({
     [config.fontId]
   );
 
-  const activeSymbolMeta = useMemo(
-    () => getEngravingSymbol(config.symbolId),
-    [config.symbolId]
-  );
-
   const isRaised = config.letteringStyle === "raised";
   const subIsRaised = config.subLetteringStyle === "raised";
   /* The dates line is sized in real inches, so whether it can be cut as
@@ -1034,10 +1058,6 @@ export function ModularFrameBuilder({
     .map((part) => part.replace(/([–—-])/g, "$1\u2060"));
   const subLine = subParts.join(" · ");
 
-  // Live responsive container-query sizes relative to the true wood frame width,
-  // auto-fitted to the longest word so wide uppercase/tracked fonts never break mid-word.
-  const baseNameCqw = displayName.length > 16 ? 5.2 : displayName.length > 10 ? 6.2 : 7.4;
-  const fontMult = activeFont.sizeMultiplier ?? 1;
   const letterSpacingOffset = config.letterSpacingOffset ?? 0;
   const subLetterSpacingOffset = config.subLetterSpacingOffset ?? 0;
   const lineGapScale = config.lineGapScale ?? 100;
@@ -1049,38 +1069,19 @@ export function ModularFrameBuilder({
   const effectiveTransform: "uppercase" | "lowercase" | "none" = activeFont.uppercase
     ? "uppercase"
     : "none";
-  const longestWordLen = Math.max(
-    1,
-    ...displayName.split(/\s+/).filter(Boolean).map((w) => w.length)
-  );
-  const baseTrackingEm = Number.parseFloat(activeFont.letterSpacing) || 0;
-  const totalTrackingEm = Math.max(-0.05, baseTrackingEm + letterSpacingOffset);
-  const effectiveLetterSpacing = `${totalTrackingEm.toFixed(3)}em`;
-  const effectiveSubLetterSpacing = `${Math.max(-0.04, 0.06 + subLetterSpacingOffset).toFixed(3)}em`;
-  const gapMult = lineGapScale / 100;
-  const effectiveLineHeight = Number((1.04 * gapMult).toFixed(2));
-  const estGlyphEm = Math.max(
-    0.42,
-    (effectiveTransform === "uppercase" ? 0.8 : 0.63) + totalTrackingEm + strokeThickness * 0.04
-  );
-  /* Engraved type is a real laser setting, so it is specified in inches and
-     does not ride the frame width. The only frame-dependent part is the cap
-     that stops a long name running off the opening, which is a real limit. */
-  const desiredNameIn = (baseNameCqw / 10) * fontMult * (config.nameScale / 100);
-  const maxFitNameIn = (0.82 * (dimensions?.widthIn ?? 10)) / (longestWordLen * estGlyphEm);
-  const computedNameIn = Math.max(0.32, Math.min(desiredNameIn, maxFitNameIn));
+  /* Sizes, spacing and line height come from the shared rules the cut file
+     uses, so what is drawn here is what is burned. */
+  const effectiveLetterSpacing = `${nameTrackingEm(config).toFixed(3)}em`;
+  const effectiveSubLetterSpacing = `${subTrackingEm(config).toFixed(3)}em`;
+  const effectiveLineHeight = nameLineHeightEm(config);
+  /* The face and weight the workshop burns the dates in, not the page's own. */
+  const activeSubFont = engravingFont(subFontId(config.fontId));
+  const computedNameIn = nameSizeIn(displayName, config, dimensions?.widthIn ?? 10);
   const computedNameCqw = `calc(${computedNameIn.toFixed(3)} * var(--mfb-in))`;
-  const computedSubCqw = `calc(${(0.315 * (config.subScale / 100)).toFixed(3)} * var(--mfb-in))`;
-  const symBaseBoost =
-    activeSymbolMeta.category === "breed"
-      ? 1.45
-      : activeSymbolMeta.category === "clipart"
-        ? 1.2
-        : 1;
-  const symAspect = Math.max(0.65, Math.min(2.2, activeSymbolMeta.aspect ?? 1));
-  const symHeightIn = 0.8 * symBaseBoost * (config.symbolScale / 100);
-  const computedSymHCqw = `calc(${symHeightIn.toFixed(3)} * var(--mfb-in))`;
-  const computedSymWCqw = `calc(${(symHeightIn * symAspect).toFixed(3)} * var(--mfb-in))`;
+  const computedSubCqw = `calc(${subSizeIn(config).toFixed(3)} * var(--mfb-in))`;
+  const symBox = symbolBoxIn(config.symbolId, config.symbolScale);
+  const computedSymHCqw = `calc(${symBox.heightIn.toFixed(3)} * var(--mfb-in))`;
+  const computedSymWCqw = `calc(${symBox.widthIn.toFixed(3)} * var(--mfb-in))`;
 
   const burnOpacity = burnDarkness < 100 ? Number((0.48 + (burnDarkness / 100) * 0.52).toFixed(2)) : 1;
   const burnFilter =
@@ -1604,6 +1605,16 @@ export function ModularFrameBuilder({
       }),
   });
 
+  // Only the instance that draws the preview can say where things are in it.
+  const { measurePlaced } = arrange;
+  useEffect(() => {
+    if (!showStage) return;
+    measureRef.current = measurePlaced;
+    return () => {
+      if (measureRef.current === measurePlaced) measureRef.current = null;
+    };
+  }, [showStage, measurePlaced, measureRef]);
+
   /* The symbol and lettering are placed like every other piece: same drag,
    * same arrow-key nudge, same clash tint. Read once so the style merges below
    * can put each slot's transform back after its own sizing. */
@@ -1723,6 +1734,8 @@ export function ModularFrameBuilder({
    */
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Cleared so that picking the same photo again counts as a new choice.
+    e.target.value = "";
     if (!file) return;
     setPhotoNote("Preparing your photo\u2026");
     try {
@@ -1744,6 +1757,7 @@ export function ModularFrameBuilder({
   const applyPhoto = (file: File) => {
     if (uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);
     setUploadedPhotoUrl(URL.createObjectURL(file));
+    setPhotoFile(file);
     update({ showPhoto: true, customPhotoName: file.name });
     setCropping(null);
   };
@@ -1753,6 +1767,7 @@ export function ModularFrameBuilder({
       URL.revokeObjectURL(uploadedPhotoUrl);
       setUploadedPhotoUrl(null);
     }
+    setPhotoFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     setCropping(null);
     setPhotoNote(null);
@@ -2407,8 +2422,9 @@ export function ModularFrameBuilder({
                                 )}
                                 className={`${styles.engraveSub} ${styles.engraveNameRaised}`}
                                 textStyle={{
-                                  fontFamily:
-                                    activeFont.group === "serif" ? activeFont.familyCss : "var(--sans)",
+                                  fontFamily: activeSubFont.familyCss,
+                                  fontWeight: activeSubFont.weight,
+                                  lineHeight: SUB_LINE_HEIGHT_EM,
                                   fontSize: computedSubCqw,
                                   letterSpacing: effectiveSubLetterSpacing,
                                   marginTop: isStackedBand && subGap !== 0 ? `${subGap.toFixed(1)}cqw` : undefined,
@@ -2425,8 +2441,9 @@ export function ModularFrameBuilder({
                                   : ""
                                   }`}
                                 style={{
-                                  fontFamily:
-                                    activeFont.group === "serif" ? activeFont.familyCss : "var(--sans)",
+                                  fontFamily: activeSubFont.familyCss,
+                                  fontWeight: activeSubFont.weight,
+                                  lineHeight: SUB_LINE_HEIGHT_EM,
                                   fontSize: computedSubCqw,
                                   letterSpacing: effectiveSubLetterSpacing,
                                   marginTop: isStackedBand && subGap !== 0 ? `${subGap.toFixed(1)}cqw` : undefined,

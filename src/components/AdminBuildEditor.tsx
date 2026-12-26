@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ModularFrameBuilder, type ModularFrameConfig } from "./ModularFrameBuilder";
+import { engravableNote } from "@/lib/engravingText";
+import {
+  ModularFrameBuilder,
+  useModularFrameRuntime,
+  type ModularFrameConfig,
+} from "./ModularFrameBuilder";
 import type { AdminOrderItem, AdminOrderRecord } from "@/lib/admin/store";
 
 interface Props {
@@ -35,6 +40,7 @@ export function AdminBuildEditor({ folder, index, item, onSaved }: Props) {
   const [busy, setBusy] = useState<null | "saving" | "reverting">(null);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"builder" | "photo">("builder");
+  const runtime = useModularFrameRuntime();
 
   const config = item.frameConfig;
   if (!config) return null;
@@ -114,12 +120,13 @@ export function AdminBuildEditor({ folder, index, item, onSaved }: Props) {
         studioAlt={item.productName}
         petName={item.personalization?.petName ?? ""}
         dates={item.personalization?.dates ?? ""}
-        engravingNote={item.personalization?.engravingNote ?? ""}
+        engravingNote={engravableNote(item.personalization?.engravingNote)}
         dimensions={item.frameDimensions}
         config={draft ?? config}
         onChange={setDraft}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
+        runtime={runtime}
       />
 
       {error && <p className="lp-cut-warn">{error}</p>}
@@ -129,9 +136,15 @@ export function AdminBuildEditor({ folder, index, item, onSaved }: Props) {
           type="button"
           className="btn btn-primary btn-sm"
           disabled={busy !== null || !draft}
-          onClick={() =>
-            void send({ itemBuild: { index, frameConfig: draft } }, "saving")
-          }
+          onClick={() => {
+            // Measured again: the lettering sits somewhere else after a change,
+            // and the cut file follows the measurements.
+            const placedMm = runtime.measureRef.current?.() ?? undefined;
+            void send(
+              { itemBuild: { index, frameConfig: { ...draft, placedMm } } },
+              "saving"
+            );
+          }}
         >
           {busy === "saving" ? "Saving…" : "Save to this order"}
         </button>

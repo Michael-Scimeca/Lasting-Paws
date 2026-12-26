@@ -71,6 +71,17 @@ export function isProductAvailable(slug: string, settings: Pick<PublicSettings, 
   return settings.productOverrides[slug]?.enabled !== false;
 }
 
+/**
+ * "$48", or "from $48" when some options cost more. Worked out from what the
+ * product page charges, so a card can't advertise a price nobody pays.
+ */
+export function priceText(product: CatalogProduct, settings: Pick<PublicSettings, "productOverrides">): string {
+  const base = basePriceOf(product, settings);
+  const prices = product.variants.length > 0 ? product.variants.map((v) => base + v.priceDelta) : [base];
+  const low = Math.min(...prices);
+  return Math.max(...prices) > low ? `from ${formatMoney(low)}` : formatMoney(low);
+}
+
 /** Add-ons worth offering with this variant: none it already includes. */
 export function addonsForVariant(product: CatalogProduct, variant: ProductVariant | undefined): ProductAddon[] {
   return product.addons.filter((a) => {
