@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
-const EMAIL = "hello@lastingpaws.example";
+import { useStoreSettings } from "./StoreSettingsProvider";
 
 const ITEMS = [
   "I don’t know yet — just hold my place",
@@ -24,6 +24,7 @@ export function PrintListButton() {
 }
 
 export function ReserveForm() {
+  const { settings } = useStoreSettings();
   const [toast, setToast] = useState<string | null>(null);
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -51,7 +52,7 @@ export function ReserveForm() {
     ].join("\n");
 
     setToast(`Opening your email app to hold a place for ${pet}.`);
-    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(
+    window.location.href = `mailto:${settings.workshopEmail}?subject=${encodeURIComponent(
       `Holding a place — ${pet}`
     )}&body=${encodeURIComponent(body)}`;
   };

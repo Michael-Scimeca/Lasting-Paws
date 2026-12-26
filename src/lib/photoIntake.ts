@@ -58,16 +58,61 @@ export async function looksLikeHeic(file: File): Promise<boolean> {
   }
 }
 
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("the file is damaged or isn\u2019t a picture."));
+    img.src = url;
+  });
+}
+
 async function measure(blob: Blob): Promise<{ width: number; height: number }> {
   const url = URL.createObjectURL(blob);
   try {
-    const img = new Image();
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error("Could not read that image."));
-      img.src = url;
-    });
+    const img = await loadImage(url);
     return { width: img.naturalWidth, height: img.naturalHeight };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** A canvas with white under the picture, because a JPEG turns clear areas black. */
+function whiteCanvas(width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("this browser could not open the picture.");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingQuality = "high";
+  return { canvas, ctx };
+}
+
+function toJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("this browser could not save the picture."))),
+      "image/jpeg",
+      quality
+    )
+  );
+}
+
+/** A JPEG no longer than MAX_EDGE_PX a side, at the best quality that fits the limit. */
+async function shrink(blob: Blob): Promise<Blob> {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await loadImage(url);
+    const scale = Math.min(1, MAX_EDGE_PX / Math.max(img.naturalWidth, img.naturalHeight));
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const { canvas, ctx } = whiteCanvas(width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    let out = await toJpeg(canvas, 0.92);
+    for (let q = 0.84; out.size > TARGET_BYTES && q > 0.5; q -= 0.08) out = await toJpeg(canvas, q);
+    return out;
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -103,25 +148,11 @@ export async function intakePhoto(file: File): Promise<IntakeResult> {
   const tooManyPixels = Math.max(width, height) > MAX_EDGE_PX;
   const tooManyBytes = working.size > TARGET_BYTES;
   if (tooManyPixels || tooManyBytes) {
-    const compress = (await import("browser-image-compression")).default;
-    const before = working.size;
-    working = await compress(
-      new File([working], name, { type: "image/jpeg" }),
-      {
-        maxSizeMB: TARGET_BYTES / (1024 * 1024),
-        maxWidthOrHeight: MAX_EDGE_PX,
-        useWebWorker: true,
-        initialQuality: 0.92,
-        fileType: "image/jpeg",
-      }
-    );
+    working = await shrink(working);
+    name = name.replace(/\.[^.]+$/, "") + ".jpg";
     ({ width, height } = await measure(working));
     shrunk = true;
-    notes.push(
-      `Resized to ${width}×${height} (${Math.round(before / 1024 / 1024)} MB → ${
-        Math.round((working.size / 1024 / 1024) * 10) / 10
-      } MB) so it fits the upload limit.`
-    );
+    notes.push(`Resized to ${width} × ${height} pixels, which is all the detail we can use.`);
   }
 
   const out = new File([working], name, {
@@ -147,11 +178,10 @@ export async function cropToFile(
   name = source.name
 ): Promise<File> {
   const bitmap = await createImageBitmap(source);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(area.width));
-  canvas.height = Math.max(1, Math.round(area.height));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not get a canvas to crop with.");
+  const { canvas, ctx } = whiteCanvas(
+    Math.max(1, Math.round(area.width)),
+    Math.max(1, Math.round(area.height))
+  );
   ctx.drawImage(
     bitmap,
     area.x,
@@ -164,13 +194,7 @@ export async function cropToFile(
     canvas.height
   );
   bitmap.close();
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("Could not encode the crop."))),
-      "image/jpeg",
-      0.92
-    )
-  );
+  const blob = await toJpeg(canvas, 0.92);
   return new File([blob], name.replace(/\.[^.]+$/, "") + "-crop.jpg", { type: "image/jpeg" });
 }
 

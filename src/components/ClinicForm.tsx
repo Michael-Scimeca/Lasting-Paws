@@ -3,7 +3,8 @@
 import { FormEvent, useState } from "react";
 
 import { PawLink } from "./PawTransitionProvider";
-const EMAIL = "hello@lastingpaws.example";
+import { WorkshopEmailLink } from "./WorkshopEmailLink";
+import { useStoreSettings } from "./StoreSettingsProvider";
 
 const WANT_OPTIONS = [
   "A stack of referral cards and a sample to keep",
@@ -16,6 +17,7 @@ const WANT_OPTIONS = [
 ];
 
 export function ClinicForm() {
+  const { settings } = useStoreSettings();
   const [toast, setToast] = useState<string | null>(null);
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -42,7 +44,7 @@ export function ClinicForm() {
     ].join("\n");
 
     setToast(`Opening your email app for ${clinic || "your practice"}.`);
-    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(
+    window.location.href = `mailto:${settings.workshopEmail}?subject=${encodeURIComponent(
       `Veterinary practice — ${clinic}`
     )}&body=${encodeURIComponent(body)}`;
   };
@@ -93,7 +95,7 @@ export function ClinicForm() {
       {toast && <div className="form-toast">{toast}</div>}
       <p className="form-note">
         This opens your email app with the details filled in. Or write to{" "}
-        <a href={`mailto:${EMAIL}`}>{EMAIL}</a> — a person reads it, usually the same day.
+        <WorkshopEmailLink /> — a person reads it, usually the same day.
       </p>
       <p className="form-note">
         We use your details only to send what you asked for. We don&rsquo;t add you to a list and we

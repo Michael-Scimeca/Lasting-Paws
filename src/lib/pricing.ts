@@ -1,5 +1,5 @@
 import { getAddonsForProduct, UNIVERSAL_ADDONS, type ProductAddon } from "@/data/addons";
-import { getProductBySlug, type CatalogProduct, type ProductVariant } from "@/data/catalog";
+import { CATALOG_PRODUCTS, getProductBySlug, type CatalogProduct, type ProductVariant } from "@/data/catalog";
 import { CLINIC_DISCOUNT_PERCENT, findClinicByCode, normalizeClinicCode } from "@/data/clinics";
 import {
   getRaisedLetterFinish,
@@ -71,15 +71,42 @@ export function isProductAvailable(slug: string, settings: Pick<PublicSettings, 
   return settings.productOverrides[slug]?.enabled !== false;
 }
 
+function pricesOf(product: CatalogProduct, settings: Pick<PublicSettings, "productOverrides">): number[] {
+  const base = basePriceOf(product, settings);
+  return product.variants.length > 0 ? product.variants.map((v) => base + v.priceDelta) : [base];
+}
+
+export function lowestPrice(product: CatalogProduct, settings: Pick<PublicSettings, "productOverrides">): number {
+  return Math.min(...pricesOf(product, settings));
+}
+
 /**
  * "$48", or "from $48" when some options cost more. Worked out from what the
  * product page charges, so a card can't advertise a price nobody pays.
  */
-export function priceText(product: CatalogProduct, settings: Pick<PublicSettings, "productOverrides">): string {
-  const base = basePriceOf(product, settings);
-  const prices = product.variants.length > 0 ? product.variants.map((v) => base + v.priceDelta) : [base];
+export function priceText(
+  product: CatalogProduct,
+  settings: Pick<PublicSettings, "productOverrides">,
+  addonsPrice = 0,
+): string {
+  const prices = pricesOf(product, settings);
   const low = Math.min(...prices);
-  return Math.max(...prices) > low ? `from ${formatMoney(low)}` : formatMoney(low);
+  const text = formatMoney(low + addonsPrice);
+  return Math.max(...prices) > low ? `from ${text}` : text;
+}
+
+/** The label on a product's card, or the workshop's own wording for it. */
+export function badgeText(
+  product: CatalogProduct,
+  settings: Pick<PublicSettings, "productOverrides">,
+): string | undefined {
+  return settings.productOverrides[product.slug]?.badgeOverride ?? product.badge;
+}
+
+/** The cheapest and dearest way to buy anything that is on sale. */
+export function priceRangeText(settings: Pick<PublicSettings, "productOverrides">): string {
+  const prices = CATALOG_PRODUCTS.filter((p) => isProductAvailable(p.slug, settings)).flatMap((p) => pricesOf(p, settings));
+  return `${formatMoney(Math.min(...prices))}–${formatMoney(Math.max(...prices))}`;
 }
 
 /** Add-ons worth offering with this variant: none it already includes. */

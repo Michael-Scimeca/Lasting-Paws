@@ -4,6 +4,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PawLink } from "@/components/PawTransitionProvider";
 import { ClinicAnswersLab10 } from "@/components/ClinicAnswersLab10";
 import { ClinicsHeroLayouts10 } from "@/components/ClinicsHeroLayouts10";
+import { WorkshopEmailLink } from "@/components/WorkshopEmailLink";
+import { currentStoreFacts } from "@/lib/storeFactsServer";
 import { absoluteUrl, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -24,7 +26,8 @@ const serviceSchema = {
   url: absoluteUrl("/clinics"),
 };
 
-export default function ClinicsPage() {
+export default async function ClinicsPage() {
+  const facts = await currentStoreFacts();
   return (
     <>
       <script
@@ -53,8 +56,8 @@ export default function ClinicsPage() {
                   pocket for fur and a loop for the collar, with{" "}
                   <em>&ldquo;With love from [your practice]&rdquo;</em> engraved on the back. You buy
                   it at a published wholesale price in packs of five or ten, give it as a gift
-                  from the practice, or fold it into your euthanasia package. It arrives
-                  within five business days.
+                  from the practice, or fold it into your euthanasia package. It is ready
+                  to ship in {facts.production}.
                 </p>
                 <span className="price-note">
                   Published wholesale pricing, no minimum beyond a pack of five
@@ -148,9 +151,7 @@ export default function ClinicsPage() {
                   person if you&rsquo;re nearby in the Chicago suburbs.
                 </p>
                 <p style={{ margin: 0 }}>
-                  <a href="mailto:hello@lastingpaws.example?subject=Clinic%20referral%20cards">
-                    Request cards
-                  </a>
+                  <WorkshopEmailLink subject="Clinic referral cards">Request cards</WorkshopEmailLink>
                 </p>
               </div>
               <div className="card">

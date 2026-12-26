@@ -14,7 +14,7 @@ export interface IdeaConcept {
 }
 
 export const IDEA_FILTERS: { id: "all" | IdeaCategory; label: string }[] = [
-  { id: "all", label: "All 24 concepts" },
+  { id: "all", label: "All concepts" },
   { id: "fur", label: "Boxes, fur & whiskers" },
   { id: "paw", label: "Paw, nose & photo" },
   { id: "home", label: "Home, garden & clinic" },

@@ -108,6 +108,9 @@ async function preparePhoto(src: string, shape: EngravedPhotoShape, wMm: number,
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  // A clear background is bare wood, not black.
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
   ctx.drawImage(img, (w - img.naturalWidth * s) / 2, (h - img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s);
 

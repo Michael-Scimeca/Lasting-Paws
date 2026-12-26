@@ -8,6 +8,7 @@ import {
   type EmailTemplateId,
   type RenderedEmail,
 } from "@/lib/emails/templates";
+import type { PublicSettings } from "@/lib/publicSettings";
 
 function readLivePalette(): EmailPalette {
   if (typeof window === "undefined") return DEFAULT_EMAIL_PALETTE;
@@ -27,11 +28,14 @@ function readLivePalette(): EmailPalette {
 
 export function EmailPreviewStudio({
   emails: initialEmails,
+  settings,
   embedded = false,
   selectedId: controlledId,
   onSelectId,
 }: {
   emails: RenderedEmail[];
+  /** Whose deposit and delivery times the samples state. */
+  settings: PublicSettings;
   embedded?: boolean;
   selectedId?: EmailTemplateId;
   onSelectId?: (id: EmailTemplateId) => void;
@@ -62,8 +66,8 @@ export function EmailPreviewStudio({
   }, []);
 
   const emails = useMemo(
-    () => (assetBase ? getAllSampleEmails({ palette, assetBase }) : initialEmails),
-    [palette, assetBase, initialEmails],
+    () => (assetBase ? getAllSampleEmails({ palette, assetBase, settings }) : initialEmails),
+    [palette, assetBase, initialEmails, settings],
   );
 
   const active = emails.find((e) => e.id === selectedId) ?? emails[0];

@@ -16,10 +16,12 @@ import { writeFileAtomic } from "@/lib/fileLock";
 import { handSetCharacters, missingGlyphReport } from "@/lib/glyphCheck";
 import { orderFormItem } from "@/lib/orderFormItem";
 import { cleanOrderItems, cleanText } from "@/lib/orderItems";
+import { withoutHiddenData } from "@/lib/photoPrivacy";
 import { formatMoney, isProductAvailable, priceItem, quoteOrder, type ShippingTier } from "@/lib/pricing";
 import { publicOrigin } from "@/lib/publicOrigin";
 import { toPublicSettings, type PublicSettings } from "@/lib/publicSettings";
 import { IS_PLACEHOLDER_DOMAIN, SITE_URL } from "@/lib/site";
+import { storeFacts } from "@/lib/storeFacts";
 import { currentTermsStamp } from "@/lib/terms";
 import { clientKey, peekRateLimit, rateLimit } from "@/lib/ratelimit";
 import { checkCustomerFile, uniqueFileName } from "@/lib/uploadedFiles";
@@ -261,7 +263,7 @@ export async function POST(request: Request) {
     if (!checked.ok) return refuse(checked.error);
     const name = uniqueFileName(checked.name, files.map((f) => f.name));
     storedNames.set(file.name, name);
-    files.push({ name, buffer });
+    files.push({ name, buffer: withoutHiddenData(buffer, checked.type) });
   }
   // A photo placed in a frame is named on its line, by the name it was sent
   // with. Point the line at the name it was saved under.
@@ -313,7 +315,7 @@ export async function POST(request: Request) {
     paymentPlan,
     paymentMethod,
     // Which version of the deposit/refund terms this customer accepted.
-    termsVersion: currentTermsStamp(),
+    termsVersion: currentTermsStamp(storeFacts(settings)),
     // Nothing has been paid: this site takes no payment. The workshop marks
     // the deposit when the money arrives, and the ship-by clock starts then.
     status: "new",

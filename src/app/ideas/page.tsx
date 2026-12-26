@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { IdeasGrid } from "@/components/IdeasGrid";
+import { IDEAS } from "@/data/ideas";
 import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
@@ -22,7 +23,7 @@ export default async function IdeasPage() {
       </main>
       <SiteFooter
         wrapClass="wrap wrap-ideas"
-        fineText="Internal product lookbook — 24 Longer Ray5 10W keepsake concepts. Pick any favorites to promote onto the main storefront."
+        fineText={`Internal product lookbook — ${IDEAS.length} Longer Ray5 10W keepsake concepts. Every one of them is on sale in the shop.`}
       />
     </>
   );

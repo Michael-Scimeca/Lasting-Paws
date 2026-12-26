@@ -20,9 +20,11 @@ import { PAYMENT_METHOD_LABELS, type PaymentMethod, type PaymentPlan } from "@/l
 import { lineFacts } from "@/lib/lineFacts";
 import { intakePhoto } from "@/lib/photoIntake";
 import { formatMoney, quoteOrder, type ShippingTier } from "@/lib/pricing";
+import { transitText } from "@/lib/leadTime";
 import type { PublicSettings } from "@/lib/publicSettings";
 import { readProfile } from "@/lib/savedProfile";
 import {
+  checkEngravingDimensions,
   isAllowedUploadType,
   MAX_FILE_BYTES,
   MAX_PLACED_PHOTOS,
@@ -133,6 +135,10 @@ export function CheckoutClient() {
         const intake = await intakePhoto(raw);
         URL.revokeObjectURL(intake.previewUrl);
         f = intake.file;
+        if (intake.width > 0) {
+          const size = checkEngravingDimensions(intake.width, intake.height);
+          if (!size.ok) notes.push(`"${raw.name}" is ${size.reason}`);
+        }
         if (intake.notes.length > 0) notes.push(`"${raw.name}": ${intake.notes.join(" ")}`);
       } catch {
         // Keep the original; the size check below still guards the server.
@@ -591,7 +597,7 @@ export function CheckoutClient() {
                         active={shippingTier === "standard"}
                         onClick={() => setShippingTier("standard")}
                         title="USPS Priority Mail"
-                        detail="Usually 2–4 business days in the post, once your piece is made"
+                        detail={`Usually ${transitText()} in the post, once your piece is made`}
                         price={
                           subtotal >= settings.freeShippingThreshold || settings.standardShippingCost === 0
                             ? "FREE"

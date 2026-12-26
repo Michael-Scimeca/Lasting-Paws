@@ -15903,6 +15903,18 @@ h3,
   gap: 24px;
 }
 
+.lp-shop-almost {
+  margin: 44px 0 18px;
+  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+}
+
+.lp-shop-card-missing {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--yellow);
+}
+
 .lp-shop-grid-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }

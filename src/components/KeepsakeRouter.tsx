@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import {
   CATALOG_PRODUCTS,
   getProductsForNeeds,
+  type CatalogProduct,
   type NeedTag,
 } from "@/data/catalog";
+import { isProductAvailable } from "@/lib/pricing";
+import { useStoreSettings } from "./StoreSettingsProvider";
 import styles from "./keepsake-router.module.css";
 
 interface NeedMeta {
@@ -69,6 +72,8 @@ const NEED_ITEMS: NeedMeta[] = [
 
 interface Props {
   selected: NeedTag[];
+  /** What is being filtered. The whole shop unless the page shows less. */
+  products?: CatalogProduct[];
   /** Inline mode filters the grid below. Link mode sends them to /shop. */
   mode?: "inline" | "link";
   onChange?: (next: NeedTag[]) => void;
@@ -78,22 +83,28 @@ interface Props {
 
 export function KeepsakeRouter({
   selected,
+  products,
   mode = "inline",
   onChange,
   heading = "What you need or have",
-  intro = `Tick whatever you have — we'll show only the keepsakes that can be made from it instead of all ${CATALOG_PRODUCTS.length}.`,
+  intro = "Tick everything you have and we'll put the keepsakes that can be made from it first.",
 }: Props) {
   const router = useRouter();
+  const { settings } = useStoreSettings();
+  const shown = useMemo(
+    () => products ?? CATALOG_PRODUCTS.filter((p) => isProductAvailable(p.slug, settings)),
+    [products, settings],
+  );
 
   const countsByTag = useMemo(() => {
     const map = {} as Record<NeedTag, number>;
     for (const item of NEED_ITEMS) {
-      map[item.tag] = CATALOG_PRODUCTS.filter((p) => p.needTags.includes(item.tag)).length;
+      map[item.tag] = shown.filter((p) => p.needTags.includes(item.tag)).length;
     }
     return map;
-  }, []);
+  }, [shown]);
 
-  const matchCount = useMemo(() => getProductsForNeeds(selected).length, [selected]);
+  const matchCount = useMemo(() => getProductsForNeeds(selected, shown).ready.length, [selected, shown]);
 
   const toggle = (tag: NeedTag) => {
     const next = selected.includes(tag)
@@ -127,11 +138,7 @@ export function KeepsakeRouter({
         <div className={styles.statusBox}>
           <span className={styles.statusNum}>{matchCount}</span>
           <span className={styles.statusMeta}>
-            {selected.length === 0
-              ? "All keepsakes"
-              : matchCount === 1
-              ? "Match"
-              : "Matches"}
+            {selected.length === 0 ? "All keepsakes" : "Can be made now"}
           </span>
           {selected.length > 0 && (
             <button type="button" className={styles.clearBtn} onClick={clear}>

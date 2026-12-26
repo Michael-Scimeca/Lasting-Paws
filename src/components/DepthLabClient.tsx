@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { storeFacts } from "@/lib/storeFacts";
+import { useStoreSettings } from "./StoreSettingsProvider";
 import styles from "@/app/depth-lab/depth-lab.module.css";
 
 interface DepthParams {
@@ -439,6 +441,8 @@ function DebossedPawSvg({
 }
 
 export function DepthLabClient() {
+  const { settings } = useStoreSettings();
+  const facts = storeFacts(settings);
   const [activeId, setActiveId] = useState<string>("signature");
   const [params, setParams] = useState<DepthParams>(
     PRESETS.find((p) => p.id === "signature")!.params,
@@ -773,7 +777,7 @@ export function DepthLabClient() {
                   </h2>
                   <p className={styles.heroLede}>
                     Hand-engraved memorial keepsakes crafted in Schaumburg, Illinois. Every piece
-                    starts with a scaled proof emailed within 24 hours before we cut a single layer.
+                    starts with a scaled proof sent {facts.proof}, before we cut a single layer.
                   </p>
                   <div className={styles.heroBtns}>
                     <button type="button" className={styles.depthBtnPrimary}>
@@ -867,7 +871,7 @@ export function DepthLabClient() {
                 <div className={styles.stepCard}>
                   <div className={styles.stepTop}>
                     <span className={styles.stepNum}>01</span>
-                    <span className={styles.stepTag}>50% deposit locks spot</span>
+                    <span className={styles.stepTag}>{facts.depositTag}</span>
                   </div>
                   <h4>Tell us about them</h4>
                   <p>Pick a piece, enter their name and dates, and attach a phone photo if you have one.</p>
@@ -875,7 +879,7 @@ export function DepthLabClient() {
                 <div className={styles.stepCard}>
                   <div className={styles.stepTop}>
                     <span className={styles.stepNum}>02</span>
-                    <span className={styles.stepTag}>Within 1 day</span>
+                    <span className={styles.stepTag}>{settings.proofTurnaround}</span>
                   </div>
                   <h4>Approve your proof</h4>
                   <p>Review every letter on your scaled digital proof before we laser-cut a single layer.</p>
@@ -883,7 +887,7 @@ export function DepthLabClient() {
                 <div className={styles.stepCard}>
                   <div className={styles.stepTop}>
                     <span className={styles.stepNum}>03</span>
-                    <span className={styles.stepTag}>5–7 business days</span>
+                    <span className={styles.stepTag}>{facts.production}</span>
                   </div>
                   <h4>Engraved in Schaumburg</h4>
                   <p>Hand-assembled, inspected, and shipped padded — or ready for free local pickup.</p>

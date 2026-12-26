@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { OrderForm } from "@/components/OrderForm";
+import { currentStoreFacts } from "@/lib/storeFactsServer";
 
-export const metadata: Metadata = {
-  title: "Start your keepsake",
-  description:
-    "Pick a piece, share your pet's name and dates, and lock in your spot with a 50% refundable deposit before we email your scaled proof.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const facts = await currentStoreFacts();
+  return {
+    title: "Start your keepsake",
+    description: `Pick a piece, share your pet's name and dates, and check a scaled proof before anything is cut. ${facts.depositShort}`,
+  };
+}
 
 export default async function OrderPage({
   searchParams,
@@ -15,6 +18,7 @@ export default async function OrderPage({
   searchParams: Promise<{ item?: string; addons?: string }>;
 }) {
   const { item, addons } = await searchParams;
+  const facts = await currentStoreFacts();
   const initialAddons = addons ? addons.split(",").filter(Boolean) : [];
 
   return (
@@ -30,16 +34,15 @@ export default async function OrderPage({
                   Start your <span className="accent-gold">keepsake</span>
                 </h1>
                 <p className="lede" style={{ marginBottom: 22 }}>
-                  Pick a piece from the visual menu, tell us their name and what you have, and a
-                  50% refundable deposit locks in your workshop spot and scaled proof before we cut
-                  a thing.
+                  Pick a piece from the visual menu, tell us their name and what you have, and check
+                  a scaled proof before we cut a thing. {facts.depositShort}
                 </p>
 
                 <div className="order-promises">
                   <div className="order-promise">
                     <span>01</span>
                     <div>
-                      <strong>Scaled proof within a day</strong>
+                      <strong>Scaled proof {facts.proof}</strong>
                       <p>
                         Check the exact layout, spelling, and dates. Change the wording as many
                         times as you need at no charge.
@@ -72,8 +75,7 @@ export default async function OrderPage({
                     <div>
                       <strong>Hand-engraved in Schaumburg, IL</strong>
                       <p>
-                        Cut and shipped in 5–7 days after you approve, or ready for local pickup in
-                        the northwest suburbs.
+                        Ready to ship in {facts.production} after you approve. {facts.pickup}
                       </p>
                     </div>
                   </div>

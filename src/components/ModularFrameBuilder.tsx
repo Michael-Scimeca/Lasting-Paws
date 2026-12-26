@@ -49,7 +49,7 @@ import {
   vialPocketMm,
   vialWallWouldBe,
 } from "@/data/furVials";
-import { MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
+import { checkEngravingDimensions, MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
 import { boardFromMm, MIN_WALL_MM, rescaleLayout } from "@/lib/frameArrange";
 import { PhotoCropper } from "./PhotoCropper";
 import { LaserEngravedPhoto } from "./LaserEngravedPhoto";
@@ -1830,10 +1830,20 @@ export function ModularFrameBuilder({
     // Cleared so that picking the same photo again counts as a new choice.
     e.target.value = "";
     if (!file) return;
+    setCropping(null);
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      setPhotoNote("That is a PDF, and the frame needs a picture. Please pick a JPEG, PNG or HEIC photo.");
+      return;
+    }
     setPhotoNote("Preparing your photo\u2026");
     try {
       const intake = await intakePhoto(file);
       URL.revokeObjectURL(intake.previewUrl);
+      const size = checkEngravingDimensions(intake.width, intake.height);
+      if (!size.ok) {
+        setPhotoNote(`That photo is ${size.reason}`);
+        return;
+      }
       setPhotoNote(intake.notes.join(" ") || null);
       setCropping(intake.file);
     } catch (err) {
@@ -3724,7 +3734,8 @@ export function ModularFrameBuilder({
             {cropping && (
               <PhotoCropper
                 file={cropping}
-                aspect={1}
+                aspect={photoSizeMm.w / photoSizeMm.h}
+                minWidth={photoAdvice.minW}
                 onDone={applyPhoto}
                 onCancel={() => applyPhoto(cropping)}
               />

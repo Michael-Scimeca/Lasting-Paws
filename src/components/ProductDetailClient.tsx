@@ -40,9 +40,11 @@ import {
   priceItem,
   priceText,
   roundCents,
+  badgeText,
 } from "@/lib/pricing";
 import { MAX_QUANTITY } from "@/lib/orderItems";
 import { depositRate } from "@/lib/publicSettings";
+import { storeFacts } from "@/lib/storeFacts";
 import { variantForBoard, woodsForVariant } from "@/lib/variantWoods";
 import {
   isRaisedLetteringIncluded,
@@ -494,7 +496,7 @@ export function ProductDetailClient({
                 productName={product.name}
                 studioImage={activeImage}
                 studioAlt={product.alt}
-                badge={product.badge}
+                badge={badgeText(product, settings)}
                 petName={petName}
                 dates={dates}
                 engravingNote={engravingNote}
@@ -512,7 +514,7 @@ export function ProductDetailClient({
                 productName={product.name}
                 studioImage={activeImage}
                 studioAlt={product.alt}
-                badge={product.badge}
+                badge={badgeText(product, settings)}
                 petName={petName}
                 dates={dates}
                 engravingNote={engravingNote}
@@ -620,7 +622,7 @@ export function ProductDetailClient({
                   productName={product.name}
                   studioImage={activeImage}
                   studioAlt={product.alt}
-                  badge={product.badge}
+                  badge={badgeText(product, settings)}
                   petName={petName}
                   dates={dates}
                   engravingNote={engravingNote}
@@ -638,7 +640,7 @@ export function ProductDetailClient({
                   productName={product.name}
                   studioImage={activeImage}
                   studioAlt={product.alt}
-                  badge={product.badge}
+                  badge={badgeText(product, settings)}
                   petName={petName}
                   dates={dates}
                   engravingNote={engravingNote}
@@ -861,7 +863,7 @@ export function ProductDetailClient({
                 </li>
               </ul>
 
-              <p className="lp-pdp-turnaround">{product.turnaround}</p>
+              <p className="lp-pdp-turnaround">{storeFacts(settings).turnaround}</p>
             </div>
           </div>
         </div>

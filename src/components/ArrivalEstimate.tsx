@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { estimateArrival, formatArrival, nextOccasion } from "@/lib/leadTime";
+import { useStoreSettings } from "./StoreSettingsProvider";
 import styles from "./arrival-estimate.module.css";
 
 interface Props {
@@ -16,12 +17,13 @@ interface Props {
  */
 export function ArrivalEstimate({ showOccasion = true, className }: Props) {
   // Dates are worked out in the browser so a cached page can't show a stale one.
+  const { settings } = useStoreSettings();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   if (!ready) return null;
 
-  const window = estimateArrival();
-  const occasion = showOccasion ? nextOccasion() : null;
+  const window = estimateArrival(settings);
+  const occasion = showOccasion ? nextOccasion(settings) : null;
 
   return (
     <div className={`${styles.wrap}${className ? ` ${className}` : ""}`}>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "./SessionProvider";
+import { WorkshopEmailLink } from "./WorkshopEmailLink";
 import { usePawTransition } from "./PawTransitionProvider";
 
 export function SignInForm() {
@@ -178,7 +179,7 @@ export function SignInForm() {
           </button>
           <p className="form-note">
             Didn&rsquo;t arrive? Check spam, or email{" "}
-            <a href="mailto:hello@lastingpaws.example">hello@lastingpaws.example</a> and we&rsquo;ll
+            <WorkshopEmailLink /> and we&rsquo;ll
             send your order details by hand.
           </p>
         </>

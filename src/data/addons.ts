@@ -145,9 +145,3 @@ export function getAddonsForProduct(productId: string): ProductAddon[] {
   const cleanId = productId.replace(/^idea-/, "");
   return PRODUCT_ADDONS[cleanId] ?? [];
 }
-
-/** Shifts numeric dollar values inside price strings like "$48", "from $55", "$48–$65" by extraDollars. */
-export function addToPriceString(basePrice: string, extraDollars: number): string {
-  if (!extraDollars) return basePrice;
-  return basePrice.replace(/\$(\d+)/g, (_, num) => `$${Number(num) + extraDollars}`);
-}

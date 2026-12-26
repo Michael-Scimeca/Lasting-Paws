@@ -1,3 +1,9 @@
+import { transitText } from "@/lib/leadTime";
+import { calculateDeposit } from "@/lib/deposit";
+import { DEFAULT_PUBLIC_SETTINGS, depositRate, type PublicSettings } from "@/lib/publicSettings";
+import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
+import { storeFacts } from "@/lib/storeFacts";
+
 export type EmailTemplateId =
   | "confirm-email"
   | "welcome-signup"
@@ -52,8 +58,7 @@ export const DEFAULT_EMAIL_PALETTE: EmailPalette = {
   inkOnGold: "#1F2321",
 };
 
-const SITE_URL = "https://lastingpaws.example";
-const FROM_ADDR = "Lasting Paws <hello@lastingpaws.example>";
+const FROM_ADDR = `Lasting Paws <${CONTACT_EMAIL}>`;
 
 function escapeHtml(value: string): string {
   return value
@@ -337,11 +342,13 @@ export function buildConfirmEmail(params?: {
 export function buildWelcomeSignupEmail(params?: {
   customerName?: string;
   email?: string;
+  settings?: PublicSettings;
   palette?: EmailPalette;
   assetBase?: string;
 }): RenderedEmail {
   const p = params?.palette ?? DEFAULT_EMAIL_PALETTE;
   const base = params?.assetBase ?? "";
+  const facts = storeFacts(params?.settings ?? DEFAULT_PUBLIC_SETTINGS);
   const name = params?.customerName ?? "Sample Customer";
   const email = params?.email ?? "you@example.com";
 
@@ -390,8 +397,8 @@ export function buildWelcomeSignupEmail(params?: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${p.bg};border-left:3px solid ${p.gold};">
       <tr>
         <td style="padding:16px 20px;border-bottom:1px solid ${p.line};">
-          <strong style="display:block;font-family:'Barlow Condensed',Impact,'Arial Narrow',Arial,sans-serif;font-size:15px;letter-spacing:0.05em;text-transform:uppercase;color:${p.gold};margin-bottom:3px;">01 &middot; 50% deposit &amp; proof before we cut</strong>
-          <span style="font-size:13.5px;line-height:1.55;color:${p.soft};">A 50% deposit locks in your workshop spot and scaled proof — 100% refundable if you cancel before approving.</span>
+          <strong style="display:block;font-family:'Barlow Condensed',Impact,'Arial Narrow',Arial,sans-serif;font-size:15px;letter-spacing:0.05em;text-transform:uppercase;color:${p.gold};margin-bottom:3px;">01 &middot; A free proof before we cut</strong>
+          <span style="font-size:13.5px;line-height:1.55;color:${p.soft};">${escapeHtml(facts.depositShort)}</span>
         </td>
       </tr>
       <tr>
@@ -440,7 +447,7 @@ export function buildWelcomeSignupEmail(params?: {
       `Your Lasting Paws account is all set. Whenever you're ready, we're here to help turn the paw print, fur, collar, or favorite photo you brought home into something that lasts.`,
       ``,
       `What to expect:`,
-      `- 50% deposit locks in your workshop spot & scaled proof — 100% refundable before you approve.`,
+      `- A free scaled proof before anything is cut. ${facts.depositShort}`,
       `- Engraved in any language or alphabet at no extra charge.`,
       `- Track proofs and orders anytime in your profile: ${SITE_URL}/account`,
       ``,
@@ -461,11 +468,13 @@ export function buildOrderConfirmationEmail(params?: {
   itemTitle?: string;
   basePrice?: number;
   addons?: { label: string; price: number; image?: string }[];
+  settings?: PublicSettings;
   palette?: EmailPalette;
   assetBase?: string;
 }): RenderedEmail {
   const p = params?.palette ?? DEFAULT_EMAIL_PALETTE;
   const base = params?.assetBase ?? "";
+  const facts = storeFacts(params?.settings ?? DEFAULT_PUBLIC_SETTINGS);
   const name = params?.customerName ?? "Sample Customer";
   const email = params?.email ?? "you@example.com";
   const reference = params?.reference ?? "LP-2614";
@@ -515,12 +524,15 @@ export function buildOrderConfirmationEmail(params?: {
     )
     .join("");
 
-  const depositAmount = Math.round(total * 0.5);
-  const balanceDue = Math.max(0, total - depositAmount);
+  const { depositPercent, depositAmount, balanceDue } = calculateDeposit(
+    total,
+    "deposit",
+    depositRate(params?.settings ?? DEFAULT_PUBLIC_SETTINGS),
+  );
 
   const bodyHtml = `
     <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:${p.soft};">
-      Hi <strong style="color:${p.cream};">${escapeHtml(name)}</strong>, thank you for trusting us with <strong style="color:${p.cream};">${escapeHtml(petName)}&rsquo;s</strong> keepsake. Your <strong style="color:${p.gold};">$${depositAmount} (50%) deposit</strong> locks in your workshop spot and scaled proof — the remaining <strong style="color:${p.cream};">$${balanceDue} balance</strong> is due only after you approve every character.
+      Hi <strong style="color:${p.cream};">${escapeHtml(name)}</strong>, thank you for trusting us with <strong style="color:${p.cream};">${escapeHtml(petName)}&rsquo;s</strong> keepsake. Your <strong style="color:${p.gold};">$${depositAmount} (${depositPercent}%) deposit</strong> locks in your workshop spot and scaled proof — the remaining <strong style="color:${p.cream};">$${balanceDue} balance</strong> is due only after you approve every character.
     </p>
 
     ${renderStageBar(2, p)}
@@ -535,7 +547,7 @@ export function buildOrderConfirmationEmail(params?: {
                 Order ${escapeHtml(reference)}
               </td>
               <td align="right" style="font-family:'Barlow Condensed',Impact,'Arial Narrow',Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:${p.sage};padding-bottom:14px;">
-                Proof within 24 hours
+                Proof ${escapeHtml(facts.proof)}
               </td>
             </tr>
             <tr>
@@ -571,7 +583,7 @@ export function buildOrderConfirmationEmail(params?: {
             </tr>
             <tr>
               <td style="padding:6px 0 4px;font-family:'Barlow Condensed',Impact,'Arial Narrow',Arial,sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:${p.cream};">
-                50% Deposit to lock in order
+                ${depositPercent}% deposit
               </td>
               <td align="right" style="padding:6px 0 4px;font-family:'Barlow Condensed',Impact,'Arial Narrow',Arial,sans-serif;font-size:26px;font-weight:900;color:${p.gold};white-space:nowrap;">
                 $${depositAmount}
@@ -622,9 +634,9 @@ export function buildOrderConfirmationEmail(params?: {
     from: FROM_ADDR,
     to: email,
     subject: `We received your keepsake request for ${petName} (${reference})`,
-    preheader: `Order ${reference} locked in with $${depositAmount} deposit — scaled proof coming within 24 hours.`,
+    preheader: `Order ${reference} locked in with $${depositAmount} deposit — scaled proof coming ${facts.proof}.`,
     html: wrapEmailLayout({
-      preheader: `Order ${reference} locked in with $${depositAmount} deposit — scaled proof coming within 24 hours.`,
+      preheader: `Order ${reference} locked in with $${depositAmount} deposit — scaled proof coming ${facts.proof}.`,
       kicker: `Order ${reference}`,
       headingCream: "We have",
       headingGold: `${petName}’s order`,
@@ -642,13 +654,13 @@ export function buildOrderConfirmationEmail(params?: {
       ``,
       `Hi ${name},`,
       ``,
-      `Thank you for trusting us with ${petName}'s keepsake. Your $${depositAmount} (50%) deposit locks in your workshop spot and scaled proof within 24 hours — the remaining $${balanceDue} balance is due only after you approve every character (deposit is 100% refundable before approval).`,
+      `Thank you for trusting us with ${petName}'s keepsake. Your $${depositAmount} (${depositPercent}%) deposit locks in your workshop spot and scaled proof ${facts.proof} — the remaining $${balanceDue} balance is due only after you approve every character (deposit is 100% refundable before approval).`,
       ``,
       `Order summary:`,
       `- ${itemTitle}: $${basePrice}`,
       ...addons.map((a) => `- ${a.label}: +$${a.price}`),
       `Order total: $${total}`,
-      `50% Deposit to lock in order: $${depositAmount}`,
+      `${depositPercent}% deposit: $${depositAmount}`,
       `Remaining balance (due after proof approval): $${balanceDue}`,
       ``,
       `Engraving details:`,
@@ -851,7 +863,7 @@ export function buildDepositReceiptEmail(params?: {
   return {
     id: "deposit-receipt",
     name: "Deposit Receipt",
-    trigger: "Sent automatically when the 50% deposit clears",
+    trigger: "Sent when the deposit clears",
     from: FROM_ADDR,
     to: email,
     subject: `Deposit receipt for ${petName}’s keepsake (${reference})`,
@@ -982,17 +994,19 @@ export function buildFilesReceivedEmail(params?: {
   petName?: string;
   fileNames?: string[];
   proofEta?: string;
+  settings?: PublicSettings;
   palette?: EmailPalette;
   assetBase?: string;
 }): RenderedEmail {
   const p = params?.palette ?? DEFAULT_EMAIL_PALETTE;
   const base = params?.assetBase ?? "";
+  const facts = storeFacts(params?.settings ?? DEFAULT_PUBLIC_SETTINGS);
   const name = params?.customerName ?? "Sample Customer";
   const email = params?.email ?? "you@example.com";
   const reference = params?.reference ?? "LP-2614";
   const petName = params?.petName ?? "Biscuit";
   const fileNames = params?.fileNames ?? ["biscuit-clay-paw.jpg", "biscuit-portrait-window.jpg"];
-  const proofEta = params?.proofEta ?? "within 24 hours";
+  const proofEta = params?.proofEta ?? facts.proof;
 
   const fileRows = fileNames
     .map(
@@ -1122,7 +1136,7 @@ export function buildProofReadyEmail(params?: {
       bodyHtml,
       ctaLabel: "Review & approve proof",
       ctaUrl: `${SITE_URL}/account/orders/${reference}`,
-      secondaryCta: { label: "Request changes by email", url: `mailto:hello@lastingpaws.example?subject=Proof%20changes%20for%20${reference}` },
+      secondaryCta: { label: "Request changes by email", url: `mailto:${CONTACT_EMAIL}?subject=Proof%20changes%20for%20${reference}` },
       footnote: "Once you approve, we&rsquo;ll queue your piece for engraving and send your confirmed ship-by date.",
       palette: p,
       assetBase: base,
@@ -1423,7 +1437,7 @@ export function buildDelayNoticeEmail(params?: {
       ctaUrl: `${SITE_URL}/account/orders/${reference}?consent=1`,
       secondaryCta: {
         label: "Cancel for full refund",
-        url: `mailto:hello@lastingpaws.example?subject=CANCEL%20${reference}%20full%20refund`,
+        url: `mailto:${CONTACT_EMAIL}?subject=CANCEL%20${reference}%20full%20refund`,
       },
       footnote: "We never charge any fee when a delay is on our side. Full refunds are issued promptly to your original payment method.",
       palette: p,
@@ -1489,7 +1503,7 @@ export function buildBalanceDueEmail(params?: {
   return {
     id: "balance-due",
     name: "Balance Due",
-    trigger: "Sent when the finished keepsake is ready and the remaining 50% balance is due",
+    trigger: "Sent when the finished keepsake is ready and the remaining balance is due",
     from: FROM_ADDR,
     to: email,
     subject: `${petName}’s keepsake is finished — remaining balance ($${balanceDue.toFixed(2)}) (${reference})`,
@@ -1621,7 +1635,7 @@ export function buildShippedEmail(params?: {
   const itemTitle = params?.itemTitle ?? "The Keepsake Case (10×12″ Walnut)";
   const carrier = params?.carrier ?? "USPS Priority Mail";
   const trackingNumber = params?.trackingNumber ?? "9405 5112 0621 3849 1204 88";
-  const estimatedArrival = params?.estimatedArrival ?? "2–3 business days";
+  const estimatedArrival = params?.estimatedArrival ?? transitText();
   const cleanTrack = trackingNumber.replace(/\s+/g, "");
 
   const bodyHtml = `
@@ -1834,6 +1848,7 @@ export function buildAbandonedCartEmail(params?: {
   petName?: string;
   itemTitle?: string;
   itemPrice?: number;
+  settings?: PublicSettings;
   palette?: EmailPalette;
   assetBase?: string;
 }): RenderedEmail {
@@ -1844,7 +1859,7 @@ export function buildAbandonedCartEmail(params?: {
   const petName = params?.petName ?? "Biscuit";
   const itemTitle = params?.itemTitle ?? "The Keepsake Case (10×12″ Walnut)";
   const itemPrice = params?.itemPrice ?? 85;
-  const deposit = Math.round(itemPrice * 50) / 100;
+  const deposit = calculateDeposit(itemPrice, "deposit", depositRate(params?.settings ?? DEFAULT_PUBLIC_SETTINGS)).depositAmount;
 
   const bodyHtml = `
     <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:${p.soft};">
@@ -1887,7 +1902,7 @@ export function buildAbandonedCartEmail(params?: {
       bodyHtml,
       ctaLabel: "Return to your bag",
       ctaUrl: `${SITE_URL}/bag`,
-      secondaryCta: { label: "Ask a question", url: `mailto:hello@lastingpaws.example?subject=Question%20about%20my%20keepsake` },
+      secondaryCta: { label: "Ask a question", url: `mailto:${CONTACT_EMAIL}?subject=Question%20about%20my%20keepsake` },
       footnote: "We&rsquo;ll only send this reminder once — never a countdown timer or pushy sales chain.",
       commercial: true,
       palette: p,
@@ -1907,6 +1922,7 @@ export function buildAbandonedCartEmail(params?: {
 }
 
 export function getAllSampleEmails(opts?: {
+  settings?: PublicSettings;
   palette?: EmailPalette;
   assetBase?: string;
 }): RenderedEmail[] {

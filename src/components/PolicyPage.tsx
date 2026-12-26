@@ -1,10 +1,19 @@
+import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { POLICIES, type Policy } from "@/data/policies";
+import { fillFacts, fillFactsHtml } from "@/lib/storeFacts";
+import { currentStoreFacts } from "@/lib/storeFactsServer";
 
-export function PolicyPage({ slug }: { slug: string }) {
+export async function policyMetadata(slug: string): Promise<Metadata> {
+  const policy = POLICIES[slug];
+  return { title: policy.title, description: fillFacts(policy.description, await currentStoreFacts()) };
+}
+
+export async function PolicyPage({ slug }: { slug: string }) {
   const policy: Policy | undefined = POLICIES[slug];
   if (!policy) return null;
+  const facts = await currentStoreFacts();
 
   return (
     <>
@@ -21,7 +30,7 @@ export function PolicyPage({ slug }: { slug: string }) {
           <div className="wrap policy-wrap">
             <div
               className="policy-body"
-              dangerouslySetInnerHTML={{ __html: policy.bodyHtml }}
+              dangerouslySetInnerHTML={{ __html: fillFactsHtml(policy.bodyHtml, facts) }}
             />
           </div>
         </section>

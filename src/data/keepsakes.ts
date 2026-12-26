@@ -126,32 +126,19 @@ export const KEEPSAKES: KeepsakeProduct[] = [
   },
 ];
 
-export const ORDER_OPTIONS = [
-  "The Keepsake Case — 8×10″ (from $85)",
-  "The Keepsake Case — 10×12″ (from $110)",
-  "Fur keepsake box ($48)",
-  "Collar holder board ($40)",
-  "Paw print frame ($48)",
-  "Live-edge photo plaque (from $55)",
-  "Memorial ornament ($18, or 3 for $45)",
-  "Collar tag keychain ($22)",
-  "Slate wall plaque (from $45)",
-  "Urn or box plate (from $33)",
-  "Not sure yet — please advise",
-];
-
+/** Answers may use {{markers}}, filled in from the store settings: see lib/storeFacts.ts. */
 export const FAQS = [
   {
     q: "Will it fit the paw print my vet gave me?",
     a: "Yes — we cut the recess to your print rather than making you find a print that fits a frame. Clinics use a few different clay kits and the discs aren't all the same size, so we go off a photo of yours next to a ruler, or the print itself if you'd rather send it.",
   },
   {
-    q: "How does the 50% deposit work?",
-    a: "A 50% deposit at checkout locks in your spot in our Schaumburg workshop queue and covers your custom scaled proof (emailed within 24 hours). The remaining 50% balance is due by email link only after you approve every character — or you can choose to pay in full at checkout. Your deposit is 100% refundable if you cancel for any reason before approving your proof.",
+    q: "How does payment work?",
+    a: "We don't take payment on this site. {{payment}}",
   },
   {
     q: "How long does it take?",
-    a: "A proof comes back within a day, usually the same evening. Once you approve it, engraving and shipping take 5–7 days. If you're facing a service or burial date, say so in the form and we'll work around it.",
+    a: "Your proof arrives {{proof}}. Once you approve it, your piece is ready to ship in {{production}}, and Priority Mail usually takes {{transit}}. If you're facing a service or burial date, say so in the form and we'll work around it.",
   },
   {
     q: "Can you engrave a photo, really?",
@@ -175,7 +162,7 @@ export const FAQS = [
   },
   {
     q: "Is there a cheaper option?",
-    a: "The $18 ornament and the $22 metal keychain are the smallest pieces we make, and the keychain is the one people carry longest. If cost is the problem and a clinic referred you, mention it — we keep a few aside each month at no charge.",
+    a: "{{smallest}} If cost is the problem and a clinic referred you, mention it — we keep a few aside each month at no charge.",
   },
 ];
 

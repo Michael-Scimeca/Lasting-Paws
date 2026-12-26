@@ -7,6 +7,8 @@ import {
   type ReferringClinic,
 } from "@/data/clinics";
 import { PawLink } from "./PawTransitionProvider";
+import { storeFacts } from "@/lib/storeFacts";
+import { useStoreSettings } from "./StoreSettingsProvider";
 import styles from "./clinic-welcome.module.css";
 
 interface Props {
@@ -20,6 +22,7 @@ interface Props {
  * recess is already sized before the family measures anything.
  */
 export function ClinicWelcome({ code, clinic }: Props) {
+  const { settings } = useStoreSettings();
   useEffect(() => {
     storeReferral({
       code,
@@ -70,7 +73,7 @@ export function ClinicWelcome({ code, clinic }: Props) {
           </li>
           <li>
             <strong>Proof first</strong>
-            <span>a scaled layout by email within a day, free to change</span>
+            <span>a scaled layout {storeFacts(settings).proof}, free to change</span>
           </li>
         </ul>
 

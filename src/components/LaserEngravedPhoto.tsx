@@ -51,6 +51,10 @@ async function burnPhoto(src: string, aspect: number, dark: boolean): Promise<st
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("no canvas");
 
+  // A clear background is bare wood, not black.
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+
   // Cover crop.
   const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
   const dw = img.naturalWidth * scale;

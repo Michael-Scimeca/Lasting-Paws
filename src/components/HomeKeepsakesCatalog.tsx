@@ -1,69 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { KEEPSAKES } from "@/data/keepsakes";
-import { IDEAS, IdeaCategory } from "@/data/ideas";
-import { addToPriceString, getAddonImage, getAddonsForProduct, type ProductAddon } from "@/data/addons";
+import { getAddonImage } from "@/data/addons";
+import { CATALOG_PRODUCTS, type CatalogProduct } from "@/data/catalog";
+import type { IdeaCategory } from "@/data/ideas";
 import { BlobAccent, BlobMaskedImage } from "./BlobMaskedImage";
 import { StoryCalloutCard } from "./StoryCalloutCard";
 import { PawLink } from "./PawTransitionProvider";
 import { useLanguage } from "./LanguageProvider";
 import { useCart } from "./CartProvider";
-import { getProductBySlug, getWhatYouNeedForProduct } from "@/data/catalog";
+import { useStoreSettings } from "./StoreSettingsProvider";
+import { addonsForVariant, isProductAvailable, priceText } from "@/lib/pricing";
+import { quickAddLine } from "@/lib/quickAdd";
 import type { TranslationKey } from "@/lib/i18n";
 
 type CatalogFilter = "all" | IdeaCategory;
-
-interface UnifiedProduct {
-  id: string;
-  name: string;
-  image: string;
-  alt: string;
-  description: string;
-  meta: string;
-  materials: string;
-  price: string;
-  cat: IdeaCategory;
-  addons: ProductAddon[];
-}
-
-const CORE_CAT_MAP: Record<string, IdeaCategory> = {
-  "fur-keepsake-box": "fur",
-  "collar-holder-board": "home",
-  "paw-print-frame": "paw",
-  "live-edge-plaque": "paw",
-  "memorial-ornament": "gift",
-  "collar-tag-keychain": "gift",
-  "slate-wall-plaque": "home",
-  "urn-box-plate": "home",
-};
-
-const ALL_PRODUCTS: UnifiedProduct[] = [
-  ...KEEPSAKES.map((k) => ({
-    id: k.id,
-    name: k.name,
-    image: k.image,
-    alt: k.alt,
-    description: k.description,
-    meta: k.meta,
-    materials: k.materials,
-    price: k.price,
-    cat: CORE_CAT_MAP[k.id] ?? "paw",
-    addons: getAddonsForProduct(k.id),
-  })),
-  ...IDEAS.map((idea) => ({
-    id: idea.id,
-    name: idea.title,
-    image: idea.image,
-    alt: idea.alt,
-    description: idea.description,
-    meta: "",
-    materials: idea.materials,
-    price: idea.price,
-    cat: idea.cat,
-    addons: getAddonsForProduct(idea.id),
-  })),
-];
 
 const FILTERS: { id: CatalogFilter; labelKey: TranslationKey }[] = [
   { id: "all", labelKey: "cat.all" },
@@ -81,45 +32,27 @@ function ProductCard({
   selectedAddons,
   onToggleAddon,
 }: {
-  item: UnifiedProduct;
+  item: CatalogProduct;
   idx: number;
   selectedAddons: string[];
   onToggleAddon: (productId: string, addonId: string) => void;
 }) {
   const { t } = useLanguage();
   const { addItem } = useCart();
-  const chosenAddons = item.addons.filter((a) => selectedAddons.includes(a.id));
-  const extraDollars = chosenAddons.reduce((sum, a) => sum + a.price, 0);
-
-  const livePrice = addToPriceString(item.price, extraDollars);
+  const { settings } = useStoreSettings();
+  const addons = addonsForVariant(item, item.variants[0]);
+  const extraDollars = addons
+    .filter((a) => selectedAddons.includes(a.id))
+    .reduce((sum, a) => sum + a.price, 0);
+  const livePrice = priceText(item, settings, extraDollars);
   const productHref =
     selectedAddons.length > 0
-      ? `/shop/${encodeURIComponent(item.id)}?addons=${encodeURIComponent(selectedAddons.join(","))}`
-      : `/shop/${encodeURIComponent(item.id)}`;
+      ? `/shop/${item.slug}?addons=${encodeURIComponent(selectedAddons.join(","))}`
+      : `/shop/${item.slug}`;
 
   const handleQuickAdd = () => {
-    const catalogItem = getProductBySlug(item.id);
-    const firstVariant = catalogItem?.variants[0] ?? {
-      id: "standard",
-      label: "Standard Studio Finish",
-      priceDelta: 0,
-    };
-    const baseNum = catalogItem?.basePrice ?? (Number(item.price.match(/\$(\d+)/)?.[1]) || 45);
-    addItem({
-      productSlug: catalogItem?.slug ?? item.id,
-      productName: item.name,
-      image: item.image,
-      variantId: firstVariant.id,
-      variantLabel: firstVariant.label,
-      unitPrice: baseNum + firstVariant.priceDelta + extraDollars,
-      quantity: 1,
-      addons: chosenAddons.map((a) => ({ id: a.id, label: a.label, price: a.price })),
-      personalization: {
-        petName: "",
-        dates: "",
-        engravingNote: "",
-      },
-    });
+    const line = quickAddLine(item, settings, selectedAddons);
+    if (line) addItem(line);
   };
 
   return (
@@ -143,7 +76,7 @@ function ProductCard({
       <div className="card-needs" aria-label={`What you need for ${item.name}`}>
         <span className="card-needs-label">What you need</span>
         <div className="card-needs-pills">
-          {getWhatYouNeedForProduct(item.id).map((need) => (
+          {item.whatYouNeed.map((need) => (
             <span key={need} className="card-need-pill">
               {need}
             </span>
@@ -154,11 +87,11 @@ function ProductCard({
         <strong>{t("cat.materials")}</strong> {item.materials}
       </p>
 
-      {item.addons.length > 0 && (
+      {addons.length > 0 && (
         <div className="card-addons" aria-label={`Optional add-ons for ${item.name}`}>
           <span className="card-addons-label">{t("cat.addons")}</span>
           <div className="card-addons-list">
-            {item.addons.map((addon) => {
+            {addons.map((addon) => {
               const active = selectedAddons.includes(addon.id);
               const imgSrc = addon.image ?? getAddonImage(addon.id);
               return (
@@ -199,6 +132,7 @@ function ProductCard({
 
 export function HomeKeepsakesCatalog() {
   const { t } = useLanguage();
+  const { settings } = useStoreSettings();
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const [pickedAddons, setPickedAddons] = useState<Record<string, string[]>>({});
 
@@ -212,10 +146,8 @@ export function HomeKeepsakesCatalog() {
     });
   };
 
-  const visible =
-    filter === "all"
-      ? ALL_PRODUCTS
-      : ALL_PRODUCTS.filter((item) => item.cat === filter);
+  const onSale = CATALOG_PRODUCTS.filter((p) => isProductAvailable(p.slug, settings));
+  const visible = filter === "all" ? onSale : onSale.filter((item) => item.category === filter);
 
   return (
     <section id="keepsakes">
@@ -243,7 +175,7 @@ export function HomeKeepsakesCatalog() {
               aria-pressed={filter === f.id}
               onClick={() => setFilter(f.id)}
             >
-              {t(f.labelKey)}
+              {t(f.labelKey).replace("{n}", String(onSale.length))}
             </button>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { POLICIES } from "@/data/policies";
+import { fillFactsHtml, type StoreFacts } from "@/lib/storeFacts";
 
 /**
  * Which version of the terms a customer accepted.
@@ -15,16 +16,16 @@ import { POLICIES } from "@/data/policies";
  * the version being bumped.
  */
 
-export const TERMS_VERSION = "2026-12-13";
+export const TERMS_VERSION = "2026-12-26";
 
-/** Short hash of the live policy text, recomputed at import. */
-export function termsContentHash(): string {
+/** Short hash of the policy text as the customer read it, deposit and times included. */
+export function termsContentHash(facts: StoreFacts): string {
   const text = Object.values(POLICIES)
-    .map((p) => (typeof p === "string" ? p : JSON.stringify(p)))
+    .map((p) => fillFactsHtml(JSON.stringify(p), facts))
     .join("\n");
   return crypto.createHash("sha256").update(text).digest("hex").slice(0, 12);
 }
 
-export function currentTermsStamp(): string {
-  return `${TERMS_VERSION}+${termsContentHash()}`;
+export function currentTermsStamp(facts: StoreFacts): string {
+  return `${TERMS_VERSION}+${termsContentHash(facts)}`;
 }

@@ -7,6 +7,8 @@
  * product's price changed nothing a customer saw.
  */
 
+import { CONTACT_EMAIL } from "@/lib/site";
+
 export interface ProductOverride {
   enabled: boolean;
   priceOverride?: number;
@@ -41,7 +43,7 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   pickupLocation: "Schaumburg, IL 60173",
   proofTurnaround: "Within 24 hours",
   productionTurnaround: "5–7 business days",
-  workshopEmail: "hello@lastingpaws.example",
+  workshopEmail: CONTACT_EMAIL,
   acceptingOrders: true,
   pauseMessage:
     "Our Schaumburg workshop is currently catching up on custom engravings. Check back shortly or email us directly.",

@@ -4,6 +4,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PawLink } from "@/components/PawTransitionProvider";
 import { OpenOrderButton } from "@/components/OrderModal";
 import { FAQS } from "@/data/keepsakes";
+import { fillFacts } from "@/lib/storeFacts";
+import { currentStoreFacts } from "@/lib/storeFactsServer";
 
 export const metadata: Metadata = {
   title: "FAQ — The things people ask",
@@ -11,10 +13,10 @@ export const metadata: Metadata = {
     "Answers to common questions about clay paw prints, sending fur clippings or collars, portrait laser engraving, proofs, turnaround times, and pricing.",
 };
 
-const faqSchema = {
+const faqSchema = (faqs: typeof FAQS) => ({
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: FAQS.map((item) => ({
+  mainEntity: faqs.map((item) => ({
     "@type": "Question",
     name: item.q,
     acceptedAnswer: {
@@ -22,14 +24,16 @@ const faqSchema = {
       text: item.a,
     },
   })),
-};
+});
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const facts = await currentStoreFacts();
+  const faqs = FAQS.map((item) => ({ q: item.q, a: fillFacts(item.a, facts) }));
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }}
       />
 
       <SiteHeader />
@@ -50,7 +54,7 @@ export default function FaqPage() {
         <section style={{ paddingTop: 12 }}>
           <div className="wrap">
             <div>
-              {FAQS.map((item) => (
+              {faqs.map((item) => (
                 <details key={item.q} className="faq-item">
                   <summary>{item.q}</summary>
                   <p>{item.a}</p>

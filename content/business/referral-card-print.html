@@ -61,7 +61,11 @@
     margin-top:auto;padding-top:.17in;border-top:1px solid var(--line);
     font-size:9pt;line-height:1.55;
   }
+  .card4.back .foot{display:flex;align-items:center;justify-content:space-between;gap:.18in}
   .card4.back .foot .site{font-family:var(--serif);font-size:11.5pt;display:block;margin-bottom:.03in}
+  .reach span{display:block}
+  .qr{display:block;flex:none;width:.95in;height:.95in}   /* under .8in phones struggle to read it */
+  .qr svg{display:block;width:100%;height:100%}
   .card4.back .foot .disc{color:var(--copper);font-weight:600;display:block;margin-top:.07in}
 
   /* ---------- business card 3.5x2 ---------- */
@@ -76,6 +80,9 @@
   .card2 .line{font-family:var(--serif);font-size:10.5pt;line-height:1.3;margin:.15in 0 0;color:#2b312a}
   .card2 .bot{margin-top:auto;font-size:7.6pt;line-height:1.5;color:var(--soft)}
   .card2 .bot b{color:var(--ink);font-weight:600}
+  .card2 .cols{display:flex;gap:.14in;flex:1;min-height:0}
+  .card2 .words{flex:1;display:flex;flex-direction:column}
+  .card2 .qr{width:.85in;height:.85in;align-self:flex-end}
 
   @media print{
     body{background:#fff}
@@ -106,7 +113,7 @@
     <li>Cut on the dashed guides. The guides print very light; trim them off.</li>
   </ol>
   <div class="note">
-    <p style="margin:0"><strong>Before you print a batch:</strong> replace the placeholder name, domain, email and phone, and have a print shop run a single proof first. The card has no prices on it deliberately — a price list is what makes a clinic stop handing something out.</p>
+    <p style="margin:0"><strong>Before you print a batch:</strong> check the web address, email and phone on sheet 2, scan the code with your own phone, and have a print shop run a single proof first. These come from the site's settings, so once the real domain is set this page is right by itself. The card has no prices on it deliberately, because a price list is what makes a clinic stop handing it out.</p>
   </div>
 </div>
 
@@ -127,7 +134,7 @@
     <p class="head">If you'd like<br>somewhere<br>to keep it.</p>
     <div class="rule"></div>
     <p class="sig">Lasting Paws</p>
-    <p class="loc">Hand-engraved · Palatine, Illinois</p>
+    <p class="loc">Hand-engraved · Schaumburg, Illinois</p>
   </div>
 
   <div class="card4 front cut">
@@ -143,7 +150,7 @@
     <p class="head">If you'd like<br>somewhere<br>to keep it.</p>
     <div class="rule"></div>
     <p class="sig">Lasting Paws</p>
-    <p class="loc">Hand-engraved · Palatine, Illinois</p>
+    <p class="loc">Hand-engraved · Schaumburg, Illinois</p>
   </div>
 
 </div>
@@ -154,25 +161,31 @@
 
   <div class="card4 back cut">
     <p class="open">Most families come home holding a paw print, a lock of fur, and a collar — and nothing made to hold them.</p>
-    <p>We're a small workshop in Palatine. We engrave keepsakes by hand: one piece that keeps all three together, or something as small as a tag for your keys.</p>
+    <p>We're a small workshop in Schaumburg. We engrave keepsakes by hand: one piece that keeps all three together, or something as small as a tag for your keys.</p>
     <p>You'll see exactly how it will look, laid out to scale, before anything is cut. Change the wording as many times as you need.</p>
     <p class="quiet">There's no hurry at all, and no need if it isn't for you. Whenever you're ready — or not.</p>
     <div class="foot">
-      <span class="site">lastingpaws.example</span>
-      hello@lastingpaws.example &nbsp;·&nbsp; (000) 000-0000
-      <span class="disc">Tell us which clinic you came from and we'll take 10% off.</span>
+      <div>
+        <span class="site">{{site}}</span>
+        <span class="reach">{{contact}}</span>
+        <span class="disc">Tell us which clinic you came from and we'll take 10% off.</span>
+      </div>
+      <span class="qr" role="img" aria-label="QR code for {{site}}">{{qr}}</span>
     </div>
   </div>
 
   <div class="card4 back cut">
     <p class="open">Most families come home holding a paw print, a lock of fur, and a collar — and nothing made to hold them.</p>
-    <p>We're a small workshop in Palatine. We engrave keepsakes by hand: one piece that keeps all three together, or something as small as a tag for your keys.</p>
+    <p>We're a small workshop in Schaumburg. We engrave keepsakes by hand: one piece that keeps all three together, or something as small as a tag for your keys.</p>
     <p>You'll see exactly how it will look, laid out to scale, before anything is cut. Change the wording as many times as you need.</p>
     <p class="quiet">There's no hurry at all, and no need if it isn't for you. Whenever you're ready — or not.</p>
     <div class="foot">
-      <span class="site">lastingpaws.example</span>
-      hello@lastingpaws.example &nbsp;·&nbsp; (000) 000-0000
-      <span class="disc">Tell us which clinic you came from and we'll take 10% off.</span>
+      <div>
+        <span class="site">{{site}}</span>
+        <span class="reach">{{contact}}</span>
+        <span class="disc">Tell us which clinic you came from and we'll take 10% off.</span>
+      </div>
+      <span class="qr" role="img" aria-label="QR code for {{site}}">{{qr}}</span>
     </div>
   </div>
 
@@ -196,10 +209,12 @@
   var card = '<div class="card2 cut">'
     + '<div class="top">' + paw
     + '<div><p class="nm">Lasting Paws</p>'
-    + '<p class="sub">Engraved keepsakes · Palatine, IL</p></div></div>'
+    + '<p class="sub">Engraved keepsakes · Schaumburg, IL</p></div></div>'
+    + '<div class="cols"><div class="words">'
     + '<p class="line">Somewhere to keep the paw print, the fur and the collar.</p>'
-    + '<div class="bot"><b>lastingpaws.example</b><br>'
-    + 'hello@lastingpaws.example · (000) 000-0000</div>'
+    + '<div class="bot"><b>{{site}}</b>'
+    + '<span class="reach">{{contact}}</span></div></div>'
+    + '<span class="qr" role="img" aria-label="QR code for {{site}}">{{qr}}</span></div>'
     + '</div>';
 
   document.getElementById("sheet3").innerHTML = new Array(10).fill(card).join("");

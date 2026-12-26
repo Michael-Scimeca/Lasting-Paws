@@ -18,7 +18,7 @@ export function IdeasGrid() {
     <>
       <div className="ideas-intro">
         <div className="wrap wrap-ideas">
-          <h1>24 Etsy &amp; specialty-shop keepsakes you can make on a Longer Ray5 10W</h1>
+          <h1>{IDEAS.length} Etsy &amp; specialty-shop keepsakes you can make on a Longer Ray5 10W</h1>
           <p className="lede">
             Every piece below is cut or engraved on a 10W blue diode laser using 3mm Baltic birch or
             walnut plywood, veg-tan leather, natural slate, corked glass vials, or clear/tinted

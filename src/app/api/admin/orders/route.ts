@@ -13,6 +13,7 @@ import { audit } from "@/lib/admin/audit";
 import { writeFileAtomic } from "@/lib/fileLock";
 import { priceItem, quoteOrder } from "@/lib/pricing";
 import { toPublicSettings } from "@/lib/publicSettings";
+import { storeFacts } from "@/lib/storeFacts";
 import { currentTermsStamp } from "@/lib/terms";
 
 export const runtime = "nodejs";
@@ -118,7 +119,7 @@ export async function POST() {
     depositPercent: quote.deposit.depositPercent,
     depositAmount: quote.deposit.amountDueToday,
     balanceDue: quote.deposit.balanceDue,
-    termsVersion: currentTermsStamp(),
+    termsVersion: currentTermsStamp(storeFacts(settings)),
     status: "deposit_paid",
     depositStatus: "deposit_paid",
     depositPaidAt: receivedAt,

@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { calculateDeposit, type PaymentMethod, type PaymentPlan } from "@/lib/deposit";
 import { withFileLock, writeFileAtomic } from "@/lib/fileLock";
 import { cleanDate, cleanNumber, cleanOrderItem, cleanOrderItems, cleanText } from "@/lib/orderItems";
+import { CONTACT_EMAIL } from "@/lib/site";
 import type { StudioConfig } from "@/lib/studioConfig";
 
 export const ORDERS_DIR = path.join(process.cwd(), ".orders");
@@ -77,7 +78,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   pickupLocation: "Schaumburg, IL 60173",
   proofTurnaround: "Within 24 hours",
   productionTurnaround: "5–7 business days",
-  workshopEmail: "hello@lastingpaws.example",
+  workshopEmail: CONTACT_EMAIL,
   acceptingOrders: true,
   pauseMessage: "Our Schaumburg workshop is currently catching up on custom engravings. Check back shortly or email us directly.",
   announcementEnabled: false,

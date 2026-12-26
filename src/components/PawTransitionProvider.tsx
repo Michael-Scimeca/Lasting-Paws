@@ -22,6 +22,7 @@ import {
   getSwipeDirection,
   loadPawConfig,
 } from "@/lib/pawTransitionConfig";
+import { useScrollMemory } from "./useScrollMemory";
 
 interface PawTransitionContextValue {
   enabled: boolean;
@@ -291,6 +292,12 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
     busyRef.current = false;
   }, [getMovingParts]);
 
+  // Back or Forward pressed part-way through a swipe: drop the swipe.
+  const abandonSwipe = useCallback(() => {
+    if (busyRef.current) clearAllTransitionState();
+  }, [clearAllTransitionState]);
+  const { leave, restored } = useScrollMemory(pathname, abandonSwipe);
+
   // Immediately position the freshly-committed new route off-left BEFORE browser paints,
   // then fire the dual-page paw swipe (or let the active slow-load bat finish and launch on the next swipe!)
   useLayoutEffect(() => {
@@ -417,10 +424,10 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
     if ("scrollRestoration" in window.history) {
       window.history.scrollRestoration = "manual";
     }
-    if (!busyRef.current && !window.location.hash && window.scrollY > 4) {
+    if (!busyRef.current && !restored.current && !window.location.hash && window.scrollY > 4) {
       smoothScrollToY(0, { mode: "samePage" });
     }
-  }, [pathname, smoothScrollToY]);
+  }, [pathname, restored, smoothScrollToY]);
 
   const navigateWithPaw = useCallback(
     (href: string) => {
@@ -436,6 +443,8 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
 
       // Same page: smoothly scroll to hash target or smoothly glide to the top
       if (targetPath === currentPath) {
+        const [, query = ""] = pathAndQuery.split("?");
+        const sameQuery = query === window.location.search.replace(/^\?/, "");
         if (hasHash && typeof document !== "undefined") {
           const targetEl = document.getElementById(rawHash);
           if (targetEl) {
@@ -443,19 +452,21 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
             const headerH = headerEl ? headerEl.getBoundingClientRect().height : 78;
             const y = targetEl.getBoundingClientRect().top + window.scrollY - headerH - 16;
             smoothScrollToY(y, { mode: "samePage" });
-            window.history.replaceState(null, "", `#${rawHash}`);
+            if (sameQuery) window.history.replaceState(null, "", `#${rawHash}`);
+            else router.push(href, { scroll: false });
             return;
           }
         }
-        if (pathAndQuery.includes("?")) {
-          router.push(href, { scroll: false });
-        }
+        // A link to the plain shop clears whatever filters are on.
+        if (!sameQuery) router.push(href, { scroll: false });
         smoothScrollToY(0, { mode: "samePage" });
         return;
       }
 
       // Preload target route immediately so it is ready as soon as scroll completes
       router.prefetch(href);
+
+      leave();
 
       const pushDirect = () => {
         router.push(href, { scroll: false });
@@ -848,6 +859,7 @@ export function PawTransitionProvider({ children }: { children: React.ReactNode 
       cancelSmoothScroll,
       clearAllTransitionState,
       getMovingParts,
+      leave,
     ]
   );
 

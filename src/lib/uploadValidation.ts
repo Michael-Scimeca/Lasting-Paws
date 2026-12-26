@@ -80,7 +80,7 @@ export function checkEngravingDimensions(
   if (longSide < MIN_LONG_SIDE_PX || shortSide < MIN_SHORT_SIDE_PX) {
     return {
       ok: false,
-      reason: `too small for laser engraving (${width} × ${height} px). Please upload a photo at least ${MIN_LONG_SIDE_PX} × ${MIN_SHORT_SIDE_PX} px (original phone photos work great).`,
+      reason: `too small to come out clearly (${width} × ${height} px). Please send a photo at least ${MIN_LONG_SIDE_PX} × ${MIN_SHORT_SIDE_PX} px (original phone photos work great).`,
     };
   }
 

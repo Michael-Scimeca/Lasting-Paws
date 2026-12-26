@@ -1,3 +1,4 @@
+import { WorkshopEmailLink } from "./WorkshopEmailLink";
 import s from "./clinics-hero-layouts.module.css";
 
 const PROMISES: { text: React.ReactNode; key: string }[] = [
@@ -49,12 +50,9 @@ export function ClinicsHeroLayouts10() {
                 your clinic already makes.
               </p>
               <div className={s.ctaRow}>
-                <a
-                  className="btn btn-primary"
-                  href="mailto:hello@lastingpaws.example?subject=Clinic%20counter%20stand%20and%20cards"
-                >
+                <WorkshopEmailLink className="btn btn-primary" subject="Clinic counter stand and cards">
                   Request free counter kit
-                </a>
+                </WorkshopEmailLink>
                 <a className="btn btn-ghost" href="/referral-card.pdf" download>
                   Download printable PDF
                 </a>

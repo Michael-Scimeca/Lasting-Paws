@@ -5,7 +5,7 @@
  *   node scripts/set-domain.mjs lastingpaws.com
  *   node scripts/set-domain.mjs lastingpaws.com --dry
  *
- * Rewrites src/ and public/ (skipping .bak files and node_modules), then
+ * Rewrites src/, public/ and content/ (skipping .bak files and node_modules), then
  * prints the .env.local lines to add. Run it once, after the domain is bought
  * and before you deploy. Commit first so you can diff what changed.
  */
@@ -25,7 +25,7 @@ if (domain === OLD) {
   process.exit(1);
 }
 
-const ROOTS = ["src", "public"];
+const ROOTS = ["src", "public", "content"];
 const SKIP = /node_modules|\.next|\.bak-|\.git/;
 const TEXT = /\.(tsx?|jsx?|css|html|xml|json|md|txt)$/i;
 
@@ -58,5 +58,7 @@ console.log(`\nAlso add to .env.local (and to your host's environment settings):
 console.log(`NEXT_PUBLIC_SITE_DOMAIN=${domain}`);
 console.log(`NEXT_PUBLIC_CONTACT_EMAIL=hello@${domain}`);
 console.log(`ORDER_FROM_EMAIL=orders@${domain}`);
+console.log(`\nThen print the referral card again, so its address and QR code are right:\n`);
+console.log("node scripts/make-referral-card.mjs");
 console.log(`\nThen set up SPF, DKIM and DMARC for ${domain} with your email provider,`);
 console.log("or your proof and shipping mail will land in spam.\n");

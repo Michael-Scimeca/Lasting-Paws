@@ -3,6 +3,8 @@
 import { SPECIES } from "@/data/species";
 import { PawLink } from "./PawTransitionProvider";
 import { POLICIES, POLICY_ORDER } from "@/data/policies";
+import { CONTACT_PHONE } from "@/lib/site";
+import { WorkshopEmailLink } from "./WorkshopEmailLink";
 import { BrandLogo, useSelectedLogoVariant } from "./BrandLogo";
 
 interface SiteFooterProps {
@@ -31,11 +33,13 @@ export function SiteFooter({
           <div>
             <p className="foot-heading">Get in touch</p>
             <p style={{ margin: 0 }}>
-              <a href="mailto:hello@lastingpaws.example">hello@lastingpaws.example</a>
+              <WorkshopEmailLink />
             </p>
-            <p style={{ margin: 0 }}>
-              <a href="tel:+10000000000">(000) 000-0000</a>
-            </p>
+            {CONTACT_PHONE && (
+              <p style={{ margin: 0 }}>
+                <a href={`tel:${CONTACT_PHONE.replace(/[^+\d]/g, "")}`}>{CONTACT_PHONE}</a>
+              </p>
+            )}
           </div>
           <div>
             <p className="foot-heading">Pages</p>

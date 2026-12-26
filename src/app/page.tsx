@@ -5,7 +5,11 @@ import { LiveHomeHero } from "@/components/LiveHomeHero";
 import { HomeKeepsakesCatalog } from "@/components/HomeKeepsakesCatalog";
 import { KeepingThemGuide } from "@/components/KeepingThemGuide";
 import { KeepsakeRouter } from "@/components/KeepsakeRouter";
-import { absoluteUrl, CONTACT_EMAIL, SITE_URL } from "@/lib/site";
+import { getAdminSettings } from "@/lib/admin/store";
+import { priceRangeText } from "@/lib/pricing";
+import { toPublicSettings } from "@/lib/publicSettings";
+import { absoluteUrl, CONTACT_PHONE, SITE_URL } from "@/lib/site";
+import { storeFacts } from "@/lib/storeFacts";
 
 const localBusinessSchema = {
   "@context": "https://schema.org",
@@ -16,9 +20,7 @@ const localBusinessSchema = {
     "Hand-engraved pet memorial keepsakes — cases that hold a clay paw print, a lock of fur and the collar together, plus plaques, ornaments and engraved tags.",
   url: `${SITE_URL}/`,
   image: absoluteUrl("/og-image.png"),
-  email: CONTACT_EMAIL,
-  telephone: "+1-000-000-0000",
-  priceRange: "$18–$110",
+  ...(CONTACT_PHONE ? { telephone: CONTACT_PHONE } : {}),
   address: {
     "@type": "PostalAddress",
     addressLocality: "Schaumburg",
@@ -44,12 +46,18 @@ const localBusinessSchema = {
   ],
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const settings = toPublicSettings(await getAdminSettings());
+  const facts = storeFacts(settings);
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify({
+            ...localBusinessSchema,
+            email: settings.workshopEmail,
+            priceRange: priceRangeText(settings),
+          }) }}
       />
 
       <SiteHeader />
@@ -65,7 +73,7 @@ export default function HomePage() {
               selected={[]}
               mode="link"
               heading="What you need or have"
-              intro="Tick whatever you have and we will show only the keepsakes that can be made from it."
+              intro="Tick whatever you have and we will show you what can be made from it."
             />
           </div>
         </section>
@@ -98,7 +106,7 @@ export default function HomePage() {
               <div className="how-step-card">
                 <div className="how-step-top">
                   <span className="how-step-num">01</span>
-                  <span className="how-step-tag">50% deposit locks spot</span>
+                  <span className="how-step-tag">{facts.depositTag}</span>
                 </div>
                 <h3>Tell us about them</h3>
                 <p>
@@ -107,33 +115,31 @@ export default function HomePage() {
                     order page
                   </PawLink>{" "}
                   and tell us their name, their dates, and what you have — a print, fur, a
-                  collar, a photo. A 50% deposit reserves your workshop spot and is 100% refundable
-                  before proof approval.
+                  collar, a photo. {facts.depositShort}
                 </p>
               </div>
 
               <div className="how-step-card is-accent">
                 <div className="how-step-top">
                   <span className="how-step-num">02</span>
-                  <span className="how-step-tag">Within 1 day</span>
+                  <span className="how-step-tag">{settings.proofTurnaround}</span>
                 </div>
                 <h3>Approve your scaled proof</h3>
                 <p>
                   We email a scaled proof of the exact layout. Change the wording as many times
-                  as you like. The remaining 50% balance is due only when you approve — nothing is
-                  cut until you say go.
+                  as you like. {facts.balanceShort} Nothing is cut until you say go.
                 </p>
               </div>
 
               <div className="how-step-card">
                 <div className="how-step-top">
                   <span className="how-step-num">03</span>
-                  <span className="how-step-tag">5–7 business days</span>
+                  <span className="how-step-tag">{facts.production}</span>
                 </div>
                 <h3>Engraved in Schaumburg</h3>
                 <p>
-                  Hand-cut, assembled and padded for shipping anywhere in the US. Local pickup in
-                  Schaumburg if you&rsquo;d rather not wait.
+                  Hand-cut, assembled and padded for shipping anywhere in the US.
+                  {settings.localPickupEnabled && " Local pickup in Schaumburg if you’d rather not wait."}
                 </p>
               </div>
             </div>

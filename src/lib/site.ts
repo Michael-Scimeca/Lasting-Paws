@@ -18,6 +18,9 @@ export const SITE_URL = `https://${SITE_DOMAIN}`;
 export const CONTACT_EMAIL =
   process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || `hello@${SITE_DOMAIN}`;
 
+/** Shown in the footer and to search engines once it is set. */
+export const CONTACT_PHONE = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() || "";
+
 export const ORDERS_EMAIL =
   process.env.NEXT_PUBLIC_ORDERS_EMAIL?.trim() || `orders@${SITE_DOMAIN}`;
 

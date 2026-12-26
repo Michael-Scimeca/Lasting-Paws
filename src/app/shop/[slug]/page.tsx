@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ProductDetailClient } from "@/components/ProductDetailClient";
-import { CATALOG_PRODUCTS, getProductBySlug, getRelatedProducts } from "@/data/catalog";
+import { CATALOG_PRODUCTS, getProductBySlug, getRelatedProducts, type CatalogProduct } from "@/data/catalog";
+import { getAdminSettings } from "@/lib/admin/store";
+import { isProductAvailable, lowestPrice, priceText } from "@/lib/pricing";
+import { toPublicSettings, type PublicSettings } from "@/lib/publicSettings";
 import { absoluteUrl, BUSINESS_NAME, SITE_URL } from "@/lib/site";
 
 export function generateStaticParams() {
@@ -19,23 +22,24 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = getProductBySlug(slug);
   if (!product) return { title: "Keepsake not found", robots: { index: false, follow: true } };
+  const price = priceText(product, toPublicSettings(await getAdminSettings()));
   const url = absoluteUrl(`/shop/${product.slug}`);
   const image = absoluteUrl(product.image);
   const description = `${product.description} Materials: ${product.materials}`;
   return {
-    title: `${product.name} (${product.priceDisplay})`,
+    title: `${product.name} (${price})`,
     description,
     alternates: { canonical: url },
     openGraph: {
       type: "website",
       url,
-      title: `${product.name} — ${product.priceDisplay}`,
+      title: `${product.name} — ${price}`,
       description: product.description,
       images: [{ url: image, alt: product.alt }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${product.name} — ${product.priceDisplay}`,
+      title: `${product.name} — ${price}`,
       description: product.description,
       images: [image],
     },
@@ -47,7 +51,7 @@ export async function generateMetadata({
  * never disagree with the page. No rating or review fields: nothing has been
  * reviewed yet, and inventing them is exactly what gets rich results revoked.
  */
-function buildSchemas(product: NonNullable<ReturnType<typeof getProductBySlug>>) {
+function buildSchemas(product: CatalogProduct, settings: PublicSettings) {
   const url = absoluteUrl(`/shop/${product.slug}`);
 
   const productSchema = {
@@ -65,8 +69,10 @@ function buildSchemas(product: NonNullable<ReturnType<typeof getProductBySlug>>)
       "@type": "Offer",
       url,
       priceCurrency: "USD",
-      price: product.basePrice.toFixed(2),
-      availability: "https://schema.org/InStock",
+      price: lowestPrice(product, settings).toFixed(2),
+      availability: isProductAvailable(product.slug, settings)
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@id": `${SITE_URL}/#business` },
     },
@@ -94,11 +100,14 @@ export default async function ProductDetailPage({
   const product = getProductBySlug(slug);
   if (!product) notFound();
 
-  const related = getRelatedProducts(product.slug, 4);
+  const settings = toPublicSettings(await getAdminSettings());
+  const related = getRelatedProducts(product.slug, CATALOG_PRODUCTS.length)
+    .filter((p) => isProductAvailable(p.slug, settings))
+    .slice(0, 4);
 
   return (
     <>
-      {buildSchemas(product).map((schema, i) => (
+      {buildSchemas(product, settings).map((schema, i) => (
         <script
           key={i}
           type="application/ld+json"

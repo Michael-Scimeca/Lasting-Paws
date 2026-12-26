@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { listAdminOrders } from "@/lib/admin/store";
+import { currentStoreFacts } from "@/lib/storeFactsServer";
 import { currentTermsStamp } from "@/lib/terms";
 
 export const runtime = "nodejs";
@@ -67,7 +68,7 @@ export async function GET() {
       orderBytes: ordersDir.bytes,
       newestFileAt: ordersDir.newest ? new Date(ordersDir.newest).toISOString() : null,
     },
-    termsVersion: currentTermsStamp(),
+    termsVersion: currentTermsStamp(await currentStoreFacts()),
     secretsConfigured: {
       adminPassword: Boolean(process.env.ADMIN_PASSWORD_HASH),
       sessionSecret: Boolean(process.env.ADMIN_SESSION_SECRET),

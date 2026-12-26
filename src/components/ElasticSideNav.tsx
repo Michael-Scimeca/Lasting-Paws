@@ -5,6 +5,8 @@ import { SPECIES } from "@/data/species";
 import { usePathname } from "next/navigation";
 import { usePawTransition } from "./PawTransitionProvider";
 import { useSession } from "./SessionProvider";
+import { useModalFocus } from "./useModalFocus";
+import { WorkshopEmailLink } from "./WorkshopEmailLink";
 import { BrandLogo, useSelectedLogoVariant } from "./BrandLogo";
 import { POLICIES, POLICY_ORDER } from "@/data/policies";
 import {
@@ -53,6 +55,9 @@ export function ElasticSideNav() {
   const [shapeId, setShapeId] = useState<PawShapeId>("classic");
 
   const drawerRef = useRef<HTMLElement | null>(null);
+  /** The paw button and the drawer, since the button is also what closes it. */
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useModalFocus(menuRef, open);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const pawRef = useRef<HTMLImageElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -290,7 +295,7 @@ export function ElasticSideNav() {
   };
 
   return (
-    <>
+    <div ref={menuRef}>
       <div
         ref={backdropRef}
         className={`hm-nav-backdrop${open ? " is-open" : ""}`}
@@ -321,12 +326,12 @@ export function ElasticSideNav() {
         className={`hm-nav-drawer${open ? " is-open" : ""}`}
         aria-label="Site navigation"
         aria-hidden={!open}
+        inert={!open}
       >
         <button
           type="button"
           className="hm-nav-mobile-logo"
           aria-label="Lasting Paws Home"
-          tabIndex={open ? 0 : -1}
           onClick={() => handleLinkClick("/")}
         >
           <span className="hm-nav-mobile-logo-inner">
@@ -346,7 +351,6 @@ export function ElasticSideNav() {
                     type="button"
                     className={`hm-nav-link${isCurrent ? " is-current" : ""}`}
                     style={{ "--item-accent": item.accent } as React.CSSProperties}
-                    tabIndex={open ? 0 : -1}
                     onClick={() => handleLinkClick(item.href)}
                   >
                     <span className="hm-nav-text">
@@ -364,7 +368,6 @@ export function ElasticSideNav() {
               <li key={slug}>
                 <button
                   type="button"
-                  tabIndex={open ? 0 : -1}
                   onClick={() => handleLinkClick(`/${slug}`)}
                 >
                   {POLICIES[slug].title}
@@ -380,7 +383,6 @@ export function ElasticSideNav() {
                   type="button"
                   className="btn btn-primary"
                   style={{ width: "100%" }}
-                  tabIndex={open ? 0 : -1}
                   onClick={() => handleLinkClick("/account")}
                 >
                   Go to Profile
@@ -389,7 +391,6 @@ export function ElasticSideNav() {
                   type="button"
                   className="btn btn-ghost"
                   style={{ width: "100%" }}
-                  tabIndex={open ? 0 : -1}
                   onClick={() => {
                     fadeCloseRef.current = true;
                     setOpen(false);
@@ -406,17 +407,14 @@ export function ElasticSideNav() {
                   type="button"
                   className="btn btn-primary"
                   style={{ width: "100%" }}
-                  tabIndex={open ? 0 : -1}
                   onClick={() => handleLinkClick("/account")}
                 >
-                  Log in / Sign up
+                  Your orders and saved designs
                 </button>
               </div>
             )}
-            <a href="mailto:hello@lastingpaws.example" tabIndex={open ? 0 : -1}>
-              hello@lastingpaws.example
-            </a>
-            <span>Hand-engraved keepsakes &middot; 50% deposit locks your proof</span>
+            <WorkshopEmailLink />
+            <span>Hand-engraved keepsakes &middot; free proof before we cut</span>
           </div>
         </div>
       </nav>
@@ -431,6 +429,6 @@ export function ElasticSideNav() {
           className="lp-bag-paw-img"
         />
       </div>
-    </>
+    </div>
   );
 }

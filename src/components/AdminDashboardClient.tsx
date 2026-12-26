@@ -223,7 +223,6 @@ export function AdminDashboardClient({
   const { itemCount, clearCart } = useCart();
 
   const [tab, setTab] = useState<AdminTab>("orders");
-  const sampleEmails = useMemo(() => getAllSampleEmails(), []);
   const [orders, setOrders] = useState<AdminOrderRecord[]>(initialOrders);
   /* Whether each line's engraving has been proofed, keyed by order and item.
    * It lives here because the build sheet does the checking and the send panel
@@ -233,6 +232,7 @@ export function AdminDashboardClient({
   const [dangerOpen, setDangerOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [settings, setSettings] = useState<AdminSettings>(initialSettings);
+  const sampleEmails = useMemo(() => getAllSampleEmails({ settings }), [settings]);
   /** The settings as the server last gave them, to tell what has been edited. */
   const [savedSettings, setSavedSettings] = useState<AdminSettings>(initialSettings);
   const settingsDirty = useMemo(
@@ -2441,6 +2441,7 @@ export function AdminDashboardClient({
             <h2 id="lp-admin-email-previews">Previews</h2>
             <EmailPreviewStudio
               emails={sampleEmails}
+              settings={settings}
               embedded
               selectedId={selectedEmailId}
               onSelectId={setSelectedEmailId}

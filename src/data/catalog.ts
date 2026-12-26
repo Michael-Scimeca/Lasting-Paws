@@ -32,7 +32,6 @@ export interface CatalogProduct {
   defaultSize: ProductSizeSpec;
   variants: ProductVariant[];
   addons: ProductAddon[];
-  turnaround: string;
   whatsIncluded: string[];
   whatYouNeed: string[];
   needTags: NeedTag[];
@@ -909,7 +908,6 @@ const FLAGSHIP_KEEPSAKE_CASE: CatalogProduct = {
   defaultSize: getDefaultSizeFor("the-keepsake-case"),
   variants: PRODUCT_VARIANTS_MAP["the-keepsake-case"],
   addons: getAddonsForProduct("case-8x10"),
-  turnaround: "Free proof within 24 hours · Ships in 5–7 business days after approval",
   whatsIncluded: [
     "Custom-measured stepped recess cut to fit your clinic's clay paw disc",
     "Glass-covered lock of fur chamber",
@@ -941,7 +939,6 @@ const CORE_PRODUCTS: CatalogProduct[] = KEEPSAKES.map((k) => {
       { id: "standard", label: "Standard Studio Edition", priceDelta: 0, size: defaultSize },
     ],
     addons: getAddonsForProduct(k.id),
-    turnaround: "Free proof within 24 hours · Ships in 5–7 business days after approval",
     whatsIncluded: [
       "Hand-finished and laser-engraved in our Schaumburg, IL workshop",
       "Engraving included in any language, script, or accent at no extra charge",
@@ -952,6 +949,45 @@ const CORE_PRODUCTS: CatalogProduct[] = KEEPSAKES.map((k) => {
     needTags: getNeedTagsForProduct(k.id),
   };
 });
+
+/**
+ * What the label on each card says to a customer. The labels in ideas.ts are
+ * notes to ourselves about margins and competitors, and stay on /ideas.
+ */
+const SHOP_LABELS: Record<string, string> = {
+  "fur-vial-stand": "For a lock of fur",
+  "photo-collar-frame": "Photo and collar",
+  "nose-print-disc": "From a nose photo",
+  "paw-fur-window": "For a lock of fur",
+  "leather-keychain": "To carry with you",
+  "cat-whisker-box": "For cats",
+  "desktop-photo-paw-easel": "Photo and clay print",
+  "slate-portrait-plaque": "Natural slate",
+  "silhouette-wall-sign": "3D silhouette",
+  "portrait-magnet-tile": "Small gift",
+  "tea-light-holder": "Sympathy gift",
+  "bookmark-token-set": "Small gift",
+  "wind-chime-sail": "For the garden",
+  "slate-garden-stake": "Outdoor memorial",
+  "hardwood-photo-album": "Holds your photos",
+  "slate-coaster-set": "Natural slate",
+  "photo-memory-cube": "Keepsake box",
+  "window-suncatcher": "For a window",
+  "leather-memorial-cuff": "To wear",
+  "large-memory-chest": "Room for a collar and toy",
+  "plant-pot-marker": "Small gift",
+  "actual-ink-paw-tag": "From an ink print",
+  "collar-tag-valet-tray": "For every day",
+  "clinic-remembrance-plaque": "For clinics",
+  "breed-silhouette-fur-window": "Their breed, cut out",
+  "hinged-glass-memorial-cabinet": "Heirloom cabinet",
+  "two-tier-memory-shelf": "Holds toys and collar",
+  "slotted-collar-vial-frame": "3D raised lettering",
+  "twin-paw-dual-photo-frame": "Two photos and prints",
+  "scrabble-tile-shadow-box": "Letter tiles",
+  "laser-cut-keepsake-shadow-box": "Everything in one frame",
+  "scallop-photo-clay-collar-frame": "Clay, photo and collar",
+};
 
 const STUDIO_PRODUCTS: CatalogProduct[] = IDEAS.map((idea) => {
   const base = parseBasePrice(idea.price);
@@ -968,19 +1004,18 @@ const STUDIO_PRODUCTS: CatalogProduct[] = IDEAS.map((idea) => {
     image: idea.image,
     alt: idea.alt,
     description: idea.description,
-    meta: `${sizeLabel} · ${idea.badge}`,
+    meta: `${sizeLabel} · ${SHOP_LABELS[idea.id]}`,
     materials: idea.materials,
     basePrice: base,
     priceDisplay: idea.price,
     category: idea.cat,
-    badge: idea.badge,
+    badge: SHOP_LABELS[idea.id],
     defaultSize,
     variants: PRODUCT_VARIANTS_MAP[idea.id] ?? [
       { id: "standard", label: `${sizeLabel} — Standard Studio Finish`, priceDelta: 0, size: defaultSize },
       { id: "heirloom-walnut", label: `${sizeLabel} — Heirloom Walnut`, priceDelta: 12, size: defaultSize },
     ],
     addons: getAddonsForProduct(idea.id),
-    turnaround: "Free proof within 24 hours · Ships in 5–7 business days after approval",
     whatsIncluded: [
       "Made to order by hand in Schaumburg, Illinois",
       "Laser engraving in any language or alphabet included",
@@ -1017,20 +1052,65 @@ export function getRelatedProducts(slug: string, count = 4): CatalogProduct[] {
 
 
 /**
- * Pieces that can genuinely be made from what the family ticked, best match
- * first. No unrelated filler items are padded in when a selection is specific
- * (e.g. shed whiskers or an existing urn).
+ * What each piece can't be made without, where that isn't simply everything it
+ * can hold. Each inner list is a choice: any one of them will do.
  */
-export function getProductsForNeeds(selected: NeedTag[]): CatalogProduct[] {
-  if (selected.length === 0) return CATALOG_PRODUCTS;
-  const wanted = new Set(selected);
+const REQUIRED_NEEDS: Record<string, NeedTag[][]> = {
+  "fur-keepsake-box": [["fur"]],
+  "slate-wall-plaque": [["photo", "ink"]],
+  "nose-print-disc": [["photo", "ink"]],
+  "slate-coaster-set": [["photo", "ink"]],
+  "photo-memory-cube": [["collar", "fur"], ["photo"]],
+  "large-memory-chest": [["collar", "clay", "fur"], ["photo"]],
+  "breed-silhouette-fur-window": [["fur"]],
+  "two-tier-memory-shelf": [["collar"], ["photo"]],
+};
 
-  return CATALOG_PRODUCTS.map((product) => ({
-    product,
-    score: product.needTags.filter((t) => wanted.has(t)).length,
-    specificity: product.needTags.length,
-  }))
-    .filter((e) => e.score > 0)
-    .sort((a, b) => b.score - a.score || a.specificity - b.specificity)
-    .map((e) => e.product);
+/** What is still needed for this piece, given what the family has. */
+export function stillNeeded(product: CatalogProduct, have: NeedTag[]): NeedTag[][] {
+  // A piece that can be made from a name alone needs nothing else.
+  if (product.needTags.includes("nothing")) return [];
+  const required = REQUIRED_NEEDS[product.slug] ?? product.needTags.map((t) => [t]);
+  return required.filter((choice) => !choice.some((t) => have.includes(t)));
+}
+
+/**
+ * The pieces that use something the family ticked, best match first: those
+ * that can be made from it as it is, then those that need something more.
+ */
+export function getProductsForNeeds(
+  selected: NeedTag[],
+  products: CatalogProduct[] = CATALOG_PRODUCTS,
+): { ready: CatalogProduct[]; almost: CatalogProduct[] } {
+  if (selected.length === 0) return { ready: products, almost: [] };
+  const uses = (p: CatalogProduct) => p.needTags.filter((t) => selected.includes(t)).length;
+  const matches = products
+    .filter((p) => uses(p) > 0)
+    .sort((a, b) => uses(b) - uses(a) || a.needTags.length - b.needTags.length);
+  return {
+    ready: matches.filter((p) => stillNeeded(p, selected).length === 0),
+    almost: matches
+      .filter((p) => stillNeeded(p, selected).length > 0)
+      .sort((a, b) => stillNeeded(a, selected).length - stillNeeded(b, selected).length),
+  };
+}
+
+/** The materials a customer can pick between in the shop. */
+export type ShopMaterial = "walnut" | "maple" | "birch" | "slate";
+
+const SHOP_MATERIALS: ShopMaterial[] = ["walnut", "maple", "birch", "slate"];
+
+/**
+ * What a piece is made in. The choices on its page say so; where they only
+ * give a size, the list of materials does. That list also names backing boards
+ * and slate-grey metal, which nobody looking for walnut or slate means.
+ */
+export function shopMaterialsOf(product: CatalogProduct): ShopMaterial[] {
+  const named = (text: string) =>
+    SHOP_MATERIALS.filter((m) => text.toLowerCase().replace(/slate gr[ae]y/g, "").includes(m));
+  const fromChoices = named(product.variants.map((v) => v.label).join(" "));
+  if (fromChoices.length > 0) return fromChoices;
+  return /aluminum|leather/i.test(product.materials) && !/walnut|maple|birch/i.test(product.materials)
+    ? []
+    : named(product.materials);
 }
