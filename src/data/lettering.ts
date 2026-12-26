@@ -1,3 +1,4 @@
+import { ENGRAVING_FONTS, type EngravingFontId } from "./engraving-fonts";
 import {
   SYMBOL_SOLIDITY,
   SYMBOL_SOLIDITY_REF_MM,
@@ -266,6 +267,17 @@ export const RAISED_SAFE_FONT_IDS = new Set<string>([
 
 export function isRaisedSafeFont(fontId: string): boolean {
   return RAISED_SAFE_FONT_IDS.has(fontId);
+}
+
+/** The one joined script heavy enough to be cut as a single raised piece. */
+export const RAISED_SCRIPT_FONT: EngravingFontId = "pacifico";
+
+/** The font itself when it can be raised, or the closest one that can. */
+export function raisedSafeFont(fontId: EngravingFontId): EngravingFontId {
+  if (isRaisedSafeFont(fontId)) return fontId;
+  const group = ENGRAVING_FONTS.find((f) => f.id === fontId)?.group;
+  const safe = ENGRAVING_FONTS.filter((f) => isRaisedSafeFont(f.id));
+  return (safe.find((f) => f.group === group) ?? safe[0]).id;
 }
 
 /**

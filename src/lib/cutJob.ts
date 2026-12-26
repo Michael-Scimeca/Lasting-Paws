@@ -5,8 +5,7 @@ import { DEFAULT_FUR_VIAL_ID, getFurVial, vialPocketMm } from "@/data/furVials";
 import { isRaisedSafeSymbol } from "@/data/lettering";
 import { elementsForProduct } from "@/data/product-elements";
 import { engravableNote } from "./engravingText";
-import { boardFromMm, type PlacedMm } from "./frameArrange";
-import { defaultElements } from "./keepsakeLayout";
+import type { PlacedMm } from "./frameArrange";
 import {
   nameLineHeightEm,
   nameSizeIn,
@@ -17,7 +16,7 @@ import {
   subTrackingEm,
   type LetteringScale,
 } from "./letteringSize";
-import { engravedPhotoSizeMm, INK_PAW_MM } from "./handArt";
+import { engravedPhotoSizeMm, inkPawMm, photoWindowMm } from "./handArt";
 import { parsePrintSizeMm } from "./measurement";
 import { symbolSizeMmFor } from "./symbolLegibility";
 
@@ -182,19 +181,16 @@ export function cutQueryForItem(
     sizes.vial = { w: Math.round(pocket.widthMm), h: Math.round(pocket.heightMm) };
     q.set("vial", `${sizes.vial.w}x${sizes.vial.h}`);
   }
-  if (has.photo) {
-    const window = defaultElements(boardFromMm(board.widthMm, board.heightMm)).find(
-      (e) => e.id === "photo"
-    );
-    if (window) {
-      sizes.photo = { w: Math.round(window.widthMm), h: Math.round(window.heightMm) };
-      q.set("photo", `${sizes.photo.w}x${sizes.photo.h}`);
-    }
+  if (has.photo && c) {
+    const window = photoWindowMm(c.photoFrameStyle, board.heightMm);
+    sizes.photo = { w: window.w, h: window.h };
+    q.set("photo", `${window.w}x${window.h}${window.shape === "rect" ? "" : `,${window.shape}`}`);
   }
   if (has.collar) {
     const slots = collarSlotsMm(board.widthMm, undefined, options.strapThicknessMm);
-    const at = asOrdered ? c?.placedMm?.collar?.yMm : undefined;
-    q.set("collar", [slots.wMm, slots.hMm, slots.spanMm, ...(at ? [at] : [])].join(","));
+    const seen = asOrdered ? c?.placedMm?.collar : undefined;
+    const spanMm = Math.min(seen?.spanMm ?? slots.spanMm, board.widthMm - 20 - slots.wMm);
+    q.set("collar", [slots.wMm, slots.hMm, spanMm, ...(seen ? [seen.yMm] : [])].join(","));
   }
 
   /* Artwork the workshop burns from a picture. The file cannot hold it, so it
@@ -203,13 +199,14 @@ export function cutQueryForItem(
   const spot = (id: "clay" | "photo") =>
     asOrdered ? (c?.layoutMm?.[id] ?? c?.placedMm?.[id]) : undefined;
   if (has.engravedPhoto && c) {
-    const size = engravedPhotoSizeMm(c.photoFrameStyle);
+    const size = engravedPhotoSizeMm(c.photoFrameStyle, board.heightMm);
     const at = spot("photo");
     art.push(`photo:${mm(size.w)}x${mm(size.h)}${at ? `@${mm(at.xMm)},${mm(at.yMm)}` : ""}`);
   }
   if (has.engravedPaw) {
     const at = spot("clay");
-    art.push(`paw:${INK_PAW_MM}x${INK_PAW_MM}${at ? `@${mm(at.xMm)},${mm(at.yMm)}` : ""}`);
+    const paw = inkPawMm(board.heightMm);
+    art.push(`paw:${paw}x${paw}${at ? `@${mm(at.xMm)},${mm(at.yMm)}` : ""}`);
   }
   if (art.length > 0) q.set("art", art.join(";"));
 

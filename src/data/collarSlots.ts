@@ -40,9 +40,9 @@ export interface CollarSlots {
  * product named "slotted collar vial frame" is named for.
  *
  * Span is clamped to the board's interior, because the file's own rule is that
- * nothing is cut within 10 mm of an edge. A 7-inch strap on a narrow blank
- * would otherwise put a slot 9.6 mm from the edge, leaving a wall thin enough
- * to break out when the strap is pulled tight. Clamping gathers the strap
+ * nothing is cut within 10 mm of an edge. A long strap on a narrow blank would
+ * otherwise put a slot close to the edge, leaving a wall thin enough to break
+ * out when the strap is pulled tight. Clamping gathers the strap
  * slightly rather than cutting a board that will not survive being worn.
  */
 export function collarSlotsMm(

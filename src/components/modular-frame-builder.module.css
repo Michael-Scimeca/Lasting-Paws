@@ -49,8 +49,10 @@
 
 .headerRight {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .modeBtn {
@@ -289,8 +291,9 @@
   width: 100%;
   height: 100%;
   padding: 0;
-  /* Real 0.75" gallery moulding stock, so the border keeps its true
-     thickness instead of a fixed 20px that lied at every frame size. */
+  /* Real 0.75" gallery moulding stock at every frame and screen size. A fixed
+     pixel width left a phone a smaller opening than a desktop, so the same
+     8 x 10 lost its vial there. */
   border: calc(0.75 * var(--mfb-in)) solid transparent;
   box-sizing: border-box;
   background: transparent;
@@ -301,14 +304,12 @@
 
 /* Outer Frame Wood Moldings — 4 standard buyable gallery wood profiles */
 .frameWoodWalnut {
-  border-width: 20px;
   border-image-source: url("/images/frame-builder/outer-frame-walnut.png");
   border-image-slice: 44;
   border-image-repeat: stretch;
 }
 
 .frameWoodCharcoal {
-  border-width: 20px;
   border-image-source: url("/images/frame-builder/outer-frame-charcoal.png");
   border-image-slice: 44;
   border-image-repeat: stretch;
@@ -318,7 +319,6 @@
 }
 
 .frameWoodBirch {
-  border-width: 15px;
   border-image-source: url("/images/frame-builder/outer-frame-birch.png");
   border-image-slice: 31;
   border-image-repeat: stretch;
@@ -328,7 +328,6 @@
 }
 
 .frameWoodMaple {
-  border-width: 20px;
   border-image-source: url("/images/frame-builder/outer-frame-maple.png");
   border-image-slice: 44;
   border-image-repeat: stretch;
@@ -715,7 +714,7 @@
 
 /* Alternative: Laser-Engraved Ink Paw Mode */
 .inkPawDisc {
-  width: calc(3.2 * var(--mfb-in));
+  width: calc(var(--mfb-paw, 3.2) * var(--mfb-in));
   max-width: 100%;
   aspect-ratio: 1 / 1;
   display: flex;
@@ -847,7 +846,7 @@
 /* ─── Modular Picture Frame Container (8 laser-cut frame styles) ─── */
 .photoWrap {
   position: relative;
-  width: calc(2.6 * var(--mfb-in));
+  width: calc(var(--mfb-photo, 2.6) * var(--mfb-in));
   max-width: 100%;
   aspect-ratio: 1 / 1;
   display: flex;
@@ -885,7 +884,7 @@
 
 .photoWrapOval {
   aspect-ratio: 487 / 640;
-  width: calc(1.98 * var(--mfb-in));
+  width: calc(var(--mfb-photo, 2.6) * 0.761 * var(--mfb-in));
 }
 
 .slotPhotoSolo .photoWrapOval {
@@ -895,7 +894,7 @@
 
 .photoWrapArch {
   aspect-ratio: 452 / 640;
-  width: calc(1.84 * var(--mfb-in));
+  width: calc(var(--mfb-photo, 2.6) * 0.706 * var(--mfb-in));
 }
 
 .slotPhotoSolo .photoWrapArch {
@@ -1104,7 +1103,7 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 7px;
+  width: calc(0.2165 * var(--mfb-in));
   height: 76%;
   border-radius: 2px;
   background: linear-gradient(180deg, #100a06, #24170e);
@@ -1115,11 +1114,11 @@
 }
 
 .collarSlotLeft {
-  left: -3px;
+  left: calc(-0.108 * var(--mfb-in));
 }
 
 .collarSlotRight {
-  right: -3px;
+  right: calc(-0.108 * var(--mfb-in));
 }
 
 .collarCastShadow {
@@ -1398,6 +1397,18 @@
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+.undoNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 7px 11px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--on-bg);
+  border: 1px solid var(--line);
 }
 
 .sizeBar {
@@ -2270,14 +2281,14 @@
    customer looking at the frame wants to act on the thing they are looking at,
    not hunt for its name in a row of toggles. The chip stays as the way back.
 
-   Hidden until the piece is hovered: four × marks sitting permanently on a
-   memorial keepsake would be grim, and the frame is the thing being judged.
+   It sits just outside the piece it removes. On top of it, it hid the last
+   letters of the dates and left a finger nothing to hold the vial by.
 --------------------------------------------------------------------------- */
 
 .pieceDel {
   position: absolute;
-  top: -9px;
-  right: -9px;
+  top: -15px;
+  right: -15px;
   z-index: 8;
   width: 19px;
   height: 19px;
@@ -2324,15 +2335,22 @@
 /* The clay disc is round, so its bounding-box corner is empty space. A circle's
    45° point sits about 14.6% in from that corner on both axes. */
 .slotClay > .pieceDel {
-  top: calc(14.6% - 9px);
-  right: calc(14.6% - 9px);
+  top: calc(14.6% - 14px);
+  right: calc(14.6% - 14px);
 }
 
 
-/* The lettering is sized in cqw, so the badge must not inherit it. */
+/* The lettering is sized in cqw, so the badge must not inherit it. It stands
+   past the end of the line, level with its middle. */
 .markDel {
+  top: calc(50% - 9.5px);
+  right: -23px;
   font-size: 12px !important;
   line-height: 1 !important;
+}
+
+.engraveSymbol > .markDel {
+  right: -12px;
 }
 .engraveBand {
   position: relative;

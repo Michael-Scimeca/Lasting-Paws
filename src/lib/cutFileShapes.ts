@@ -74,6 +74,8 @@ export interface CutOp {
   wMm: number;
   hMm: number;
   round: boolean;
+  /** The edge of the blank itself, which has to be cut after everything on it. */
+  outline?: boolean;
   /** True when the operation falls outside the blank — it cannot be cut. */
   offBoard?: boolean;
 }

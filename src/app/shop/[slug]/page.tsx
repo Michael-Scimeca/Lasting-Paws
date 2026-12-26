@@ -109,7 +109,7 @@ export default async function ProductDetailPage({
       <SiteHeader />
       <main id="main">
         <Suspense fallback={null}>
-          <ProductDetailClient product={product} related={related} />
+          <ProductDetailClient key={product.slug} product={product} related={related} />
         </Suspense>
       </main>
       <SiteFooter />

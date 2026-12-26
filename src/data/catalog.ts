@@ -287,17 +287,17 @@ const PRODUCT_VARIANTS_MAP: Record<string, ProductVariant[]> = {
   "paw-print-frame": [
     {
       id: "standard-walnut",
-      label: "7×7″ Standard (up to 4.5″ clay disc) — Walnut",
+      label: "7×7″ Standard (up to 3.75″ clay disc) — Walnut",
       priceDelta: 0,
       note: "Square shadow frame",
-      size: { widthIn: 7, heightIn: 7, depthIn: 1.5, shape: "square", clayDiscIn: 4 },
+      size: { widthIn: 7, heightIn: 7, depthIn: 1.5, shape: "square", clayDiscIn: 3.75 },
     },
     {
       id: "large-walnut",
-      label: "8.5×8.5″ Large (up to 6″ clay disc) — Walnut",
+      label: "8.5×8.5″ Large (up to 5″ clay disc) — Walnut",
       priceDelta: 10,
       note: "Square shadow frame for large breeds",
-      size: { widthIn: 8.5, heightIn: 8.5, depthIn: 1.5, shape: "square", clayDiscIn: 5.5 },
+      size: { widthIn: 8.5, heightIn: 8.5, depthIn: 1.5, shape: "square", clayDiscIn: 5 },
     },
   ],
   "live-edge-plaque": [

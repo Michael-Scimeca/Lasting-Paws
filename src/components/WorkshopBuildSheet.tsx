@@ -138,7 +138,7 @@ export function WorkshopBuildSheet({
           CUT_OP_LABEL[el.getAttribute("data-op") ?? ""] ??
           (layer === "applique" ? "Raised lettering" : "Lettering");
 
-        const targets = [...svg.querySelectorAll("circle, rect, path, g")].filter(
+        const targets = [...svg.querySelectorAll("circle, ellipse, rect, path, g")].filter(
           (el) => !(el.tagName.toLowerCase() === "path" && el.closest("g"))
         );
         const rootCtm = svg.getScreenCTM();
@@ -188,6 +188,7 @@ export function WorkshopBuildSheet({
             wMm: w,
             hMm: h,
             round: el.tagName.toLowerCase() === "circle",
+            outline: el.getAttribute("data-op") === "outline",
             offBoard:
               x < -0.5 || y < -0.5 || x + w > widthMm + 0.5 || y + h > heightMm + 0.5,
           });
@@ -249,7 +250,7 @@ export function WorkshopBuildSheet({
     ].filter(Boolean) as string[];
     spec.push(["Pieces", pieces.length ? pieces.join(", ") : "lettering only"]);
     if (has.engravedPhoto) {
-      const size = engravedPhotoSizeMm(config.photoFrameStyle);
+      const size = engravedPhotoSizeMm(config.photoFrameStyle, cutJobBoard(item).heightMm);
       spec.push([
         "Photo",
         `laser-engraved, ${config.photoFrameStyle}, ${Math.round(size.w)} × ${Math.round(size.h)} mm · dither (Jarvis)`,
@@ -404,9 +405,12 @@ export function WorkshopBuildSheet({
   const unusedLayers = RUN_ORDER.filter((l) => !usedLayers.includes(l));
   /* Run order, not file order: engrave and score before cut, because once the
    * blank is cut free it can shift and anything burned after that lands wrong.
+   * The board's own outline is the last of the cuts for the same reason.
    * Appliqué last, on its own material. */
   const runOrdered = [...(ops ?? [])].sort(
-    (a, b) => RUN_ORDER.indexOf(a.layer) - RUN_ORDER.indexOf(b.layer) || a.yMm - b.yMm
+    (a, b) => RUN_ORDER.indexOf(a.layer) - RUN_ORDER.indexOf(b.layer) ||
+      Number(a.outline ?? false) - Number(b.outline ?? false) ||
+      a.yMm - b.yMm
   );
 
   const needed = proofItems.length;

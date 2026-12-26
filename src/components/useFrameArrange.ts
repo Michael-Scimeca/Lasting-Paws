@@ -8,6 +8,7 @@ import {
   outOfBounds,
   overlaps,
   overlapsShaped,
+  rescaleLayout,
   roundMm,
   type ArrangeId,
   type LayoutMm,
@@ -246,26 +247,15 @@ export function useFrameArrange({
     if (!prev || (prev.w === widthMm && prev.h === heightMm)) return;
     if (!layout || Object.keys(layout).length === 0) return;
 
-    const from = innerArea(boardFromMm(prev.w, prev.h));
-    const to = area;
-    const fw = from.maxX - from.minX;
-    const fh = from.maxY - from.minY;
-    if (fw <= 0 || fh <= 0) return;
-    const sx = (to.maxX - to.minX) / fw;
-    const sy = (to.maxY - to.minY) / fh;
-
-    const next: LayoutMm = {};
-    for (const [id, pos] of Object.entries(layout)) {
-      next[id] = {
-        ...pos,
-        xMm: Math.round(to.minX + (pos.xMm - from.minX) * sx),
-        yMm: Math.round(to.minY + (pos.yMm - from.minY) * sy),
-      };
-    }
     // Resting positions belong to the old board; let them be measured afresh.
     natural.current = {};
-    onLayoutChange(next, touched);
-  }, [widthMm, heightMm, area, layout, touched, onLayoutChange]);
+    // Nothing was placed by hand, so lay the pieces out again for this board.
+    if (!touched) {
+      onLayoutChange(undefined, false);
+      return;
+    }
+    onLayoutChange(rescaleLayout(layout, boardFromMm(prev.w, prev.h), board), true);
+  }, [widthMm, heightMm, board, layout, touched, onLayoutChange]);
 
   /**
    * The visible artwork inside a slot. A slot is a full-height flex cell, far
@@ -448,25 +438,38 @@ export function useFrameArrange({
    */
   useEffect(() => {
     if (layout || host.w <= 0) return;
-    const seeded = seedFromDom();
-    if (!seeded) return;
-    /* The symbol is deliberately left out of this.
-     *
-     * Pinning a piece on first measure is right for the inserts: they sit in
-     * the top row and should not ride along when the name size or line height
-     * changes. The symbol is not one of them — it is a child of the lettering
-     * band itself. Pinning it holds it at the position the band had when the
-     * page first measured, so the moment the lettering reflows (a longer quote
-     * wrapping to a second line is enough) the band moves and the symbol does
-     * not, and it ends up sitting on the name having never been touched.
-     *
-     * Left unseeded it simply flows with the band, which is where the layout
-     * intends it to be. Dragging it seeds it on the spot, so a customer who
-     * does want it somewhere else still gets a stored position. */
-    delete seeded.symbol;
-    delete seeded.name;
-    delete seeded.sub;
-    if (Object.keys(seeded).length > 0) onLayoutChange(seeded, false);
+    /* Only once the preview has stopped moving. The frame animates to its size
+     * and the lettering changes height when its font arrives; positions read
+     * part way through pinned the paw to the bottom of the frame on a phone.
+     * Every resize restarts the wait. */
+    let live = true;
+    const timer = setTimeout(async () => {
+      await document.fonts?.ready;
+      if (!live) return;
+      const seeded = seedFromDom();
+      if (!seeded) return;
+      /* The symbol is deliberately left out of this.
+       *
+       * Pinning a piece on first measure is right for the inserts: they sit in
+       * the top row and should not ride along when the name size or line height
+       * changes. The symbol is not one of them — it is a child of the lettering
+       * band itself. Pinning it holds it at the position the band had when the
+       * page first measured, so the moment the lettering reflows (a longer quote
+       * wrapping to a second line is enough) the band moves and the symbol does
+       * not, and it ends up sitting on the name having never been touched.
+       *
+       * Left unseeded it simply flows with the band, which is where the layout
+       * intends it to be. Dragging it seeds it on the spot, so a customer who
+       * does want it somewhere else still gets a stored position. */
+      delete seeded.symbol;
+      delete seeded.name;
+      delete seeded.sub;
+      if (Object.keys(seeded).length > 0) onLayoutChange(seeded, false);
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [layout, host.w, seedFromDom, onLayoutChange]);
 
   /**
@@ -785,11 +788,13 @@ export function useFrameArrange({
       const el = slotRefs.current[part] ?? textRefs.current[part];
       if (!el) continue;
       const r = inkRect(el);
-      if (!r) continue;
+      // The words themselves: a line's own box can be as wide as the frame.
+      const words = measureLines(el)?.rect;
+      if (!r || !words) continue;
       textBoxes[part] = {
-        xMm: (r.left + r.width / 2 - fr.left) / pxPerMm,
+        xMm: (words.left + words.width / 2 - fr.left) / pxPerMm,
         yMm: heightMm - (r.top + r.height / 2 - fr.top) / pxPerMm,
-        wMm: r.width / pxPerMm,
+        wMm: words.width / pxPerMm,
         hMm: r.height / pxPerMm,
       };
     }
@@ -847,11 +852,11 @@ export function useFrameArrange({
       }
     }
 
-    // Lettering can be dragged too, so check each moved line against recesses,
-    // the collar, and the frame edge.
+    // A long quote or a big name can run over a recess, the collar or the frame
+    // edge without anything being dragged, so every line is checked.
     for (const part of ["name", "sub"] as const) {
       const lineBox = textBoxes[part];
-      if (!lineBox || !layout?.[part]) continue;
+      if (!lineBox) continue;
       if (outOfBounds(board, { xMm: lineBox.xMm, yMm: lineBox.yMm }, lineBox.wMm / 2, lineBox.hMm / 2)) {
         bad.add(part);
         textHits.add(part);
@@ -874,7 +879,7 @@ export function useFrameArrange({
         textOnCollar = true;
       }
     }
-    if ((layout?.name || layout?.sub) && textBoxes.name && textBoxes.sub) {
+    if (textBoxes.name && textBoxes.sub) {
       if (overlapsShaped(textBoxes.name, textBoxes.sub, 0)) {
         bad.add("name");
         bad.add("sub");
@@ -1104,8 +1109,8 @@ export function useFrameArrange({
       const pos = layout?.[id];
       if (!pos?.artWPct || !pos?.artHPct) return {};
       return {
-        top: `calc(${((100 - pos.artHPct) / 2).toFixed(2)}% - 9px)`,
-        right: `calc(${((100 - pos.artWPct) / 2).toFixed(2)}% - 9px)`,
+        top: `calc(${((100 - pos.artHPct) / 2).toFixed(2)}% - 14px)`,
+        right: `calc(${((100 - pos.artWPct) / 2).toFixed(2)}% - 14px)`,
       };
     },
     [layout]
@@ -1133,6 +1138,12 @@ export function useFrameArrange({
       if (!el?.isConnected) continue;
       const r = artOf(el, id).getBoundingClientRect();
       if (r.width > 0 && r.height > 0) out[id] = round(m.toMm(r));
+    }
+    // The slots are drawn at the two ends of the strap, so the strap's length
+    // on screen is the distance to cut between them.
+    const strap = slotRefs.current.collar?.getBoundingClientRect();
+    if (out.collar && strap) {
+      out.collar.spanMm = Math.round((strap.width / m.pxPerMm) * 10) / 10;
     }
     for (const id of ["name", "sub"] as const) {
       const el = slotRefs.current[id];

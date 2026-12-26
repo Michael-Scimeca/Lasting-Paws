@@ -82,6 +82,8 @@ function cleanPlacedMm(v: unknown): PlacedMm | undefined {
     const pos = at(src[id]);
     if (pos) out[id] = pos;
   }
+  const spanMm = cleanNumber(record(src.collar)?.spanMm, 20, 1000);
+  if (out.collar && spanMm !== undefined) out.collar.spanMm = spanMm;
   for (const id of ["name", "sub"] as const) {
     const pos = at(src[id]);
     const raw = record(src[id])?.lines;

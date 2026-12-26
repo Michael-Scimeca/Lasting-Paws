@@ -98,7 +98,7 @@ export const PRODUCT_SIZE_DEFAULTS: Record<string, ProductSizeSpec> = {
   "the-keepsake-case": { widthIn: 8, heightIn: 10, depthIn: 1.75, shape: "portrait", clayDiscIn: 3.75 },
   "fur-keepsake-box": { widthIn: 4, heightIn: 4, depthIn: 3, shape: "square" },
   "collar-holder-board": { widthIn: 6, heightIn: 8, depthIn: 0.5, shape: "portrait" },
-  "paw-print-frame": { widthIn: 7, heightIn: 7, depthIn: 1.5, shape: "square", clayDiscIn: 4 },
+  "paw-print-frame": { widthIn: 7, heightIn: 7, depthIn: 1.5, shape: "square", clayDiscIn: 3.75 },
   "live-edge-plaque": { widthIn: 6, heightIn: 8, depthIn: 0.75, shape: "portrait" },
   "memorial-ornament": { widthIn: 3, heightIn: 3, depthIn: 0.2, shape: "round" },
   "collar-tag-keychain": { widthIn: 1.25, heightIn: 1.25, depthIn: 0.06, shape: "round" },
@@ -379,10 +379,8 @@ export const INSERT_SPECS = {
   photoFrameOval: { widthIn: 1.98, heightIn: 2.6 },
   /** Arched photo frame (art aspect 452:640), same 2.6" tall stock */
   photoFrameArch: { widthIn: 1.84, heightIn: 2.6 },
-  /** Collar strap as it hangs across the slotted rail */
-  collarStrap: { widthIn: 7.0, heightIn: 0.68 },
-  /** Ink-paw engraving disc when clay is not used */
-  inkPawDisc: { widthIn: 3.2, heightIn: 3.2 },
+  /** Collar strap between its two slots, as the preview draws it */
+  collarStrap: { widthIn: 5.3, heightIn: 0.68 },
 } as const satisfies Record<string, InsertSpec>;
 
 /** Routed lip around the clay recess, per side, in inches. */
@@ -441,6 +439,7 @@ export function computeInteriorFit({
   clayDiscIn = DEFAULT_CLAY_DISC_IN,
   vialVariant = "vial",
   photoVariant = "square",
+  photoScale = 1,
   openingOverrideIn,
 }: {
   frameWidthIn: number;
@@ -452,6 +451,8 @@ export function computeInteriorFit({
   clayDiscIn?: number;
   vialVariant?: "vial" | "twineBox";
   photoVariant?: "square" | "oval" | "arch";
+  /** Below 1 on a short board, where the photo is made smaller. */
+  photoScale?: number;
   /**
    * The opening as the preview actually draws it.
    *
@@ -485,13 +486,13 @@ export function computeInteriorFit({
     );
   }
   if (showPhoto) {
-    inserts.push(
+    const full =
       photoVariant === "oval"
         ? INSERT_SPECS.photoFrameOval
         : photoVariant === "arch"
           ? INSERT_SPECS.photoFrameArch
-          : INSERT_SPECS.photoFrame
-    );
+          : INSERT_SPECS.photoFrame;
+    inserts.push({ widthIn: full.widthIn * photoScale, heightIn: full.heightIn * photoScale });
   }
 
   // Inserts are physical objects at fixed sizes, so a set too wide for one row

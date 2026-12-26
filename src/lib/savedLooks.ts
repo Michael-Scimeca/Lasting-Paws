@@ -19,6 +19,8 @@ export interface SavedLook<T = unknown> {
   label: string;
   savedAt: number;
   config: T;
+  /** The board it was composed on, so it can be fitted to another size. */
+  boardMm?: { w: number; h: number };
 }
 
 function keyFor(productSlug: string): string {
@@ -70,17 +72,22 @@ export function readLooks<T>(productSlug: string): SavedLook<T>[] {
 export function saveLook<T>(
   productSlug: string,
   label: string,
-  config: T
+  config: T,
+  boardMm?: { w: number; h: number }
 ): SavedLook<T>[] {
   const existing = readLooks<T>(productSlug);
   const fingerprint = JSON.stringify(config);
-  const deduped = existing.filter((l) => JSON.stringify(l.config) !== fingerprint);
+  const board = JSON.stringify(boardMm);
+  const deduped = existing.filter(
+    (l) => JSON.stringify(l.config) !== fingerprint || JSON.stringify(l.boardMm) !== board
+  );
   const next: SavedLook<T>[] = [
     {
       id: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       label,
       savedAt: Date.now(),
       config,
+      boardMm,
     },
     ...deduped,
   ].slice(0, MAX_LOOKS);

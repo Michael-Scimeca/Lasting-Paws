@@ -9,6 +9,7 @@ import {
 import type { EngravingFontId } from "@/data/engraving-fonts";
 import { CUT_LAYERS } from "./cutLayers";
 import { boardFromMm } from "./frameArrange";
+import type { PhotoWindowShape } from "./handArt";
 import { baselineDropEm, lineWidthMm, outlineLine, unsupportedCharacters } from "./letterOutlines";
 import { subParagraph } from "./letteringSize";
 import { lettersToCut } from "./lettersToCut";
@@ -134,7 +135,7 @@ export interface CutFileSpec {
   /** Pocket for the fur vial, in millimetres, clearance already included. */
   vialPocketMm?: { wMm: number; hMm: number };
   /** Photo window, cut right through. An engraved photo has none. */
-  photoApertureMm?: { wMm: number; hMm: number };
+  photoApertureMm?: { wMm: number; hMm: number; shape?: PhotoWindowShape };
   /**
    * The pair of slots a collar strap threads through, their centre-to-centre
    * span, and how far up the board they sit when the preview has placed them.
@@ -328,6 +329,29 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     `width="${kerfHole(b.w, kerfMm).toFixed(2)}" height="${kerfHole(b.h, kerfMm).toFixed(2)}" ` +
     `rx="1.5" fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"/>`;
 
+  /** The hole follows its frame: a square one shows round an oval frame. */
+  const photoWindow = (shape: PhotoWindowShape = "rect") => {
+    if (shape === "rect") return rect("photo");
+    return (b: Box) => {
+      const rx = kerfHole(b.w, kerfMm) / 2;
+      const ry = kerfHole(b.h, kerfMm) / 2;
+      const [x0, x1] = [b.cx - rx, b.cx + rx].map((v) => v.toFixed(2));
+      const line = `fill="none" stroke="${CUT_LAYERS.cut}" stroke-width="0.1"`;
+      if (shape === "ellipse") {
+        return (
+          `  <ellipse data-op="photo" cx="${b.cx.toFixed(2)}" cy="${b.cy.toFixed(2)}" ` +
+          `rx="${rx.toFixed(2)}" ry="${ry.toFixed(2)}" ${line}/>`
+        );
+      }
+      const shoulder = (b.cy - ry + rx).toFixed(2);
+      const foot = (b.cy + ry).toFixed(2);
+      return (
+        `  <path data-op="photo" d="M${x0} ${foot}V${shoulder}` +
+        `A${rx.toFixed(2)} ${rx.toFixed(2)} 0 0 1 ${x1} ${shoulder}V${foot}Z" ${line}/>`
+      );
+    };
+  };
+
   const pieces: Piece[] = [];
   if (clayDiscMm) {
     pieces.push({
@@ -344,7 +368,12 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     pieces.push({ id: "vial", w: vialPocketMm.wMm, h: vialPocketMm.hMm, draw: rect("vial") });
   }
   if (photoApertureMm) {
-    pieces.push({ id: "photo", w: photoApertureMm.wMm, h: photoApertureMm.hMm, draw: rect("photo") });
+    pieces.push({
+      id: "photo",
+      w: photoApertureMm.wMm,
+      h: photoApertureMm.hMm,
+      draw: photoWindow(photoApertureMm.shape),
+    });
   }
   const artBoxes: { art: HandArt; box: Box }[] = [];
   for (const art of handArt) {

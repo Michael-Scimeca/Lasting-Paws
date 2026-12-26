@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { ENGRAVING_FONTS, type EngravingFontId } from "@/data/engraving-fonts";
-import { isRaisedSafeFont } from "@/data/lettering";
+import { isRaisedSafeFont, RAISED_SCRIPT_FONT, raisedSafeFont } from "@/data/lettering";
 import {
   EngravingSymbolSvg,
   getEngravingSymbol,
@@ -50,15 +50,21 @@ import {
   vialWallWouldBe,
 } from "@/data/furVials";
 import { MIN_LONG_SIDE_PX } from "@/lib/uploadValidation";
-import { defaultElements } from "@/lib/keepsakeLayout";
-import { boardFromMm, MIN_WALL_MM } from "@/lib/frameArrange";
+import { boardFromMm, MIN_WALL_MM, rescaleLayout } from "@/lib/frameArrange";
 import { PhotoCropper } from "./PhotoCropper";
 import { LaserEngravedPhoto } from "./LaserEngravedPhoto";
-import { engravedShapeFor } from "@/lib/handArt";
+import {
+  engravedPhotoSizeMm,
+  engravedShapeFor,
+  inkPawMm,
+  photoLongSideMm,
+  photoWindowMm,
+} from "@/lib/handArt";
 import {
   computeStageScaleLayout,
   computeInteriorFit,
   DEFAULT_CLAY_DISC_IN,
+  INSERT_SPECS,
   type PhysicalDimensions,
 } from "@/lib/dimensions";
 
@@ -498,6 +504,19 @@ export function supportsModularFrameBuilder(slug: string): boolean {
   return slug in MODULAR_FRAME_PRESETS;
 }
 
+/** What decides how much room the pieces in the frame need. */
+const LAYOUT_KEYS = [
+  "showClay",
+  "showPhoto",
+  "showVial",
+  "pawMode",
+  "furStyle",
+  "vialSizeId",
+  "photoFinish",
+  "photoFrameStyle",
+  "swapSides",
+] as const satisfies readonly (keyof ModularFrameConfig)[];
+
 export function getModularFrameDefaults(slug: string): ModularFrameConfig {
   const preset = MODULAR_FRAME_PRESETS[slug] ?? {};
   const outerFinish = preset.outerFinish ?? "walnut-birch";
@@ -573,11 +592,13 @@ export function formatModularFrameSummary(config: ModularFrameConfig): string {
     if (config.letteringStyle === "raised" && showName) {
       const finLabel = getRaisedLetterFinish(config.raisedFinish).label;
       parts.push(
-        `Raised 3D ${finLabel} wood name (${fontLabel}${symLabel ? ` · ${symLabel}` : ""})${showSub ? " + engraved dates" : ""}`
+        `Raised 3D ${finLabel} wood name (${fontLabel}${symLabel ? ` · ${symLabel}` : ""})${showSub && config.subLetteringStyle !== "raised" ? " + engraved dates" : ""}`
       );
     } else if (showName || showSub || symLabel) {
       parts.push(symLabel ? `Engraving (${fontLabel} · ${symLabel})` : `Engraving (${fontLabel})`);
     }
+    if (showSub && config.subLetteringStyle === "raised") parts.push("Raised quote and dates");
+    if (symLabel && config.symbolStyle === "raised") parts.push("Raised symbol");
   }
   const frameLabel = FRAME_WOODS.find((w) => w.id === config.frameWood)?.label ?? config.frameWood;
   const backerLabel =
@@ -684,6 +705,15 @@ function FramedPetPhoto({
   );
 }
 
+/**
+ * How much physical depth the preview pretends to have. "flat" is the original: every
+ * insert on one plane, which reads as a sticker the moment the piece is tilted. The
+ * other two give each insert its real height off the board, so the vial travels across
+ * the wood behind it. Kept as a mode rather than switched on everywhere so the
+ * difference can be judged side by side on a real configuration.
+ */
+type DepthMode = "flat" | "parallax" | "lit";
+
 export interface ModularFrameRuntime {
   uploadedPhotoUrl: string | null;
   setUploadedPhotoUrl: (url: string | null) => void;
@@ -706,6 +736,9 @@ export interface ModularFrameRuntime {
   setWrapProgress: (v: number) => void;
   wrapPlaying: boolean;
   setWrapPlaying: (v: boolean) => void;
+  /** Shared, because the switch sits with the controls and the depth with the preview. */
+  depthMode: DepthMode;
+  setDepthMode: React.Dispatch<React.SetStateAction<DepthMode>>;
 }
 
 export function useModularFrameRuntime(wrapSignal = 0): ModularFrameRuntime {
@@ -719,6 +752,7 @@ export function useModularFrameRuntime(wrapSignal = 0): ModularFrameRuntime {
   const [wrapManual, setWrapManual] = useState<number | null>(null);
   const [wrapProgress, setWrapProgress] = useState(0);
   const [wrapPlaying, setWrapPlaying] = useState(false);
+  const [depthMode, setDepthMode] = useState<DepthMode>("lit");
 
   useEffect(() => {
     if (wrapSignal > 0) {
@@ -753,6 +787,8 @@ export function useModularFrameRuntime(wrapSignal = 0): ModularFrameRuntime {
     setWrapProgress,
     wrapPlaying,
     setWrapPlaying,
+    depthMode,
+    setDepthMode,
   };
 }
 
@@ -875,19 +911,13 @@ export function ModularFrameBuilder({
     setWrapProgress,
     wrapPlaying,
     setWrapPlaying,
+    depthMode,
+    setDepthMode,
   } = rt;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // The picked photo waiting to be cropped, and whatever we need to tell the customer
   // about it. Local rather than in the runtime: it lives and dies with this upload.
-  /**
-   * How much physical depth the preview pretends to have. "flat" is the original: every
-   * insert on one plane, which reads as a sticker the moment the piece is tilted. The
-   * other two give each insert its real height off the board, so the vial travels across
-   * the wood behind it. Kept as a mode rather than switched on everywhere so the
-   * difference can be judged side by side on a real configuration.
-   */
-  const [depthMode, setDepthMode] = useState<"flat" | "parallax" | "lit">("lit");
   const [lightDir, setLightDir] = useState<"right" | "left" | "top">("right");
   const [tilt, setTilt] = useState<{ rx: number; ry: number } | null>(null);
   const [cropping, setCropping] = useState<File | null>(null);
@@ -896,6 +926,11 @@ export function ModularFrameBuilder({
   const frameBoxRef = useRef<HTMLDivElement>(null);
   const [boxFraction, setBoxFraction] = useState({ x: 0.25, y: 0.14, w: 0.5, h: 0.72 });
   const [showScalePropsRaw, setShowScaleProps] = useState(true);
+  // The pen and card take two thirds of a phone's preview, so there they start
+  // off and the keepsake gets the room.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 600px)").matches) setShowScaleProps(false);
+  }, []);
   /* A receipt shows the piece, not the workshop's measuring kit. */
   const showScaleProps = readOnly ? false : showScalePropsRaw;
 
@@ -913,11 +948,32 @@ export function ModularFrameBuilder({
   }, [productSlug]);
 
   const handleSaveLook = () => {
-    setLooks(saveLook(productSlug, formatModularFrameSummary(config), config));
+    setLooks(
+      saveLook(productSlug, formatModularFrameSummary(config), config, {
+        w: frameWMm,
+        h: frameHMm,
+      })
+    );
     // Brief acknowledgement: the list is behind a button, so without it there
     // is no sign the click did anything.
     setJustSaved(true);
     window.setTimeout(() => setJustSaved(false), 1600);
+  };
+
+  /** A look saved on another size comes back fitted to this one. */
+  const restoreLook = ({ config: look, boardMm }: SavedLook<ModularFrameConfig>) => {
+    const sameBoard = !boardMm || (boardMm.w === frameWMm && boardMm.h === frameHMm);
+    if (sameBoard || !look.layoutMm) return onChange(look);
+    onChange({
+      ...look,
+      layoutMm: look.layoutTouched
+        ? rescaleLayout(
+            look.layoutMm,
+            boardFromMm(boardMm.w, boardMm.h),
+            boardFromMm(frameWMm, frameHMm)
+          )
+        : undefined,
+    });
   };
 
   const activeWrapPaper =
@@ -986,6 +1042,16 @@ export function ModularFrameBuilder({
   latestConfig.current = config;
   const emit = (patch: Partial<ModularFrameConfig>) => {
     const next = { ...latestConfig.current, ...patch };
+    // A piece was added, removed or resized and nothing has been placed by
+    // hand: lay the pieces out again rather than drop the new one on top of
+    // where the others were first measured.
+    if (
+      !next.layoutTouched &&
+      !("layoutMm" in patch) &&
+      LAYOUT_KEYS.some((k) => k in patch && patch[k] !== latestConfig.current[k])
+    ) {
+      next.layoutMm = undefined;
+    }
     latestConfig.current = next;
     onChange(next);
   };
@@ -1106,7 +1172,11 @@ export function ModularFrameBuilder({
 
      What CAN change is whether they still fit. The old layout hid that by
      shrinking everything to the frame; now we measure it and say so. */
-  const clayDiscIn = dimensions?.clayDiscIn ?? DEFAULT_CLAY_DISC_IN;
+  /* An ink print is engraved at its own size; only clay needs a recess the
+   * size of the disc. */
+  const inkPawIn = inkPawMm(dimensions?.heightMm ?? 254) / 25.4;
+  const clayDiscIn =
+    config.pawMode === "clay" ? (dimensions?.clayDiscIn ?? DEFAULT_CLAY_DISC_IN) : inkPawIn;
 
   // The name badge now reports the size actually being engraved, not a
   // fraction of the frame that was never true.
@@ -1218,16 +1288,21 @@ export function ModularFrameBuilder({
    * Taken from the same size table the cut list uses, so the figure quoted to
    * the customer is the aperture that actually gets cut.
    */
-  const photoAdvice = useMemo(() => {
-    const board = boardFromMm(frameWMm, frameHMm);
-    const el = defaultElements(board).find((e) => e.id === "photo");
-    if (!el) return null;
-    return {
-      wMm: el.widthMm,
-      hMm: el.heightMm,
-      ...photoWindowAdvice(el.widthMm, el.heightMm),
-    };
-  }, [frameWMm, frameHMm]);
+  const photoSizeMm = useMemo(
+    () =>
+      config.photoFinish === "engraved"
+        ? engravedPhotoSizeMm(config.photoFrameStyle, frameHMm)
+        : photoWindowMm(config.photoFrameStyle, frameHMm),
+    [config.photoFinish, config.photoFrameStyle, frameHMm]
+  );
+  const photoAdvice = useMemo(
+    () => ({
+      wMm: Math.round(photoSizeMm.w),
+      hMm: Math.round(photoSizeMm.h),
+      ...photoWindowAdvice(photoSizeMm.w, photoSizeMm.h),
+    }),
+    [photoSizeMm]
+  );
   const maxWMm = dimensions?.maxWidthMm ?? frameWMm;
   const maxHMm = dimensions?.maxHeightMm ?? frameHMm;
   const isPortraitOrSquare = frameW / Math.max(frameH, 0.25) < 1.12;
@@ -1286,6 +1361,7 @@ export function ModularFrameBuilder({
             : config.photoFrameStyle === "arch"
               ? "arch"
               : "square",
+        photoScale: photoLongSideMm(frameHMm) / 25.4 / INSERT_SPECS.photoFrame.heightIn,
       }),
     [
       drawnOpeningIn,
@@ -1338,15 +1414,12 @@ export function ModularFrameBuilder({
   const arrangeCutSizes = useMemo(() => {
     const discMm = Math.round(clayDiscIn * 25.4);
     const pocket = vialPocketMm(getFurVial(config.vialSizeId ?? DEFAULT_FUR_VIAL_ID));
-    const photo = defaultElements(boardFromMm(frameWMm, frameHMm)).find(
-      (e) => e.id === "photo"
-    );
     return {
       clay: { wMm: discMm, hMm: discMm },
       vial: { wMm: pocket.widthMm, hMm: pocket.heightMm },
-      ...(photo ? { photo: { wMm: photo.widthMm, hMm: photo.heightMm } } : {}),
+      photo: { wMm: photoSizeMm.w, hMm: photoSizeMm.h },
     };
-  }, [clayDiscIn, config.vialSizeId, frameWMm, frameHMm]);
+  }, [clayDiscIn, config.vialSizeId, photoSizeMm]);
 
   /**
    * Take off whatever the frame cannot actually hold.
@@ -1417,6 +1490,10 @@ export function ModularFrameBuilder({
     if (!frame || !interior) return;
     const ir = interior.getBoundingClientRect();
     if (ir.height <= 0) return;
+    // Mid-resize the frame is the wrong shape and anything can seem not to
+    // fit. This runs again when it stops.
+    const fr = frame.getBoundingClientRect();
+    if (Math.abs(fr.width / fr.height / (frameWMm / frameHMm) - 1) > 0.01) return;
 
     const last = interior.lastElementChild as HTMLElement | null;
     if (!last) return;
@@ -1622,6 +1699,16 @@ export function ModularFrameBuilder({
   const nameSlot = arrange.slotProps("name");
   const subSlot = arrange.slotProps("sub");
 
+  /** The last thing taken off with a × badge, and the design as it was. */
+  const [removed, setRemoved] = useState<{ label: string; before: ModularFrameConfig } | null>(
+    null
+  );
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(() => setRemoved(null), 12000);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
+
   /**
    * Remove one piece straight from the preview.
    *
@@ -1630,6 +1717,10 @@ export function ModularFrameBuilder({
    * the way to put it back.
    */
   const removePiece = (key: "showClay" | "showVial" | "showPhoto" | "showCollar", id?: string) => {
+    if (!config.layoutTouched) {
+      emit({ [key]: false });
+      return;
+    }
     const nextLayout = id && config.layoutMm ? { ...config.layoutMm } : config.layoutMm;
     if (id && nextLayout) delete nextLayout[id];
     emit({
@@ -1661,6 +1752,7 @@ export function ModularFrameBuilder({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
+        setRemoved({ label, before: latestConfig.current });
         removePiece(key, id);
       }}
     >
@@ -1688,6 +1780,7 @@ export function ModularFrameBuilder({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
+          setRemoved({ label, before: latestConfig.current });
           if (clearLayoutIds && config.layoutMm) {
             const nextLayout = { ...config.layoutMm };
             for (const id of clearLayoutIds) delete nextLayout[id];
@@ -1840,7 +1933,7 @@ export function ModularFrameBuilder({
                             role="menuitem"
                             className={styles.looksRestore}
                             onClick={() => {
-                              onChange(l.config);
+                              restoreLook(l);
                               setLooksOpen(false);
                             }}
                             title={l.label}
@@ -2012,6 +2105,8 @@ export function ModularFrameBuilder({
                      physical inside the frame is sized off this. */
                   ["--mfb-frame-w" as string]: frameW,
                   ["--mfb-clay-d" as string]: clayDiscIn,
+                  ["--mfb-paw" as string]: inkPawIn,
+                  ["--mfb-photo" as string]: photoLongSideMm(frameHMm) / 25.4,
                   ["--mfb-fit" as string]: interiorFit.fitScale,
                 }}
                 /* The one element whose physical size is known exactly, so the
@@ -2561,6 +2656,22 @@ export function ModularFrameBuilder({
             </div>
           )}
 
+          {!readOnly && viewMode === "builder" && removed && (
+            <p className={styles.undoNote} role="status">
+              {`You took off ${removed.label}.`}
+              <button
+                type="button"
+                className={styles.restoreBtn}
+                onClick={() => {
+                  onChange(removed.before);
+                  setRemoved(null);
+                }}
+              >
+                Undo
+              </button>
+            </p>
+          )}
+
           {!readOnly && viewMode === "builder" && restorable.length > 0 && autoRemoved.length === 0 && (
             <p className={styles.arrangeWarn} role="status">
               {`This size has room for the ${restorable
@@ -2997,538 +3108,530 @@ export function ModularFrameBuilder({
               </div>
             )}
 
+            {/* Fur vial size. Only the sizes cork vials are actually sold
+                in, filtered to those that fit this frame's recess. */}
+            {config.showVial && vialOptions.length > 0 && (
+              <div className={styles.controlRow} id="lp-vial-size">
+                <div className={styles.controlHead}>
+                  <span className={styles.controlLabel}>Fur vial size</span>
+                  <span className={styles.controlHint}>
+                    Pocket cut {vialPocket.widthMm} × {vialPocket.heightMm} mm
+                  </span>
+                </div>
+                <div className={styles.chipRow} role="group" aria-label="Choose fur vial size">
+                  {vialOptions.map((v) => {
+                    const active = activeVial.id === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        aria-pressed={active}
+                        className={`${styles.pillBtn}${active ? ` ${styles.pillBtnActive}` : ""}`}
+                        onClick={() => update({ vialSizeId: v.id })}
+                        title={v.note}
+                      >
+                        {v.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className={styles.controlHint}>{activeVial.note}</span>
+              </div>
+            )}
+
             {/* 4. Symbols, Lettering Style (Engraved vs Raised 3D Wood), Sizes & Fonts */}
-            {config.showText && (
+            {caps.text && (
               <div className={styles.engraveDividerSection}>
                 {/* Engraving Symbol Grid */}
                 <div className={styles.controlRow}>
                   <EngravingSymbolPicker
                     value={config.symbolId}
-                    onChange={(id) => update({ symbolId: id })}
+                    onChange={(id) =>
+                      update(
+                        config.showText
+                          ? { symbolId: id }
+                          : { symbolId: id, showText: true, showName: false, showSub: false }
+                      )
+                    }
                     symbolScale={config.symbolScale}
                     onSymbolScaleChange={(v) => update({ symbolScale: v })}
                     variant="frame"
                   />
                 </div>
 
-                {/* Serif, Sans-Serif, Cursive & Boutique Font Selector */}
-                <div className={styles.fontRows}>
-                  {(
-                    [
-                      { id: "serif", label: "Serif", cursiveStyle: false },
-                      { id: "sans", label: "Sans-serif", cursiveStyle: false },
-                      { id: "cursive", label: "Cursive & script", cursiveStyle: true },
-                      { id: "boutique", label: "Boutique & display", cursiveStyle: false },
-                    ] as const
-                  ).map((grp) => {
-                    const raised = config.letteringStyle === "raised";
-                    const groupFonts = ENGRAVING_FONTS.filter(
-                      (f) => f.group === grp.id && (!raised || isRaisedSafeFont(f.id))
-                    );
-                    // A group can empty out entirely under raised lettering —
-                    // every joined script does — and an empty heading reads as
-                    // a bug rather than a constraint.
-                    if (groupFonts.length === 0) return null;
-                    return (
-                      <div key={grp.id} className={styles.fontRow}>
-                        <span className={styles.controlLabel}>
-                          {grp.label} ({groupFonts.length})
-                        </span>
-                        <div
-                          className={styles.fontPills}
-                          role="group"
-                          aria-label={`${grp.label} engraving fonts`}
-                        >
-                          {groupFonts.map((f) => {
-                            const active = config.fontId === f.id;
-                            return (
-                              <button
-                                key={f.id}
-                                type="button"
-                                className={`${styles.fontPill}${
-                                  grp.cursiveStyle ? ` ${styles.fontPillCursive}` : ""
-                                }${active ? ` ${styles.fontPillActive}` : ""}`}
-                                style={{ fontFamily: f.familyCss }}
-                                aria-pressed={active}
-                                onClick={() => update({ fontId: f.id })}
-                              >
-                                {f.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Fur vial size. Only the sizes cork vials are actually sold
-                    in, filtered to those that fit this frame's recess. */}
-                {config.showVial && vialOptions.length > 0 && (
-                  <div className={styles.controlRow} id="lp-vial-size">
-                    <div className={styles.controlHead}>
-                      <span className={styles.controlLabel}>Fur vial size</span>
-                      <span className={styles.controlHint}>
-                        Pocket cut {vialPocket.widthMm} × {vialPocket.heightMm} mm
-                      </span>
-                    </div>
-                    <div className={styles.chipRow} role="group" aria-label="Choose fur vial size">
-                      {vialOptions.map((v) => {
-                        const active = activeVial.id === v.id;
+                {config.showText && (
+                  <>
+                    {/* Serif, Sans-Serif, Cursive & Boutique Font Selector */}
+                    <div className={styles.fontRows}>
+                      {(
+                        [
+                          { id: "serif", label: "Serif", cursiveStyle: false },
+                          { id: "sans", label: "Sans-serif", cursiveStyle: false },
+                          { id: "cursive", label: "Cursive & script", cursiveStyle: true },
+                          { id: "boutique", label: "Boutique & display", cursiveStyle: false },
+                        ] as const
+                      ).map((grp) => {
+                        const raised = isRaised || subIsRaised;
+                        const groupFonts = ENGRAVING_FONTS.filter(
+                          (f) => f.group === grp.id && (!raised || isRaisedSafeFont(f.id))
+                        );
+                        // A group can empty out entirely under raised lettering —
+                        // every joined script does — and an empty heading reads as
+                        // a bug rather than a constraint.
+                        if (groupFonts.length === 0) return null;
                         return (
-                          <button
-                            key={v.id}
-                            type="button"
-                            aria-pressed={active}
-                            className={`${styles.pillBtn}${active ? ` ${styles.pillBtnActive}` : ""}`}
-                            onClick={() => update({ vialSizeId: v.id })}
-                            title={v.note}
-                          >
-                            {v.label}
-                          </button>
+                          <div key={grp.id} className={styles.fontRow}>
+                            <span className={styles.controlLabel}>
+                              {grp.label} ({groupFonts.length})
+                            </span>
+                            <div
+                              className={styles.fontPills}
+                              role="group"
+                              aria-label={`${grp.label} engraving fonts`}
+                            >
+                              {groupFonts.map((f) => {
+                                const active = config.fontId === f.id;
+                                return (
+                                  <button
+                                    key={f.id}
+                                    type="button"
+                                    className={`${styles.fontPill}${
+                                      grp.cursiveStyle ? ` ${styles.fontPillCursive}` : ""
+                                    }${active ? ` ${styles.fontPillActive}` : ""}`}
+                                    style={{ fontFamily: f.familyCss }}
+                                    aria-pressed={active}
+                                    onClick={() => update({ fontId: f.id })}
+                                  >
+                                    {f.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
-                    <span className={styles.controlHint}>{activeVial.note}</span>
-                  </div>
-                )}
 
-                {/* Symbol: engraved, or cut from 1/8" stock and glued proud.
-                    Offered where the artwork can survive being a physical
-                    piece of wood at the size it is cut. */}
-                {config.symbolId !== "none" &&
-                  (symbolCanBeRaised || symbolRaisedNeedsScale) && (
-                  <div className={styles.controlRow}>
-                    <div className={styles.controlHead}>
-                      <span className={styles.controlLabel}>Symbol style</span>
-                      <span className={styles.controlHint}>
-                        {symbolIsRaised
-                          ? "1/8″ laser-cut wood, glued proud"
-                          : symbolRaisedNeedsScale
-                            ? `Raised needs ${symbolRaisedMinMm} mm`
-                            : "Burned into the backer"}
-                      </span>
-                    </div>
-                    <div className={styles.chipRow} role="group" aria-label="Choose symbol style">
-                      <button
-                        type="button"
-                        aria-pressed={!symbolIsRaised}
-                        className={`${styles.pillBtn}${!symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
-                        onClick={() => update({ symbolStyle: "engraved" })}
-                      >
-                        Engraved
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={symbolIsRaised}
-                        className={`${styles.pillBtn}${symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
-                        onClick={() =>
-                          update({
-                            symbolStyle: "raised",
-                            // Too fine to cut at the size it is set to, but
-                            // sound once it is bigger: take it up with the
-                            // switch rather than refusing the choice.
-                            ...(symbolRaisedNeedsScale
-                              ? { symbolScale: symbolRaisedScalePct }
-                              : {}),
-                            // Match the name's wood when it is already appliqué,
-                            // otherwise pick one that reads against the backer.
-                            raisedFinish:
-                              config.letteringStyle === "raised"
-                                ? config.raisedFinish
-                                : isDarkBacker
-                                  ? "birch"
-                                  : "walnut",
-                          })
-                        }
-                      >
-                        Raised 3D Wood
-                      </button>
-                    </div>
-                    {symbolRaisedNeedsScale && (
-                      <div className={styles.craftTip}>
-                        <span>
-                          At {symbolCutMm} mm this shape&rsquo;s thinnest parts are
-                          under what 1/8&Prime; stock holds. Raising it takes the
-                          symbol to {symbolRaisedMinMm} mm.
-                        </span>
+                    {/* Symbol: engraved, or cut from 1/8" stock and glued proud.
+                        Offered where the artwork can survive being a physical
+                        piece of wood at the size it is cut. */}
+                    {config.symbolId !== "none" &&
+                      (symbolCanBeRaised || symbolRaisedNeedsScale) && (
+                      <div className={styles.controlRow}>
+                        <div className={styles.controlHead}>
+                          <span className={styles.controlLabel}>Symbol style</span>
+                          <span className={styles.controlHint}>
+                            {symbolIsRaised
+                              ? "1/8″ laser-cut wood, glued proud"
+                              : symbolRaisedNeedsScale
+                                ? `Raised needs ${symbolRaisedMinMm} mm`
+                                : "Burned into the backer"}
+                          </span>
+                        </div>
+                        <div className={styles.chipRow} role="group" aria-label="Choose symbol style">
+                          <button
+                            type="button"
+                            aria-pressed={!symbolIsRaised}
+                            className={`${styles.pillBtn}${!symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                            onClick={() => update({ symbolStyle: "engraved" })}
+                          >
+                            Engraved
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={symbolIsRaised}
+                            className={`${styles.pillBtn}${symbolIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                            onClick={() =>
+                              update({
+                                symbolStyle: "raised",
+                                // Too fine to cut at the size it is set to, but
+                                // sound once it is bigger: take it up with the
+                                // switch rather than refusing the choice.
+                                ...(symbolRaisedNeedsScale
+                                  ? { symbolScale: symbolRaisedScalePct }
+                                  : {}),
+                                // Match the name's wood when it is already appliqué,
+                                // otherwise pick one that reads against the backer.
+                                raisedFinish:
+                                  config.letteringStyle === "raised"
+                                    ? config.raisedFinish
+                                    : isDarkBacker
+                                      ? "birch"
+                                      : "walnut",
+                              })
+                            }
+                          >
+                            Raised 3D Wood
+                          </button>
+                        </div>
+                        {symbolRaisedNeedsScale && (
+                          <div className={styles.craftTip}>
+                            <span>
+                              At {symbolCutMm} mm this shape&rsquo;s thinnest parts are
+                              under what 1/8&Prime; stock holds. Raising it takes the
+                              symbol to {symbolRaisedMinMm} mm.
+                            </span>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
-                )}
 
-                {/* Laser Engraved vs Raised 3D Wood Appliqué Toggle */}
-                <div className={styles.controlRow}>
-                  <div className={styles.controlHead}>
-                    <span className={styles.controlLabel}>Name lettering style</span>
-                    <span className={styles.controlHint}>
-                      {isRaised ? "1/8″ laser-cut layered wood appliqué" : "Incised into the backer"}
-                    </span>
-                  </div>
-                  <div className={styles.chipRow} role="group" aria-label="Choose lettering style">
-                    <button
-                      type="button"
-                      aria-pressed={!isRaised}
-                      className={`${styles.pillBtn}${!isRaised ? ` ${styles.pillBtnActive}` : ""}`}
-                      onClick={() => update({ letteringStyle: "engraved" })}
-                    >
-                      Laser Engraved (Included)
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={isRaised}
-                      className={`${styles.pillBtn}${isRaised ? ` ${styles.pillBtnActive}` : ""}`}
-                      onClick={() => {
-                        const suggestedFinish: RaisedLetterFinishId = isDarkBacker
-                          ? "birch"
-                          : "walnut";
-                        // Switching to appliqué while a script is selected would
-                        // leave a font chosen that the picker no longer shows and
-                        // the workshop cannot cut. Move to the nearest face that
-                        // survives 1/8" stock, keeping the same group where one
-                        // qualifies so the change is as small as possible.
-                        const group = ENGRAVING_FONTS.find(
-                          (f) => f.id === config.fontId
-                        )?.group;
-                        const fallback =
-                          ENGRAVING_FONTS.find(
-                            (f) => f.group === group && isRaisedSafeFont(f.id)
-                          ) ?? ENGRAVING_FONTS.find((f) => isRaisedSafeFont(f.id));
-                        update({
-                          letteringStyle: "raised",
-                          fontId: isRaisedSafeFont(config.fontId)
-                            ? config.fontId
-                            : fallback?.id ?? config.fontId,
-                          raisedFinish:
-                            config.letteringStyle === "raised"
-                              ? config.raisedFinish
-                              : suggestedFinish,
-                        });
-                      }}
-                    >
-                      {raisedIncluded
-                        ? "Raised 3D Wood Letters (Included)"
-                        : `Raised 3D Wood Letters (+$${RAISED_LETTERING_PRICE})`}
-                    </button>
-                  </div>
-
-                  {isRaised && (
-                    <>
-                      <div className={styles.swatchRow} style={{ marginTop: 4 }}>
-                        {RAISED_LETTER_FINISHES.map((fin) => (
-                          <button
-                            key={fin.id}
-                            type="button"
-                            aria-pressed={config.raisedFinish === fin.id}
-                            className={`${styles.swatchBtn}${config.raisedFinish === fin.id ? ` ${styles.swatchBtnActive}` : ""
-                              }`}
-                            onClick={() => update({ raisedFinish: fin.id })}
-                          >
-                            <span
-                              className={styles.swatchDot}
-                              style={{
-                                backgroundImage: `url(${fin.textureImage})`,
-                                backgroundSize: "cover",
-                                backgroundColor: fin.swatch,
-                              }}
-                              aria-hidden="true"
-                            />
-                            {fin.label}
-                          </button>
-                        ))}
+                    {/* Laser Engraved vs Raised 3D Wood Appliqué Toggle */}
+                    <div className={styles.controlRow}>
+                      <div className={styles.controlHead}>
+                        <span className={styles.controlLabel}>Name lettering style</span>
+                        <span className={styles.controlHint}>
+                          {isRaised ? "1/8″ laser-cut layered wood appliqué" : "Incised into the backer"}
+                        </span>
+                      </div>
+                      <div className={styles.chipRow} role="group" aria-label="Choose lettering style">
+                        <button
+                          type="button"
+                          aria-pressed={!isRaised}
+                          className={`${styles.pillBtn}${!isRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                          onClick={() => update({ letteringStyle: "engraved" })}
+                        >
+                          Laser Engraved (Included)
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={isRaised}
+                          className={`${styles.pillBtn}${isRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                          onClick={() => {
+                            const suggestedFinish: RaisedLetterFinishId = isDarkBacker
+                              ? "birch"
+                              : "walnut";
+                            // Switching to appliqué while a script is selected would
+                            // leave a font chosen that the picker no longer shows and
+                            // the workshop cannot cut. Move to the nearest face that
+                            // survives 1/8" stock, keeping the same group where one
+                            // qualifies so the change is as small as possible.
+                            update({
+                              letteringStyle: "raised",
+                              fontId: raisedSafeFont(config.fontId),
+                              raisedFinish:
+                                config.letteringStyle === "raised"
+                                  ? config.raisedFinish
+                                  : suggestedFinish,
+                            });
+                          }}
+                        >
+                          {raisedIncluded
+                            ? "Raised 3D Wood Letters (Included)"
+                            : `Raised 3D Wood Letters (+$${RAISED_LETTERING_PRICE})`}
+                        </button>
                       </div>
 
-                      <RaisedShadowControls
-                        value={activeRaisedShadow}
-                        onChange={(next) => update({ raisedShadow: next })}
-                      />
+                      {isRaised && (
+                        <>
+                          <div className={styles.swatchRow} style={{ marginTop: 4 }}>
+                            {RAISED_LETTER_FINISHES.map((fin) => (
+                              <button
+                                key={fin.id}
+                                type="button"
+                                aria-pressed={config.raisedFinish === fin.id}
+                                className={`${styles.swatchBtn}${config.raisedFinish === fin.id ? ` ${styles.swatchBtnActive}` : ""
+                                  }`}
+                                onClick={() => update({ raisedFinish: fin.id })}
+                              >
+                                <span
+                                  className={styles.swatchDot}
+                                  style={{
+                                    backgroundImage: `url(${fin.textureImage})`,
+                                    backgroundSize: "cover",
+                                    backgroundColor: fin.swatch,
+                                  }}
+                                  aria-hidden="true"
+                                />
+                                {fin.label}
+                              </button>
+                            ))}
+                          </div>
 
-                      <div className={styles.craftTip}>
-                        <span>
-                          <strong>Layered 1/8″ wood cut &amp; laminated proud.</strong> Connected
-                          script cuts as one continuous piece. The dates line has its own
-                          setting below and stays engraved unless you raise it too.
+                          <RaisedShadowControls
+                            value={activeRaisedShadow}
+                            onChange={(next) => update({ raisedShadow: next })}
+                          />
+
+                          <div className={styles.craftTip}>
+                            <span>
+                              <strong>Layered 1/8″ wood cut &amp; laminated proud.</strong> Connected
+                              script cuts as one continuous piece. The dates line has its own
+                              setting below and stays engraved unless you raise it too.
+                            </span>
+                            {activeFont.group !== "cursive" && (
+                              <button
+                                type="button"
+                                className={styles.craftTipBtn}
+                                onClick={() => update({ fontId: RAISED_SCRIPT_FONT })}
+                              >
+                                Use connected script
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Dates line: its own choice, not the name's */}
+                    <div className={styles.controlRow}>
+                      <div className={styles.controlHead}>
+                        <span className={styles.controlLabel}>Quote &amp; dates style</span>
+                        <span className={styles.controlHint}>
+                          {subIsRaised
+                            ? "Cut proud in the same stock as the name"
+                            : subFitsRaised
+                              ? "Incised into the backer"
+                              : `Raised needs ${subRaisedMinScale}% line size`}
                         </span>
-                        {activeFont.group !== "cursive" && (
+                      </div>
+                      <div className={styles.chipRow} role="group" aria-label="Choose quote and dates lettering style">
+                        <button
+                          type="button"
+                          aria-pressed={!subIsRaised}
+                          className={`${styles.pillBtn}${!subIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                          onClick={() => update({ subLetteringStyle: "engraved" })}
+                        >
+                          Laser Engraved (Included)
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={subIsRaised}
+                          className={`${styles.pillBtn}${subIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
+                          onClick={() => {
+                            // A date line below the stroke floor would be cut and
+                            // then snap, so take it up to the smallest size that
+                            // survives rather than letting the order through.
+                            update({
+                              subLetteringStyle: "raised",
+                              subScale: subFitsRaised
+                                ? config.subScale
+                                : subRaisedMinScale,
+                              fontId: raisedSafeFont(config.fontId),
+                              raisedFinish:
+                                config.letteringStyle === "raised" ||
+                                  config.subLetteringStyle === "raised"
+                                  ? config.raisedFinish
+                                  : isDarkBacker
+                                    ? "birch"
+                                    : "walnut",
+                            });
+                          }}
+                        >
+                          Raised 3D Wood
+                        </button>
+                      </div>
+                      {subIsRaised && !subFitsRaised && (
+                        <div className={styles.craftTip}>
+                          <span>
+                            At {config.subScale}% this line is{" "}
+                            {(subFontIn * 25.4).toFixed(1)} mm tall, under the{" "}
+                            {(RAISED_MIN_FONT_IN * 25.4).toFixed(1)} mm a 1/8&Prime;
+                            applique letter needs to survive weeding.
+                          </span>
                           <button
                             type="button"
                             className={styles.craftTipBtn}
-                            onClick={() => update({ fontId: "dancing" })}
+                            onClick={() => update({ subScale: subRaisedMinScale })}
                           >
-                            Use connected script
+                            Size them up
                           </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {/* Dates line: its own choice, not the name's */}
-                <div className={styles.controlRow}>
-                  <div className={styles.controlHead}>
-                    <span className={styles.controlLabel}>Quote &amp; dates style</span>
-                    <span className={styles.controlHint}>
-                      {subIsRaised
-                        ? "Cut proud in the same stock as the name"
-                        : subFitsRaised
-                          ? "Incised into the backer"
-                          : `Raised needs ${subRaisedMinScale}% line size`}
-                    </span>
-                  </div>
-                  <div className={styles.chipRow} role="group" aria-label="Choose quote and dates lettering style">
-                    <button
-                      type="button"
-                      aria-pressed={!subIsRaised}
-                      className={`${styles.pillBtn}${!subIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
-                      onClick={() => update({ subLetteringStyle: "engraved" })}
-                    >
-                      Laser Engraved (Included)
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={subIsRaised}
-                      className={`${styles.pillBtn}${subIsRaised ? ` ${styles.pillBtnActive}` : ""}`}
-                      onClick={() => {
-                        // A date line below the stroke floor would be cut and
-                        // then snap, so take it up to the smallest size that
-                        // survives rather than letting the order through.
-                        const group = ENGRAVING_FONTS.find(
-                          (f) => f.id === config.fontId
-                        )?.group;
-                        const fallback =
-                          ENGRAVING_FONTS.find(
-                            (f) => f.group === group && isRaisedSafeFont(f.id)
-                          ) ?? ENGRAVING_FONTS.find((f) => isRaisedSafeFont(f.id));
-                        update({
-                          subLetteringStyle: "raised",
-                          subScale: subFitsRaised
-                            ? config.subScale
-                            : subRaisedMinScale,
-                          fontId: isRaisedSafeFont(config.fontId)
-                            ? config.fontId
-                            : fallback?.id ?? config.fontId,
-                          raisedFinish:
-                            config.letteringStyle === "raised" ||
-                              config.subLetteringStyle === "raised"
-                              ? config.raisedFinish
-                              : isDarkBacker
-                                ? "birch"
-                                : "walnut",
-                        });
-                      }}
-                    >
-                      Raised 3D Wood
-                    </button>
-                  </div>
-                  {subIsRaised && !subFitsRaised && (
-                    <div className={styles.craftTip}>
-                      <span>
-                        At {config.subScale}% this line is{" "}
-                        {(subFontIn * 25.4).toFixed(1)} mm tall, under the{" "}
-                        {(RAISED_MIN_FONT_IN * 25.4).toFixed(1)} mm a 1/8&Prime;
-                        applique letter needs to survive weeding.
-                      </span>
-                      <button
-                        type="button"
-                        className={styles.craftTipBtn}
-                        onClick={() => update({ subScale: subRaisedMinScale })}
-                      >
-                        Size them up
-                      </button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                {/* Size Sliders */}
-                <div className={styles.sizeBar}>
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Name size</span>
-                      <span className={styles.sizeVal}>{config.nameScale}%</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={65}
-                      max={170}
-                      step={5}
-                      value={config.nameScale}
-                      onChange={(e) => update({ nameScale: Number(e.target.value) })}
-                    />
-                  </label>
+                    {/* Size Sliders */}
+                    <div className={styles.sizeBar}>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Name size</span>
+                          <span className={styles.sizeVal}>{config.nameScale}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={65}
+                          max={170}
+                          step={5}
+                          value={config.nameScale}
+                          onChange={(e) => update({ nameScale: Number(e.target.value) })}
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Quote &amp; dates size</span>
-                      <span className={styles.sizeVal}>{config.subScale}%</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={70}
-                      max={145}
-                      step={5}
-                      value={config.subScale}
-                      onChange={(e) => update({ subScale: Number(e.target.value) })}
-                    />
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Quote &amp; dates size</span>
+                          <span className={styles.sizeVal}>{config.subScale}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={70}
+                          max={145}
+                          step={5}
+                          value={config.subScale}
+                          onChange={(e) => update({ subScale: Number(e.target.value) })}
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Symbol size</span>
-                      <span className={styles.sizeVal}>
-                        {config.symbolScale}%
-                        {config.symbolId !== "none"
-                          ? ` · ${symbolSizeMmFor(config.symbolId, config.symbolScale)} mm`
-                          : ""}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      min={50}
-                      max={400}
-                      step={5}
-                      value={config.symbolScale}
-                      disabled={config.symbolId === "none"}
-                      onChange={(e) => update({ symbolScale: Number(e.target.value) })}
-                    />
-                    {config.symbolId !== "none" &&
-                      (() => {
-                        const note = symbolLegibilityNote(
-                          config.symbolId,
-                          symbolSizeMmFor(config.symbolId, config.symbolScale)
-                        );
-                        return note ? <span className={styles.sizeNote}>{note}</span> : null;
-                      })()}
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Symbol size</span>
+                          <span className={styles.sizeVal}>
+                            {config.symbolScale}%
+                            {config.symbolId !== "none"
+                              ? ` · ${symbolSizeMmFor(config.symbolId, config.symbolScale)} mm`
+                              : ""}
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={50}
+                          max={400}
+                          step={5}
+                          value={config.symbolScale}
+                          disabled={config.symbolId === "none"}
+                          onChange={(e) => update({ symbolScale: Number(e.target.value) })}
+                        />
+                        {config.symbolId !== "none" &&
+                          (() => {
+                            const note = symbolLegibilityNote(
+                              config.symbolId,
+                              symbolSizeMmFor(config.symbolId, config.symbolScale)
+                            );
+                            return note ? <span className={styles.sizeNote}>{note}</span> : null;
+                          })()}
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Symbol spacing</span>
-                      <span className={styles.sizeVal}>
-                        {symbolGap === 0
-                          ? "Auto"
-                          : `${symbolGap > 0 ? "+" : ""}${symbolGap.toFixed(1)}`}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      min={-50}
-                      max={100}
-                      step={5}
-                      value={Math.round(symbolGap * 10)}
-                      disabled={config.symbolId === "none"}
-                      onChange={(e) => update({ symbolGap: Number(e.target.value) / 10 })}
-                    />
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Symbol spacing</span>
+                          <span className={styles.sizeVal}>
+                            {symbolGap === 0
+                              ? "Auto"
+                              : `${symbolGap > 0 ? "+" : ""}${symbolGap.toFixed(1)}`}
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={-50}
+                          max={100}
+                          step={5}
+                          value={Math.round(symbolGap * 10)}
+                          disabled={config.symbolId === "none"}
+                          onChange={(e) => update({ symbolGap: Number(e.target.value) / 10 })}
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Name line height</span>
-                      <span className={styles.sizeVal}>{lineGapScale}%</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={60}
-                      max={160}
-                      step={5}
-                      value={lineGapScale}
-                      onChange={(e) => update({ lineGapScale: Number(e.target.value) })}
-                    />
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Name line height</span>
+                          <span className={styles.sizeVal}>{lineGapScale}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={60}
+                          max={160}
+                          step={5}
+                          value={lineGapScale}
+                          onChange={(e) => update({ lineGapScale: Number(e.target.value) })}
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Quote &amp; dates spacing</span>
-                      <span className={styles.sizeVal}>
-                        {subGap === 0 ? "Auto" : `${subGap > 0 ? "+" : ""}${subGap.toFixed(1)}`}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      min={-40}
-                      max={100}
-                      step={5}
-                      value={Math.round(subGap * 10)}
-                      onChange={(e) => update({ subGap: Number(e.target.value) / 10 })}
-                    />
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Quote &amp; dates spacing</span>
+                          <span className={styles.sizeVal}>
+                            {subGap === 0 ? "Auto" : `${subGap > 0 ? "+" : ""}${subGap.toFixed(1)}`}
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={-40}
+                          max={100}
+                          step={5}
+                          value={Math.round(subGap * 10)}
+                          onChange={(e) => update({ subGap: Number(e.target.value) / 10 })}
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Name letter spacing</span>
-                      <span className={styles.sizeVal}>
-                        {letterSpacingOffset === 0
-                          ? "Auto"
-                          : `${letterSpacingOffset > 0 ? "+" : ""}${letterSpacingOffset.toFixed(2)}em`}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      min={-4}
-                      max={24}
-                      step={1}
-                      value={Math.round(letterSpacingOffset * 100)}
-                      onChange={(e) =>
-                        update({ letterSpacingOffset: Number(e.target.value) / 100 })
-                      }
-                    />
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Name letter spacing</span>
+                          <span className={styles.sizeVal}>
+                            {letterSpacingOffset === 0
+                              ? "Auto"
+                              : `${letterSpacingOffset > 0 ? "+" : ""}${letterSpacingOffset.toFixed(2)}em`}
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={-4}
+                          max={24}
+                          step={1}
+                          value={Math.round(letterSpacingOffset * 100)}
+                          onChange={(e) =>
+                            update({ letterSpacingOffset: Number(e.target.value) / 100 })
+                          }
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Quote &amp; dates tracking</span>
-                      <span className={styles.sizeVal}>
-                        {subLetterSpacingOffset === 0
-                          ? "Auto"
-                          : `${subLetterSpacingOffset > 0 ? "+" : ""}${subLetterSpacingOffset.toFixed(2)}em`}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      min={-4}
-                      max={24}
-                      step={1}
-                      value={Math.round(subLetterSpacingOffset * 100)}
-                      onChange={(e) =>
-                        update({ subLetterSpacingOffset: Number(e.target.value) / 100 })
-                      }
-                    />
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Quote &amp; dates tracking</span>
+                          <span className={styles.sizeVal}>
+                            {subLetterSpacingOffset === 0
+                              ? "Auto"
+                              : `${subLetterSpacingOffset > 0 ? "+" : ""}${subLetterSpacingOffset.toFixed(2)}em`}
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={-4}
+                          max={24}
+                          step={1}
+                          value={Math.round(subLetterSpacingOffset * 100)}
+                          onChange={(e) =>
+                            update({ subLetterSpacingOffset: Number(e.target.value) / 100 })
+                          }
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Vertical nudge</span>
-                      <span className={styles.sizeVal}>
-                        {verticalNudge === 0
-                          ? "Center"
-                          : `${verticalNudge > 0 ? "+" : ""}${verticalNudge}%`}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      min={-15}
-                      max={15}
-                      step={1}
-                      value={verticalNudge}
-                      onChange={(e) => update({ verticalNudge: Number(e.target.value) })}
-                    />
-                  </label>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Vertical nudge</span>
+                          <span className={styles.sizeVal}>
+                            {verticalNudge === 0
+                              ? "Center"
+                              : `${verticalNudge > 0 ? "+" : ""}${verticalNudge}%`}
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={-15}
+                          max={15}
+                          step={1}
+                          value={verticalNudge}
+                          onChange={(e) => update({ verticalNudge: Number(e.target.value) })}
+                        />
+                      </label>
 
-                  <label className={styles.sizeControl}>
-                    <span className={styles.sizeTop}>
-                      <span className={styles.controlLabel}>Burn darkness</span>
-                      <span className={styles.sizeVal}>{burnDarkness}%</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={55}
-                      max={135}
-                      step={5}
-                      value={burnDarkness}
-                      disabled={isRaised}
-                      onChange={(e) => update({ burnDarkness: Number(e.target.value) })}
-                    />
-                  </label>
-                </div>
+                      <label className={styles.sizeControl}>
+                        <span className={styles.sizeTop}>
+                          <span className={styles.controlLabel}>Burn darkness</span>
+                          <span className={styles.sizeVal}>{burnDarkness}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={55}
+                          max={135}
+                          step={5}
+                          value={burnDarkness}
+                          disabled={isRaised}
+                          onChange={(e) => update({ burnDarkness: Number(e.target.value) })}
+                        />
+                      </label>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -3663,9 +3766,10 @@ export function ModularFrameBuilder({
                 />
                 {uploadedPhotoUrl ? "Change pet photo" : "Try your pet's photo"}
               </label>
-              {config.showPhoto && photoAdvice && (
+              {config.showPhoto && (
                 <span className={styles.uploadHint}>
-                  Photo window is {photoAdvice.wMm} × {photoAdvice.hMm} mm, so the
+                  {isEngravedPhoto ? "Your photo is engraved at" : "The photo window is"}{" "}
+                  {photoAdvice.wMm} × {photoAdvice.hMm} mm, so the
                   image needs at least {photoAdvice.minW} × {photoAdvice.minH} px
                   ({MIN_LONG_SIDE_PX} px on the long side is the minimum we accept).{" "}
                   {photoAdvice.comfortable} px or more leaves room to crop. JPEG, PNG

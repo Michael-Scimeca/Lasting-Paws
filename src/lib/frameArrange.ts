@@ -60,7 +60,8 @@ export interface PlacedMm {
   vial?: { xMm: number; yMm: number };
   photo?: { xMm: number; yMm: number };
   symbol?: { xMm: number; yMm: number };
-  collar?: { xMm: number; yMm: number };
+  /** `spanMm` is the distance between the two slots, centre to centre. */
+  collar?: { xMm: number; yMm: number; spanMm?: number };
   name?: PlacedText;
   sub?: PlacedText;
 }
@@ -123,6 +124,33 @@ export function toInteriorPercent(board: BoardSpec, pos: { xMm: number; yMm: num
     leftPct: ((pos.xMm - a.minX) / w) * 100,
     topPct: ((a.maxY - pos.yMm) / h) * 100,
   };
+}
+
+/**
+ * The same composition on another board.
+ *
+ * Positions are absolute millimetres, so holding them across a size change
+ * pulls an arrangement apart. Rescaling through the usable area keeps its
+ * proportions.
+ */
+export function rescaleLayout(layout: LayoutMm, fromBoard: BoardSpec, toBoard: BoardSpec): LayoutMm {
+  const from = innerArea(fromBoard);
+  const to = innerArea(toBoard);
+  const fw = from.maxX - from.minX;
+  const fh = from.maxY - from.minY;
+  if (fw <= 0 || fh <= 0) return layout;
+  const sx = (to.maxX - to.minX) / fw;
+  const sy = (to.maxY - to.minY) / fh;
+  return Object.fromEntries(
+    Object.entries(layout).map(([id, pos]) => [
+      id,
+      {
+        ...pos,
+        xMm: Math.round(to.minX + (pos.xMm - from.minX) * sx),
+        yMm: Math.round(to.minY + (pos.yMm - from.minY) * sy),
+      },
+    ])
+  );
 }
 
 /** Inverse of `toInteriorPercent`, used while dragging. */

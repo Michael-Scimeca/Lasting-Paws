@@ -21,8 +21,11 @@ import {
   DEFAULT_RAISED_SHADOW,
   RAISED_LETTERING_PRICE,
   RAISED_LETTER_FINISHES,
+  RAISED_SCRIPT_FONT,
   getRaisedLetterFinish,
   isRaisedLetteringIncluded,
+  isRaisedSafeFont,
+  raisedSafeFont,
   type LetteringStyle,
   type RaisedLetterFinishId,
   type RaisedShadowConfig,
@@ -33,6 +36,17 @@ import {
   type PhysicalDimensions,
 } from "@/lib/dimensions";
 export { ENGRAVING_FONTS };
+
+const FONT_ROWS: {
+  group: EngravingFontOption["group"];
+  label: string;
+  pillStyle?: React.CSSProperties;
+}[] = [
+  { group: "serif", label: "Serif" },
+  { group: "sans", label: "Sans-serif" },
+  { group: "cursive", label: "Cursive", pillStyle: { fontSize: 16, fontWeight: 400 } },
+  { group: "boutique", label: "Boutique & Display", pillStyle: { fontSize: 15, fontWeight: 400 } },
+];
 export type { EngravingFontId, EngravingFontOption } from "@/data/engraving-fonts";
 
 
@@ -886,6 +900,13 @@ export function EngravingPreview({
     onFontChange?.(font);
   };
 
+  // Raised letters are cut from 1/8" stock, and the hairlines of most scripts
+  // and book faces snap in it. Move to a face that survives.
+  const raisedFont = isRaised ? raisedSafeFont(fontId) : fontId;
+  useEffect(() => {
+    if (raisedFont !== fontId) setFontId(raisedFont);
+  }, [raisedFont, fontId, setFontId]);
+
   // Base rem size scales automatically for longer names, then multiplies by font balance + Name Size slider.
   // Also auto-fits the longest single word so wide uppercase/tracked fonts (e.g. Cinzel, Montserrat)
   // NEVER break mid-word or clip past the inner engraving zone.
@@ -1675,86 +1696,34 @@ export function EngravingPreview({
 
           {/* Engraving Font Switcher (Serif, Sans-Serif, Cursive & Boutique) */}
           <div className={styles.fontBar}>
-            <div className={styles.fontRow}>
-              <span className={styles.bottomLabel}>Serif</span>
-              <div className={styles.fontPills} role="group" aria-label="Serif engraving fonts">
-                {ENGRAVING_FONTS.filter((f) => f.group === "serif").map((f) => {
-                  const active = fontId === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
-                      style={{ fontFamily: f.familyCss }}
-                      aria-pressed={active}
-                      onClick={() => selectFont(f)}
-                    >
-                      {f.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className={styles.fontRow}>
-              <span className={styles.bottomLabel}>Sans-serif</span>
-              <div className={styles.fontPills} role="group" aria-label="Sans-serif engraving fonts">
-                {ENGRAVING_FONTS.filter((f) => f.group === "sans").map((f) => {
-                  const active = fontId === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
-                      style={{ fontFamily: f.familyCss }}
-                      aria-pressed={active}
-                      onClick={() => selectFont(f)}
-                    >
-                      {f.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className={styles.fontRow}>
-              <span className={styles.bottomLabel}>Cursive</span>
-              <div className={styles.fontPills} role="group" aria-label="Cursive engraving fonts">
-                {ENGRAVING_FONTS.filter((f) => f.group === "cursive").map((f) => {
-                  const active = fontId === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
-                      style={{ fontFamily: f.familyCss, fontSize: 16, fontWeight: 400 }}
-                      aria-pressed={active}
-                      onClick={() => selectFont(f)}
-                    >
-                      {f.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className={styles.fontRow}>
-              <span className={styles.bottomLabel}>Boutique &amp; Display</span>
-              <div className={styles.fontPills} role="group" aria-label="Boutique and display engraving fonts">
-                {ENGRAVING_FONTS.filter((f) => f.group === "boutique").map((f) => {
-                  const active = fontId === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
-                      style={{ fontFamily: f.familyCss, fontSize: 15, fontWeight: 400 }}
-                      aria-pressed={active}
-                      onClick={() => selectFont(f)}
-                    >
-                      {f.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {FONT_ROWS.map(({ group, label, pillStyle }) => {
+              const fonts = ENGRAVING_FONTS.filter(
+                (f) => f.group === group && (!isRaised || isRaisedSafeFont(f.id))
+              );
+              if (fonts.length === 0) return null;
+              return (
+                <div className={styles.fontRow} key={group}>
+                  <span className={styles.bottomLabel}>{label}</span>
+                  <div className={styles.fontPills} role="group" aria-label={`${label} engraving fonts`}>
+                    {fonts.map((f) => {
+                      const active = fontId === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className={`${styles.fontPill}${active ? ` ${styles.fontPillActive}` : ""}`}
+                          style={{ fontFamily: f.familyCss, ...pillStyle }}
+                          aria-pressed={active}
+                          onClick={() => selectFont(f)}
+                        >
+                          {f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* Laser Engraved vs Raised 3D Wood Appliqué Toggle */}
@@ -1828,7 +1797,7 @@ export function EngravingPreview({
                     type="button"
                     className={styles.craftTipBtn}
                     onClick={() => {
-                      const f = ENGRAVING_FONTS.find((x) => x.id === "dancing");
+                      const f = ENGRAVING_FONTS.find((x) => x.id === RAISED_SCRIPT_FONT);
                       if (f) selectFont(f);
                     }}
                   >

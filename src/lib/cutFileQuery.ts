@@ -146,7 +146,15 @@ export function specFromQuery(q: URLSearchParams): CutFileSpec {
     return { wMm, hMm };
   };
   spec.vialPocketMm = sizeParam(q.get("vial"));
-  spec.photoApertureMm = sizeParam(q.get("photo"));
+  /* photo=40x58,arch — the hole behind the photo frame, and its shape. */
+  const [photoSize, photoShape] = (q.get("photo") ?? "").split(",");
+  const aperture = sizeParam(photoSize);
+  if (aperture) {
+    spec.photoApertureMm = {
+      ...aperture,
+      ...(photoShape === "ellipse" || photoShape === "arch" ? { shape: photoShape } : {}),
+    };
+  }
   /* collar=w,h,span[,y] — the pair of slots, the distance between their
    * centres, and how far up the board they sit when the preview placed them. */
   const collar = q.get("collar");
