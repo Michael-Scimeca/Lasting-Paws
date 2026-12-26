@@ -5,6 +5,10 @@
  */
 
 export const MAX_UPLOAD_FILES = 6;
+/** Photos placed in pieces travel with the order as well, one per piece. */
+export const MAX_PLACED_PHOTOS = 12;
+/** Everything attached to one order. */
+export const MAX_ORDER_BYTES = 72 * 1024 * 1024;
 export const MAX_FILE_BYTES = 12 * 1024 * 1024; // 12 MB
 export const MIN_FILE_BYTES = 15 * 1024; // 15 KB — catches tiny thumbnails / empty files
 export const MIN_LONG_SIDE_PX = 800;

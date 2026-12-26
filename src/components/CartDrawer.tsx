@@ -5,9 +5,12 @@ import { useEffect, useRef } from "react";
 import { useCart } from "./CartProvider";
 import { usePawTransition } from "./PawTransitionProvider";
 import { buildPawFilter, easeInOutCubic, easeOutCubic, loadPawConfig } from "@/lib/pawTransitionConfig";
-import { calculateDeposit, DEPOSIT_PERCENT } from "@/lib/deposit";
-
-const FREE_SHIP_THRESHOLD = 75;
+import { calculateDeposit } from "@/lib/deposit";
+import { lineFacts } from "@/lib/lineFacts";
+import { formatMoney } from "@/lib/pricing";
+import { depositRate } from "@/lib/publicSettings";
+import { useModalFocus } from "./useModalFocus";
+import { useStoreSettings } from "./StoreSettingsProvider";
 
 function easeOutExpo(x: number) {
   const t = Math.max(0, Math.min(1, x));
@@ -18,12 +21,15 @@ export function CartDrawer() {
   const { items, itemCount, subtotal, drawerOpen, setDrawerOpen, updateQuantity, removeItem } =
     useCart();
   const { navigateWithPaw } = usePawTransition();
+  const { settings } = useStoreSettings();
 
   const drawerRef = useRef<HTMLElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const pawRef = useRef<HTMLImageElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const mountedRef = useRef(false);
+
+  useModalFocus(drawerRef, drawerOpen);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -207,9 +213,11 @@ export function CartDrawer() {
     navigateWithPaw(href);
   };
 
-  const remainingForFreeShip = Math.max(0, FREE_SHIP_THRESHOLD - subtotal);
-  const freeShipPct = Math.min(100, Math.round((subtotal / FREE_SHIP_THRESHOLD) * 100));
-  const { depositAmount } = calculateDeposit(subtotal, "deposit");
+  const freeShipAt = settings.freeShippingThreshold;
+  const remainingForFreeShip = Math.max(0, freeShipAt - subtotal);
+  const freeShipPct = freeShipAt > 0 ? Math.min(100, Math.round((subtotal / freeShipAt) * 100)) : 100;
+  // Before shipping and tax, which depend on where it is going.
+  const { depositAmount, depositPercent } = calculateDeposit(subtotal, "deposit", depositRate(settings));
 
   return (
     <>
@@ -223,7 +231,10 @@ export function CartDrawer() {
         ref={drawerRef}
         className={`lp-bag-drawer${drawerOpen ? " is-open" : ""}`}
         aria-label="Shopping bag"
-        aria-hidden={!drawerOpen}
+        role="dialog"
+        aria-modal={drawerOpen}
+        tabIndex={-1}
+        inert={!drawerOpen}
       >
         <div className="lp-bag-head">
           <div>
@@ -249,12 +260,13 @@ export function CartDrawer() {
             <div className="lp-bag-ship-text">
               {remainingForFreeShip === 0 ? (
                 <>
-                  <strong>Free US shipping unlocked</strong> &middot; or free Schaumburg pickup
+                  <strong>Free US shipping unlocked</strong>
+                  {settings.localPickupEnabled && <> &middot; or free Schaumburg pickup</>}
                 </>
               ) : (
                 <>
-                  Add <strong>${remainingForFreeShip}</strong> more for free US shipping (or free
-                  Schaumburg pickup)
+                  Add <strong>{formatMoney(remainingForFreeShip)}</strong> more for free US shipping
+                  {settings.localPickupEnabled && <> (or free Schaumburg pickup)</>}
                 </>
               )}
             </div>
@@ -319,25 +331,23 @@ export function CartDrawer() {
                         {item.productName}
                       </button>
                       <strong className="lp-bag-item-price">
-                        ${item.unitPrice * item.quantity}
+                        {item.unavailable ? "—" : formatMoney(item.unitPrice * item.quantity)}
                       </strong>
                     </div>
                     <div className="lp-bag-item-meta">{item.variantLabel}</div>
-                    {item.personalization.petName && (
-                      <div className="lp-bag-item-pers">
-                        <span>Engraving:</span>{" "}
-                        <strong>{item.personalization.petName}</strong>
-                        {item.personalization.dates ? ` · ${item.personalization.dates}` : ""}
+                    {item.unavailable && (
+                      <div className="lp-bag-item-unavailable">
+                        Not available right now. Please remove it to check out.
                       </div>
                     )}
-                    {item.personalization.engravingNote && (
-                      <div className="lp-bag-item-note">
-                        &ldquo;{item.personalization.engravingNote}&rdquo;
+                    {lineFacts(item).map((f) => (
+                      <div key={f.label} className="lp-bag-item-pers">
+                        <span>{f.label}:</span> <strong>{f.value}</strong>
                       </div>
-                    )}
+                    ))}
                     {item.addons.length > 0 && (
                       <div className="lp-bag-item-addons">
-                        {item.addons.map((a) => `+ ${a.label} ($${a.price})`).join(" · ")}
+                        {item.addons.map((a) => `+ ${a.label} (${formatMoney(a.price)})`).join(" · ")}
                       </div>
                     )}
                     <div className="lp-bag-item-controls">
@@ -377,15 +387,17 @@ export function CartDrawer() {
           <div className="lp-bag-foot">
             <div className="lp-bag-subtotal">
               <span>Subtotal</span>
-              <strong>${subtotal}</strong>
+              <strong>{formatMoney(subtotal)}</strong>
             </div>
-            <div className="lp-bag-deposit-line">
-              <span>{DEPOSIT_PERCENT}% Deposit to lock in order</span>
-              <strong>${depositAmount}</strong>
-            </div>
+            {depositPercent > 0 && (
+              <div className="lp-bag-deposit-line">
+                <span>{depositPercent}% deposit, before shipping &amp; tax</span>
+                <strong>{formatMoney(depositAmount)}</strong>
+              </div>
+            )}
             <p className="lp-bag-proof-note">
-              A {DEPOSIT_PERCENT}% deposit locks in your spot &amp; 24-hr proof &mdash; remaining
-              balance due only after you approve.
+              Nothing is charged at checkout. We email your proof first, and the balance is due
+              only after you approve it.
             </p>
             <div className="lp-bag-actions">
               <button
@@ -394,7 +406,7 @@ export function CartDrawer() {
                 style={{ width: "100%" }}
                 onClick={() => go("/checkout")}
               >
-                Checkout &mdash; ${depositAmount} deposit
+                Checkout
               </button>
               <button
                 type="button"

@@ -4,6 +4,7 @@ import path from "path";
 import { MATERIALS } from "@/data/materials";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { audit } from "@/lib/admin/audit";
+import { updateJsonFile } from "@/lib/fileLock";
 
 export const runtime = "nodejs";
 
@@ -27,17 +28,19 @@ function seed(): StockState {
   return { onHand, usagePerDay, updatedAt: new Date().toISOString() };
 }
 
+/** Every material in the catalogue, including any added since the last save. */
+function complete(saved: Partial<StockState>): StockState {
+  const base = seed();
+  return {
+    onHand: { ...base.onHand, ...saved.onHand },
+    usagePerDay: { ...base.usagePerDay, ...saved.usagePerDay },
+    updatedAt: saved.updatedAt ?? base.updatedAt,
+  };
+}
+
 async function read(): Promise<StockState> {
   try {
-    const raw = await fs.readFile(FILE, "utf8");
-    const parsed = JSON.parse(raw) as StockState;
-    const base = seed();
-    // Keep any material added to the catalogue since the file was written.
-    return {
-      onHand: { ...base.onHand, ...parsed.onHand },
-      usagePerDay: { ...base.usagePerDay, ...parsed.usagePerDay },
-      updatedAt: parsed.updatedAt ?? base.updatedAt,
-    };
+    return complete(JSON.parse(await fs.readFile(FILE, "utf8")) as Partial<StockState>);
   } catch {
     return seed();
   }
@@ -59,24 +62,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not read the update." }, { status: 400 });
   }
 
-  const current = await read();
-  const next: StockState = {
-    onHand: { ...current.onHand },
-    usagePerDay: { ...current.usagePerDay },
-    updatedAt: new Date().toISOString(),
-  };
-
   const valid = new Set(MATERIALS.map((m) => m.id));
-  for (const [id, v] of Object.entries(body.onHand ?? {})) {
-    if (valid.has(id) && Number.isFinite(v)) next.onHand[id] = Math.max(0, Number(v));
-  }
-  for (const [id, v] of Object.entries(body.usagePerDay ?? {})) {
-    if (valid.has(id) && Number.isFinite(v)) next.usagePerDay[id] = Math.max(0, Number(v));
-  }
+  const counts = (sent: Record<string, number> | undefined) =>
+    Object.fromEntries(
+      Object.entries(sent ?? {})
+        .filter(([id, v]) => valid.has(id) && Number.isFinite(v))
+        .map(([id, v]) => [id, Math.max(0, v)]),
+    );
 
+  let next: StockState;
   try {
-    await fs.mkdir(path.dirname(FILE), { recursive: true });
-    await fs.writeFile(FILE, JSON.stringify(next, null, 2), "utf8");
+    next = await updateJsonFile<Partial<StockState>>(FILE, {}, (saved) => {
+      const current = complete(saved);
+      return {
+        onHand: { ...current.onHand, ...counts(body.onHand) },
+        usagePerDay: { ...current.usagePerDay, ...counts(body.usagePerDay) },
+        updatedAt: new Date().toISOString(),
+      };
+    }).then(complete);
   } catch (err) {
     console.error("[inventory] write failed", err);
     return NextResponse.json({ error: "Could not save stock levels." }, { status: 500 });

@@ -64,7 +64,6 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const pathname = usePathname();
   const { t } = useLanguage();
-  const { session } = useSession();
   const logoVariant = useSelectedLogoVariant();
   const resolvedCta = ctaLabel ?? t("nav.startKeepsake");
   const [isScrolled, setIsScrolled] = useState(false);
@@ -98,10 +97,10 @@ export function SiteHeader({
           {metaLabel && <span className="bar-meta hide-sm">{metaLabel}</span>}
           <div className="header-mobile-actions">
             <PawLink
-              href={session ? "/account" : "/signin"}
+              href="/account"
               className={`lp-header-profile-btn${pathname === "/account" || pathname.startsWith("/account/") ? " is-active" : ""}`}
-              aria-label={session ? "Your profile" : "Log in"}
-              title={session ? "Your profile" : "Log in"}
+              aria-label={t("nav.orders")}
+              title={t("nav.orders")}
             >
               <svg
                 width="20"

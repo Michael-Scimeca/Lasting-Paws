@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSettings, saveAdminSettings, type AdminSettings } from "@/lib/admin/store";
 import { assertAdminApi } from "@/lib/admin/auth";
@@ -24,6 +25,8 @@ export async function PATCH(request: Request) {
   }
 
   const settings = await saveAdminSettings(body);
+  // Every customer page is drawn with these.
+  revalidatePath("/", "layout");
   await audit({ action: "settings.save", detail: "store settings saved" });
   return NextResponse.json({ settings });
 }

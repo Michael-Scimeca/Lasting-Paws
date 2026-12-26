@@ -27,7 +27,7 @@ const NEED_ITEMS: NeedMeta[] = [
     tag: "fur",
     label: "Lock of fur",
     hint: "A small clipping kept in a bag or envelope",
-    thumb: "/business/ideas/paw-fur-window.webp",
+    thumb: "/images/ideas/paw-fur-window.webp",
   },
   {
     tag: "collar",
@@ -45,13 +45,13 @@ const NEED_ITEMS: NeedMeta[] = [
     tag: "ink",
     label: "Ink paw or nose print",
     hint: "The paper card pressed at the clinic",
-    thumb: "/business/ideas/actual-ink-paw-tag.webp",
+    thumb: "/images/ideas/actual-ink-paw-tag.webp",
   },
   {
     tag: "whiskers",
     label: "Shed whiskers",
     hint: "Collected cat whiskers",
-    thumb: "/business/ideas/cat-whisker-box.webp",
+    thumb: "/images/ideas/cat-whisker-box.webp",
   },
   {
     tag: "urn",

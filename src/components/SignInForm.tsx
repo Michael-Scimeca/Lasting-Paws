@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ACCOUNT_BACKEND_READY } from "@/lib/account/config";
 import { useSession } from "./SessionProvider";
 import { usePawTransition } from "./PawTransitionProvider";
 
@@ -24,9 +23,7 @@ export function SignInForm() {
   function sendCode(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim()) return;
-    if (!ACCOUNT_BACKEND_READY) {
-      setNote("Nothing was sent — this is a preview. Enter any six digits to look around.");
-    }
+    setNote("Nothing was sent. This is a demo: enter any six digits to look around.");
     setStep("code");
   }
 

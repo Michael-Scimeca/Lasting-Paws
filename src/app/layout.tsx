@@ -1,13 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { connection } from "next/server";
 import "./globals.css";
 import { PawTransitionProvider } from "@/components/PawTransitionProvider";
 import { ElasticSideNav } from "@/components/ElasticSideNav";
+import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { SessionProvider } from "@/components/SessionProvider";
+import { StoreSettingsProvider } from "@/components/StoreSettingsProvider";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { CartProvider } from "@/components/CartProvider";
 import { CartDrawer } from "@/components/CartDrawer";
 import { getSession } from "@/lib/account/store";
+import { getAdminSettings } from "@/lib/admin/store";
+import { toPublicSettings } from "@/lib/publicSettings";
 import { DevColorStudioLoader } from "@/components/DevColorStudioLoader";
 import { IS_PLACEHOLDER_DOMAIN, SITE_URL } from "@/lib/site";
 
@@ -289,7 +294,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getSession();
+  // Read on every request: a price or a pause changed in the admin has to show
+  // on the next page a customer opens, not the next time the site is built.
+  await connection();
+  const [session, settings] = await Promise.all([
+    getSession(),
+    getAdminSettings().then(toPublicSettings),
+  ]);
 
   const devPrePaintScript = `(function(){try{var r=document.documentElement.style;var rs=localStorage.getItem("lp_engraved_swirl_v1");if(rs){var s=JSON.parse(rs);if(typeof s.opacity==="number")r.setProperty("--engraved-swirl-opacity",(s.opacity/100).toFixed(2));if(typeof s.width==="number")r.setProperty("--engraved-swirl-width",s.width+"px");if(typeof s.top==="number")r.setProperty("--engraved-swirl-top",s.top+"px");if(typeof s.left==="number")r.setProperty("--engraved-swirl-left",s.left+"px");}var rw=localStorage.getItem("lp_wood_bg_pattern_v1");if(rw){var w=JSON.parse(rw);if(typeof w.visible==="boolean")r.setProperty("--wood-bg-display",w.visible?"block":"none");if(w.color)r.setProperty("--wood-bg-color",w.color);if(typeof w.opacity==="number")r.setProperty("--wood-bg-opacity",(w.opacity/100).toFixed(2));if(w.repeat)r.setProperty("--wood-bg-repeat",w.repeat);if(typeof w.fixed==="boolean")r.setProperty("--wood-bg-pos",w.fixed?"fixed":"absolute");if(w.sizeMode==="px"&&typeof w.sizePx==="number")r.setProperty("--wood-bg-size",w.sizePx+"px auto");else if(w.sizeMode==="100%")r.setProperty("--wood-bg-size","100% auto");else if(w.sizeMode)r.setProperty("--wood-bg-size",w.sizeMode);}}catch(e){}})();`;
 
@@ -305,18 +316,24 @@ export default async function RootLayout({
         </head>
       )}
       <body translate="yes">
+        <a className="skip-link" href="#main">
+          Skip to the main content
+        </a>
         <div className="site-wood-bg" aria-hidden="true" />
         <div className="site-engraved-lines" aria-hidden="true" />
         <LanguageProvider>
           <SessionProvider session={session}>
-            <CartProvider>
-              <PawTransitionProvider>
-                {children}
-                <ElasticSideNav />
-                <CartDrawer />
-                {process.env.NODE_ENV === "development" && <DevColorStudioLoader />}
-              </PawTransitionProvider>
-            </CartProvider>
+            <StoreSettingsProvider initial={settings}>
+              <CartProvider>
+                <PawTransitionProvider>
+                  <AnnouncementBar />
+                  {children}
+                  <ElasticSideNav />
+                  <CartDrawer />
+                  {process.env.NODE_ENV === "development" && <DevColorStudioLoader />}
+                </PawTransitionProvider>
+              </CartProvider>
+            </StoreSettingsProvider>
           </SessionProvider>
         </LanguageProvider>
       </body>

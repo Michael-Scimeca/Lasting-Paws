@@ -16420,6 +16420,7 @@ h3,
 }
 
 .lp-field input,
+.lp-field select,
 .lp-field textarea {
   width: 100%;
   padding: 11px 13px;
@@ -16430,7 +16431,13 @@ h3,
   font-size: 0.92rem;
 }
 
+.lp-field input[aria-invalid="true"],
+.lp-field select[aria-invalid="true"] {
+  border-color: #e85065;
+}
+
 .lp-field input:focus,
+.lp-field select:focus,
 .lp-field textarea:focus {
   outline: 1.5px solid var(--yellow);
   border-color: var(--yellow);
@@ -16773,6 +16780,25 @@ h3,
   font-size: 0.88rem;
   color: var(--on-bg-soft);
   line-height: 1.55;
+}
+
+.lp-confirmed-link {
+  margin: 0 0 26px;
+  padding: 16px 18px;
+  border-left: 3px solid var(--yellow);
+  background: var(--bg);
+}
+
+.lp-confirmed-link p {
+  margin: 0 0 12px;
+  color: var(--on-bg-soft);
+}
+
+.lp-bag-item-unavailable {
+  margin: 4px 0;
+  color: #ff9aa8;
+  font-size: 0.86rem;
+  font-weight: 700;
 }
 
 .lp-checkout-error {
@@ -23059,4 +23085,32 @@ select:not([multiple]) {
   background: #15130f;
   color: #cfc7b4;
   font: 400 0.72rem ui-monospace, Menlo, monospace;
+}
+
+/* First stop for the keyboard: past the header, straight to the page. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100000;
+  padding: 10px 16px;
+  background: var(--yellow);
+  color: #1b1712;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* The workshop's own notice, above the header on every customer page. */
+.lp-announcement {
+  margin: 0;
+  padding: 9px 16px;
+  background: var(--yellow);
+  color: #1b1712;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
 }

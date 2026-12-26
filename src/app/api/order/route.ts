@@ -16,11 +16,18 @@ import { writeFileAtomic } from "@/lib/fileLock";
 import { missingGlyphReport } from "@/lib/glyphCheck";
 import { cleanOrderItems, cleanText } from "@/lib/orderItems";
 import { formatMoney, isProductAvailable, priceItem, quoteOrder, type ShippingTier } from "@/lib/pricing";
+import { publicOrigin } from "@/lib/publicOrigin";
 import { toPublicSettings, type PublicSettings } from "@/lib/publicSettings";
+import { IS_PLACEHOLDER_DOMAIN, SITE_URL } from "@/lib/site";
 import { currentTermsStamp } from "@/lib/terms";
 import { clientKey, peekRateLimit, rateLimit } from "@/lib/ratelimit";
 import { checkCustomerFile, uniqueFileName } from "@/lib/uploadedFiles";
-import { MAX_FILE_BYTES, MAX_UPLOAD_FILES } from "@/lib/uploadValidation";
+import {
+  MAX_FILE_BYTES,
+  MAX_ORDER_BYTES,
+  MAX_PLACED_PHOTOS,
+  MAX_UPLOAD_FILES,
+} from "@/lib/uploadValidation";
 import { emailWorkshop } from "@/lib/workshopEmail";
 
 // Needs the Node runtime for the filesystem writes below.
@@ -31,8 +38,9 @@ const ORDERS_PER_HOUR = 5;
 const ATTEMPTS_PER_HOUR = 40;
 /** Everyone together, for whoever finds a way round the per-address limits. */
 const ORDERS_PER_HOUR_ALL = 100;
-/** Six 12 MB photos and the order itself. */
-const MAX_BODY_BYTES = MAX_UPLOAD_FILES * MAX_FILE_BYTES + 2 * 1024 * 1024;
+const MAX_FILES = MAX_UPLOAD_FILES + MAX_PLACED_PHOTOS;
+/** The files and the order itself. */
+const MAX_BODY_BYTES = MAX_ORDER_BYTES + 2 * 1024 * 1024;
 
 type Upload = { name: string; buffer: Buffer };
 
@@ -118,7 +126,7 @@ export async function POST(request: Request) {
   if (!tries.allowed) return tooMany(tries.retryAfterSeconds);
 
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
-    return refuse(`Please attach ${MAX_UPLOAD_FILES} files or fewer, up to 12 MB each.`, 413);
+    return refuse("Those files are too big to send together. Please attach fewer, or email them to us.", 413);
   }
 
   const settings = toPublicSettings(await getAdminSettings());
@@ -240,8 +248,8 @@ export async function POST(request: Request) {
 
   // --- What they attached ---
   const uploads = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (uploads.length > MAX_UPLOAD_FILES) {
-    return refuse(`Please attach ${MAX_UPLOAD_FILES} files or fewer.`);
+  if (uploads.length > MAX_FILES) {
+    return refuse(`Please attach ${MAX_FILES} files or fewer.`);
   }
   const files: Upload[] = [];
   const storedNames = new Map<string, string>();
@@ -334,7 +342,14 @@ export async function POST(request: Request) {
     reference ||= `LP-${Date.now().toString().slice(-7)}`;
   }
 
-  const summary = orderSummary(reference, record, files.map((f) => f.name), fromOrderForm);
+  const orderPath = stored ? `/account/orders/${reference}?key=${customerKey}` : undefined;
+  const summary = orderSummary(
+    reference,
+    record,
+    files.map((f) => f.name),
+    fromOrderForm,
+    orderPath && (IS_PLACEHOLDER_DOMAIN ? publicOrigin(request) : SITE_URL) + orderPath,
+  );
   console.log(`[order] ${reference}${stored ? " saved" : ` NOT saved in ${ORDERS_DIR}`}`);
 
   const emailed = await emailWorkshop(`New order ${reference}`, summary, files);
@@ -350,7 +365,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     reference,
     receivedAt,
-    orderUrl: stored ? `/account/orders/${reference}?key=${customerKey}` : undefined,
+    orderUrl: orderPath,
     items: items.map((i) => ({ unitPrice: i.unitPrice, quantity: i.quantity })),
     paymentPlan,
     subtotal: quote.subtotal,
@@ -380,6 +395,7 @@ function orderSummary(
   },
   fileNames: string[],
   partial: boolean,
+  customerUrl: string | undefined,
 ): string {
   const lines = o.items.map((it) => {
     const p = it.personalization ?? {};
@@ -449,6 +465,9 @@ function orderSummary(
     "NOTHING HAS BEEN PAID YET.",
     `Send a payment link for: ${formatMoney(o.depositAmount)}`,
     `Remaining after that: ${formatMoney(o.balanceDue)}`,
+    ...(customerUrl
+      ? ["", "The customer's private page, to send with the proof. Whoever has this link can approve it:", customerUrl]
+      : []),
     fileNames.length ? `\nAttachments: ${fileNames.join(", ")}` : "\nNo photo attached.",
   ].join("\n");
 }

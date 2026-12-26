@@ -47,3 +47,25 @@ export async function writeFileAtomic(file: string, data: string | Buffer): Prom
     throw err;
   }
 }
+
+/**
+ * Changes one JSON file, start to finish, with nobody else in between.
+ *
+ * A file that isn't there yet starts from `empty`. One that is there but can't
+ * be read is left alone and the error is thrown: starting again from empty
+ * would write over whatever is still in it.
+ */
+export async function updateJsonFile<T>(file: string, empty: T, edit: (current: T) => T): Promise<T> {
+  return withFileLock(file, async () => {
+    let current = empty;
+    try {
+      current = JSON.parse(await fs.readFile(file, "utf8")) as T;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      await fs.mkdir(path.dirname(file), { recursive: true });
+    }
+    const next = edit(current);
+    await writeFileAtomic(file, JSON.stringify(next, null, 2));
+    return next;
+  });
+}

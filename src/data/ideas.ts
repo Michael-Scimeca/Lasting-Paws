@@ -28,7 +28,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "fur",
     badge: "Etsy bestseller",
     price: "$28–$38",
-    image: "/business/ideas/fur-vial-stand.webp",
+    image: "/images/ideas/fur-vial-stand.webp",
     alt: "Layered walnut and birch laser-cut desktop stand holding a corked glass fur vial engraved Gus 2012 to 2026",
     description:
       "Two-layer laser-cut birch and walnut slotted tabletop stand cradling a tiny corked glass bottle of fur beside their name and dates.",
@@ -42,7 +42,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "paw",
     badge: "Etsy bestseller",
     price: "$48–$65",
-    image: "/business/ideas/photo-collar-frame.webp",
+    image: "/images/ideas/photo-collar-frame.webp",
     alt: "Layered walnut and maple wall frame with black and white dog photo, Luna 2014 to 2026 engraved, and leather collar threaded through bottom slots",
     description:
       "Wall frame with a 4×6″ photo opening on top and two horizontal laser-cut slots underneath so the pet's collar wraps cleanly around the wood.",
@@ -56,7 +56,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "paw",
     badge: "Rising trend",
     price: "$24–$34",
-    image: "/business/ideas/nose-print-disc.webp",
+    image: "/images/ideas/nose-print-disc.webp",
     alt: "3.5 inch maple wood disc on a slotted walnut stand laser-engraved with a detailed dog nose print and Theo",
     description:
       "A 3.5″ pale maple medallion resting in a miniature slotted walnut stand, engraved from a close-up phone photo of their nose print.",
@@ -70,7 +70,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "fur",
     badge: "Etsy bestseller",
     price: "$34–$45",
-    image: "/business/ideas/paw-fur-window.webp",
+    image: "/images/ideas/paw-fur-window.webp",
     alt: "Layered birch and walnut standing plaque with a clear acrylic paw print cutout revealing cream dog fur inside, engraved Daisy 2011 to 2026",
     description:
       "Stacked birch and walnut standing block with a clear-acrylic paw cutout in the front so the pet's real fur shows through the paw silhouette.",
@@ -84,7 +84,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "gift",
     badge: "Fastest margin",
     price: "$18–$26",
-    image: "/business/ideas/leather-keychain.webp",
+    image: "/images/ideas/leather-keychain.webp",
     alt: "Saddle-tan vegetable-tanned leather keychain with brass rivet and ring, laser-engraved with paw print, Scout, 2015 to 2026",
     description:
       "Warm saddle-tan vegetable-tanned leather strap fob with an antique brass rivet and ring. Engraves deeply and cleanly without marking spray.",
@@ -98,7 +98,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "fur",
     badge: "Cat-owner niche",
     price: "$32–$42",
-    image: "/business/ideas/cat-whisker-box.webp",
+    image: "/images/ideas/cat-whisker-box.webp",
     alt: "Slim finger-joint walnut and birch laser-cut box with sliding clear acrylic lid holding white cat whiskers on dark felt, engraved with cat silhouette and Cleo",
     description:
       "A slim 6×1.75″ finger-joint box with dark felt lining and a sliding clear acrylic lid made specifically for shed cat whiskers.",
@@ -112,7 +112,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "paw",
     badge: "Clinic referral fit",
     price: "$42–$55",
-    image: "/business/ideas/desktop-photo-paw-easel.webp",
+    image: "/images/ideas/desktop-photo-paw-easel.webp",
     alt: "Horizontal layered birch and walnut tabletop easel on slotted walnut feet holding a dog photo on the left and a recessed clay paw print on the right with Bear 2013 to 2026",
     description:
       "Nightstand-sized horizontal stand pairing a 4×4″ photo with a custom stacked-plywood well for the vet clinic's clay paw print.",
@@ -126,7 +126,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "paw",
     badge: "High perceived value",
     price: "$38–$55",
-    image: "/business/ideas/slate-portrait-plaque.webp",
+    image: "/images/ideas/slate-portrait-plaque.webp",
     alt: "Raw-edge charcoal slate plaque standing on two slotted walnut wood feet, laser-engraved in pale silver-white with a senior golden retriever portrait and Rosie 2010 to 2025",
     description:
       "Natural chipped-edge charcoal slate standing on two minimal laser-cut walnut feet, photo-engraved directly to a frosted silver-white portrait.",
@@ -140,7 +140,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "paw",
     badge: "Easy 3D look",
     price: "$36–$48",
-    image: "/business/ideas/silhouette-wall-sign.webp",
+    image: "/images/ideas/silhouette-wall-sign.webp",
     alt: "Square birch wall plaque framed in walnut with a 3D raised laser-cut dark walnut Labrador silhouette glued above Otis 2012 to 2026",
     description:
       "A 7×7″ birch plaque framed in walnut with a raised 3mm laser-cut walnut breed silhouette glued on top for clean dimensional shadow.",
@@ -154,7 +154,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "gift",
     badge: "Great add-on",
     price: "$16–$22",
-    image: "/business/ideas/portrait-magnet-tile.webp",
+    image: "/images/ideas/portrait-magnet-tile.webp",
     alt: "2.5 inch square layered birch and dark walnut wooden tile laser-engraved with a scruffy terrier portrait and Pippa",
     description:
       "Pocket-sized 2.5″ two-layer birch and walnut tile with a recessed magnet on the back — easy family add-on when someone already orders a main piece.",
@@ -168,7 +168,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "gift",
     badge: "Sympathy gift",
     price: "$26–$36",
-    image: "/business/ideas/tea-light-holder.webp",
+    image: "/images/ideas/tea-light-holder.webp",
     alt: "3.5 inch finger-joint birch and walnut wooden tea-light candle holder with a glowing paw cutout and Murphy 2011 to 2026 engraved",
     description:
       "A 3.5″ finger-joint birch and walnut cube holding a glass votive or LED tea light, casting gentle warm light through a laser-cut paw.",
@@ -182,7 +182,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "gift",
     badge: "Low-cost mail-flat",
     price: "$14–$20",
-    image: "/business/ideas/bookmark-token-set.webp",
+    image: "/images/ideas/bookmark-token-set.webp",
     alt: "Flat-lay of a walnut wood bookmark with tan suede cord engraved Tilly 2013 to 2026 beside a round birch pocket coin engraved Always with you",
     description:
       "A slim walnut veneer bookmark with suede cord paired with a 1.5″ maple pocket coin — mails flat in a padded envelope as a quiet sympathy gift.",
@@ -196,7 +196,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "home",
     badge: "Personalization Mall top seller",
     price: "$38–$54",
-    image: "/business/ideas/wind-chime-sail.webp",
+    image: "/images/ideas/wind-chime-sail.webp",
     alt: "Bronze-tube memorial wind chime with a walnut wooden wind sail laser-engraved with paw print, Charlie, 2012 to 2026, Listen to the wind.",
     description:
       "A tuned bronze aluminum wind chime finished with a custom laser-engraved walnut wind sail reading their name, dates, and a quiet line.",
@@ -210,7 +210,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "home",
     badge: "Outdoor memorial",
     price: "$34–$48",
-    image: "/business/ideas/slate-garden-stake.webp",
+    image: "/images/ideas/slate-garden-stake.webp",
     alt: "Raw-edge charcoal slate plaque mounted on a black steel garden stake in a terracotta pot with rosemary, engraved Max 2011 to 2026 Favorite sunny spot.",
     description:
       "Weatherproof natural chipped-edge charcoal slate bolted to a slim black metal garden stake for a yard, patio planter, or sunny resting spot.",
@@ -224,7 +224,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "fur",
     badge: "Uncommon Goods vibe",
     price: "$42–$58",
-    image: "/business/ideas/hardwood-photo-album.webp",
+    image: "/images/ideas/hardwood-photo-album.webp",
     alt: "Walnut plywood pet memory photo album bound with a saddle-tan leather spine and brass Chicago screws, engraved with golden retriever line art, Finn, 2013 to 2026",
     description:
       "Laser-cut walnut plywood covers bound with a leather spine and brass Chicago screws, holding thick cream pages for favorite prints and sympathy cards.",
@@ -238,7 +238,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "home",
     badge: "High-margin bundle",
     price: "$28–$38",
-    image: "/business/ideas/slate-coaster-set.webp",
+    image: "/images/ideas/slate-coaster-set.webp",
     alt: "Set of four stacked raw-edge charcoal slate coasters with cork backs, top coaster laser-engraved with fine-line dog portrait, Ruby, 2014 to 2026",
     description:
       "Four cork-backed rough-edge charcoal slate coasters engraved in frosted chalk-white with custom line art of their face or actual ink paw print.",
@@ -252,7 +252,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "fur",
     badge: "Personalization Mall classic",
     price: "$44–$60",
-    image: "/business/ideas/photo-memory-cube.webp",
+    image: "/images/ideas/photo-memory-cube.webp",
     alt: "4.5 inch finger-joint birch and walnut wooden memory cube with framed black and white dog photo on left side and Teddy 2012 to 2026 engraved on front",
     description:
       "A 4.5″ finger-joint birch cube with a lift-off walnut lid for storing a collar, tags, or fur inside — displaying favorite photos and engraving outside.",
@@ -266,7 +266,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "home",
     badge: "Etsy bestseller",
     price: "$26–$36",
-    image: "/business/ideas/window-suncatcher.webp",
+    image: "/images/ideas/window-suncatcher.webp",
     alt: "Round 3mm walnut laser-cut window suncatcher with a peaceful sitting cat silhouette backlit by warm amber frosted acrylic and a hanging birch tag engraved Mochi",
     description:
       "A tasteful walnut ring with a laser-cut cat or dog silhouette backed by warm honey-amber acrylic that glows in morning light, plus an engraved name tag.",
@@ -280,7 +280,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "gift",
     badge: "Wearable keepsake",
     price: "$22–$32",
-    image: "/business/ideas/leather-memorial-cuff.webp",
+    image: "/images/ideas/leather-memorial-cuff.webp",
     alt: "Slim saddle-tan vegetable-tanned leather cuff bracelet with antique brass stud button laser-engraved with paw print, Louie, 2014 to 2026",
     description:
       "A quiet, understated 1/2″ saddle-tan veg-tan leather wrist cuff fastened with an antique brass stud — subtle everyday wear that patinas over time.",
@@ -294,7 +294,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "fur",
     badge: "High-ticket heirloom",
     price: "$68–$95",
-    image: "/business/ideas/large-memory-chest.webp",
+    image: "/images/ideas/large-memory-chest.webp",
     alt: "Spacious box-joint natural maple wooden pet memory chest with laser-engraved golden labrador portrait, Cooper, 2011 to 2026, Best friend for fifteen years.",
     description:
       "A roomy 9×6×4″ box-joint wooden memory chest big enough for a leash, collar, bandana, and clay paw print — with a full portrait engraved on the lid.",
@@ -308,7 +308,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "home",
     badge: "Fast sympathy gift",
     price: "$16–$24",
-    image: "/business/ideas/plant-pot-marker.webp",
+    image: "/images/ideas/plant-pot-marker.webp",
     alt: "3mm pale birch laser-cut wooden plant marker stake engraved Hazel 2013 to 2026 tucked into a cream ceramic potted houseplant on a wooden windowsill",
     description:
       "A slim birch wooden plant marker for a memorial houseplant, peace lily, or windowsill herb pot — simple, lightweight, and easy to pair with a plant gift.",
@@ -322,7 +322,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "paw",
     badge: "Ink-print clinics",
     price: "$20–$28",
-    image: "/business/ideas/actual-ink-paw-tag.webp",
+    image: "/images/ideas/actual-ink-paw-tag.webp",
     alt: "5mm pale maple tapered wooden hanging tag with tan leather loop laser-engraved with an authentic textured ink-stamp paw print and Archie",
     description:
       "Built for families whose vet clinic gives an ink paw card instead of clay — we scan the real print with every pad line and burn it into a maple hanging tag.",
@@ -336,7 +336,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "home",
     badge: "Functional keepsake",
     price: "$34–$46",
-    image: "/business/ideas/collar-tag-valet-tray.webp",
+    image: "/images/ideas/collar-tag-valet-tray.webp",
     alt: "Stacked 3mm walnut plywood rim valet catchall tray with pale birch floor engraved Duke 2010 to 2025 holding a single tarnished brass dog tag",
     description:
       "An entryway catchall built from stacked walnut plywood rings over an engraved birch floor — a quiet everyday spot for their old tags, keys, or ring.",
@@ -350,7 +350,7 @@ export const IDEAS: IdeaConcept[] = [
     cat: "home",
     badge: "Clinic B2B · Founding piece",
     price: "$95–$160",
-    image: "/business/ideas/clinic-remembrance-plaque.webp",
+    image: "/images/ideas/clinic-remembrance-plaque.webp",
     alt: "12x14 inch layered birch and walnut framed In Loving Memory veterinary clinic remembrance wall plaque holding six engraved maple name tiles with two blank spaces",
     description:
       "An heirloom comfort-room or lobby memorial board — layered birch and walnut with removable magnetic or slotted maple name tiles you can add to over time.",

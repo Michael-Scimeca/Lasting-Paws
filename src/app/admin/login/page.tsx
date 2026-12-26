@@ -12,15 +12,27 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-function safeRedirectTarget(next?: string): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/admin";
-  return next;
+/**
+ * Where to go after signing in: a path on this site, or the admin.
+ *
+ * Decided by the same parser the browser will use. Checking for "//" by hand
+ * missed "/\\evil.example", which browsers read as another site.
+ */
+function safeRedirectTarget(next: string | string[] | undefined): string {
+  if (typeof next !== "string" || !next.startsWith("/")) return "/admin";
+  const here = "http://here.invalid";
+  try {
+    const url = new URL(next, here);
+    return url.origin === here ? url.pathname + url.search + url.hash : "/admin";
+  } catch {
+    return "/admin";
+  }
 }
 
 export default async function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const { next } = await searchParams;
   const target = safeRedirectTarget(next);

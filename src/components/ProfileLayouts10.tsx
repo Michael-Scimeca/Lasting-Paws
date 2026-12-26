@@ -30,10 +30,10 @@ function OrderCard({ order }: { order: Order }) {
   return (
     <li className={`acct-order${isWaiting ? " is-action" : ""}`}>
       <div className="acct-order-media">
-        {order.proof?.imageUrl ? (
+        {order.productImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img decoding="async"
-            src={order.proof.imageUrl}
+            src={order.productImage}
             alt={`${order.pet.name} — ${order.item}`}
             className="acct-order-thumb"
           />
@@ -71,7 +71,7 @@ function OrderCard({ order }: { order: Order }) {
         {order.uploadedFiles && order.uploadedFiles.length > 0 && (
           <div className="acct-proof-strip">
             <span className="acct-proof-strip-label">
-              Workshop proof &amp; uploaded files ({order.uploadedFiles.length})
+              Photos you sent ({order.uploadedFiles.length})
             </span>
             <div className="acct-proof-thumbs">
               {order.uploadedFiles.map((file) => (
@@ -128,11 +128,10 @@ export function ProfileLayouts10({ session, orders }: ProfileLayouts10Props) {
               <AccountSignOutButton />
             </div>
 
-            <ProfileForm
-              initialName={session.customer.name ?? ""}
-              initialEmail={session.customer.email}
-              initialAddress="Schaumburg, IL 60173"
-            />
+            <p className="acct-sub">
+              Demo account: {session.customer.name ?? session.customer.email}
+            </p>
+            <ProfileForm />
           </div>
 
           <div className="acct-col">

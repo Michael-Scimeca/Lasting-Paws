@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { IdeasGrid } from "@/components/IdeasGrid";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
   title: "Ray5 10W Product Ideas Lookbook",
   robots: { index: false, follow: false },
 };
 
-export default function IdeasPage() {
+export default async function IdeasPage() {
+  await requireAdmin("/ideas");
   return (
     <>
       <SiteHeader

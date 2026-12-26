@@ -1,5 +1,4 @@
-// Sample content so the account pages can be looked at before the database
-// exists. Delete this file once store.ts talks to Supabase.
+// Sample content for the demo account (see config.ts). Never real orders.
 
 import type { Order, Session } from "./types";
 
@@ -16,9 +15,12 @@ export const SAMPLE_ORDERS: Order[] = [
     priceCents: 8500,
     stage: "proof_ready",
     pet: { id: "p1", name: "Biscuit", dates: "2011 — 2026" },
+    productImage: "/images/keepsake-case.webp",
+    inscriptions: [
+      { item: "The Keepsake Case", lines: ["Biscuit", "2011 — 2026", "Good boy. Always."] },
+    ],
     proof: {
-      imageUrl: "/images/keepsake-case.webp",
-      inscriptionText: "BISCUIT\n2011 — 2026\nGood boy. Always.",
+      files: [{ name: "keepsake-case.webp", url: "/images/keepsake-case.webp", isImage: true }],
       sentAt: "2026-12-10T22:40:00Z",
     },
     clinicCode: "ARLINGTON-VET",
@@ -31,13 +33,15 @@ export const SAMPLE_ORDERS: Order[] = [
     priceCents: 2200,
     stage: "delivered",
     pet: { id: "p1", name: "Biscuit", dates: "2011 — 2026" },
+    productImage: "/images/collar-tag-keychain.webp",
+    inscriptions: [{ item: "Collar tag keychain", lines: ["Biscuit", "Good boy. Always."] }],
     proof: {
-      imageUrl: "/images/collar-tag-keychain.webp",
-      inscriptionText: "BISCUIT\nGood boy. Always.",
+      files: [
+        { name: "collar-tag-keychain.webp", url: "/images/collar-tag-keychain.webp", isImage: true },
+      ],
       sentAt: "2026-11-22T01:10:00Z",
-      approvedAt: "2026-11-22T14:05:00Z",
     },
+    approvedAt: "2026-11-22T14:05:00Z",
     shippingAddress: "Schaumburg, IL 60173",
-    trackingUrl: "#",
   },
 ];

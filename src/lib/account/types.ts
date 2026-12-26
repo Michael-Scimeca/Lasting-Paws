@@ -39,23 +39,15 @@ export interface Pet {
 }
 
 export interface Proof {
-  /** Image of the layout. */
-  imageUrl: string;
-  /**
-   * The inscription as plain text. Always rendered next to the image so a
-   * screen reader user can check spelling — WCAG 2.2, and it catches typos.
-   */
-  inscriptionText: string;
+  /** Pictures and PDFs from the workshop, newest first. Empty when the proof
+   *  went out by email instead. */
+  files: OrderUploadedFile[];
   sentAt: string;
-  approvedAt?: string;
-  /** Kept as the record of what was agreed before anything was cut. */
-  approvedFromIp?: string;
 }
 
 export interface OrderUploadedFile {
   name: string;
   url: string;
-  downloadUrl: string;
   isImage: boolean;
 }
 
@@ -66,14 +58,25 @@ export interface Order {
   item: string;
   priceCents: number;
   stage: OrderStage;
+  /** Said in place of the stage name, for a pickup or a cancelled order. */
+  stageNote?: string;
+  cancelled?: boolean;
   pet: Pet;
+  /** Catalogue picture of what was ordered. Never shown as the proof. */
+  productImage?: string;
+  /**
+   * What will be engraved, as plain text, line by line per piece. Shown next
+   * to the proof so it can be read aloud and proofread.
+   */
+  inscriptions: { item: string; lines: string[] }[];
+  /** Present only once the workshop has sent one. */
   proof?: Proof;
+  approvedAt?: string;
+  changeRequests?: { at: string; message: string }[];
   shippingAddress?: string;
   trackingUrl?: string;
   clinicCode?: string;
-  /** Real folder inside .orders/ when backed by a live workshop order. */
-  adminFolder?: string;
-  /** All customer & workshop files uploaded to this order in .orders/. */
+  /** Photos the customer sent with the order. */
   uploadedFiles?: OrderUploadedFile[];
 }
 

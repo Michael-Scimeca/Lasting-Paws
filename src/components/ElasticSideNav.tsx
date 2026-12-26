@@ -85,7 +85,7 @@ export function ElasticSideNav() {
   useEffect(() => {
     if (!open) return;
     NAV_ITEMS.forEach((item) => prefetchRoute(item.href));
-    prefetchRoute(session ? "/account" : "/signin");
+    prefetchRoute("/account");
   }, [open, session, prefetchRoute]);
 
   // Frame-synced Cat Paw Pull-In (open) & Push-Out (close) choreography
@@ -407,7 +407,7 @@ export function ElasticSideNav() {
                   className="btn btn-primary"
                   style={{ width: "100%" }}
                   tabIndex={open ? 0 : -1}
-                  onClick={() => handleLinkClick("/signin")}
+                  onClick={() => handleLinkClick("/account")}
                 >
                   Log in / Sign up
                 </button>

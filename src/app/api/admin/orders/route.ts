@@ -1,15 +1,19 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import crypto from "crypto";
 import {
+  createOrderFolder,
   getAdminSettings,
   listAdminOrders,
-  ORDERS_DIR,
+  newCustomerKey,
   readAdminOrder,
 } from "@/lib/admin/store";
-import { calculateDeposit } from "@/lib/deposit";
 import { assertAdminApi } from "@/lib/admin/auth";
+import { audit } from "@/lib/admin/audit";
+import { writeFileAtomic } from "@/lib/fileLock";
+import { priceItem, quoteOrder } from "@/lib/pricing";
+import { toPublicSettings } from "@/lib/publicSettings";
+import { currentTermsStamp } from "@/lib/terms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,69 +55,87 @@ export async function GET() {
 export async function POST() {
   const denied = await assertAdminApi();
   if (denied) return denied;
-  const settings = await getAdminSettings();
-  const ref = `LP-${crypto.randomInt(1000, 9999)}`;
+  const settings = toPublicSettings(await getAdminSettings());
   const receivedAt = new Date().toISOString();
-  const folder = `${receivedAt.slice(0, 10)}_${ref}`;
-  const dir = path.join(ORDERS_DIR, folder);
 
-  await fs.mkdir(dir, { recursive: true });
+  const item = {
+    productSlug: "the-keepsake-case",
+    variantId: "8x10-walnut",
+    addons: [{ id: "paw-engrave" }],
+  };
+  const priced = priceItem(item, settings);
+  if (!priced) return NextResponse.json({ error: "The sample product is no longer in the shop." }, { status: 500 });
+  const quote = quoteOrder(
+    {
+      lines: [{ unitPrice: priced.unitPrice, quantity: 1 }],
+      fulfillment: "ship",
+      shippingTier: "standard",
+      state: "IL",
+      clinicCode: "",
+      paymentPlan: "deposit",
+      dateISO: receivedAt,
+    },
+    settings,
+  );
 
-  const sampleAttachmentNames: string[] = [];
-  const sampleCandidates = [
+  const { reference, folder, dir } = await createOrderFolder(receivedAt);
+  const attachments: string[] = [];
+  for (const sample of [
     { src: "public/images/keepsake-case.webp", dest: "biscuit-clay-print-reference.webp" },
     { src: "public/images/hero-plaque.webp", dest: "biscuit-portrait-photo.webp" },
-  ];
-
-  for (const item of sampleCandidates) {
+  ]) {
     try {
-      const buf = await fs.readFile(path.join(process.cwd(), item.src));
-      await fs.writeFile(path.join(dir, item.dest), buf);
-      sampleAttachmentNames.push(item.dest);
-    } catch {}
+      await fs.copyFile(path.join(process.cwd(), sample.src), path.join(dir, sample.dest));
+      attachments.push(sample.dest);
+    } catch {
+      // The sample is still useful without its pictures.
+    }
   }
 
-  const total = 103;
-  const depositRate = settings.requireDeposit ? settings.depositPercent / 100 : 0;
-  const dep = calculateDeposit(total, "deposit", depositRate);
-
   const record = {
-    reference: ref,
+    reference,
     receivedAt,
+    source: "sample",
+    customerKey: newCustomerKey(),
     customerName: "Jordan Miller",
     email: "jordan.miller@example.com",
     phone: "(847) 555-0192",
-    clinic: "Arlington Heights Vet Clinic",
-    proofPref: "email",
+    clinic: "",
     fulfillment: "ship",
-    shippingLabel: "Free USPS Priority Shipping",
-    shippingCost: 0,
     address: "1420 W Higgins Rd",
     city: "Schaumburg",
     state: "IL",
     zip: "60195",
-    subtotal: 103,
-    total,
+    subtotal: quote.subtotal,
+    discountAmount: quote.discountAmount,
+    shippingLabel: quote.shippingLabel,
+    shippingCost: quote.shippingCost,
+    taxRate: quote.taxRate,
+    taxAmount: quote.taxAmount,
+    total: quote.total,
     paymentPlan: "deposit",
     paymentMethod: "card",
-    depositPercent: dep.depositPercent,
-    depositAmount: dep.amountDueToday,
-    balanceDue: dep.balanceDue,
+    depositPercent: quote.deposit.depositPercent,
+    depositAmount: quote.deposit.amountDueToday,
+    balanceDue: quote.deposit.balanceDue,
+    termsVersion: currentTermsStamp(),
     status: "deposit_paid",
     depositStatus: "deposit_paid",
+    depositPaidAt: receivedAt,
+    clockStartedAt: receivedAt,
     trackingNumber: "",
-    adminNotes: "Sample order created from Admin for testing file previews & workflow.",
+    adminNotes: "Sample order, made in the admin for trying things out. Not a real customer.",
     items: [
       {
-        lineId: "the-keepsake-case|8x10-walnut|paw-engrave|biscuit|2011 - 2026|always in our hearts",
-        productSlug: "the-keepsake-case",
-        productName: "The Keepsake Case",
-        image: "/images/keepsake-case.webp",
-        variantId: "8x10-walnut",
-        variantLabel: "8×10″ — Solid American Walnut",
-        unitPrice: 103,
+        lineId: "sample",
+        productSlug: priced.product.slug,
+        productName: priced.product.name,
+        image: priced.product.image,
+        variantId: priced.variant.id,
+        variantLabel: priced.variant.label,
+        unitPrice: priced.unitPrice,
         quantity: 1,
-        addons: [{ id: "paw-engrave", label: "Actual paw or nose print engraving", price: 15 }],
+        addons: priced.addons,
         personalization: {
           petName: "Biscuit",
           dates: "2011 – 2026",
@@ -122,10 +144,10 @@ export async function POST() {
         },
       },
     ],
-    attachments: sampleAttachmentNames,
+    attachments,
   };
 
-  await fs.writeFile(path.join(dir, "order.json"), JSON.stringify(record, null, 2), "utf8");
-  const created = await readAdminOrder(folder);
-  return NextResponse.json({ order: created }, { status: 201 });
+  await writeFileAtomic(path.join(dir, "order.json"), JSON.stringify(record, null, 2));
+  await audit({ action: "order.create", target: folder, detail: "sample order" });
+  return NextResponse.json({ order: await readAdminOrder(folder) }, { status: 201 });
 }

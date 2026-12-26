@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { PreviewBanner } from "@/components/PreviewBanner";
 import { SignInForm } from "@/components/SignInForm";
+import { ACCOUNT_DEMO } from "@/lib/account/config";
 
 export const metadata: Metadata = {
   title: "Sign in",
   robots: { index: false, follow: false },
-  description:
-    "See your Lasting Paws orders, check a proof and track production. No password — we email you a six-digit code.",
 };
 
 export default function SignInPage() {
+  // No accounts yet (see lib/account/config.ts). Orders open with their link.
+  if (!ACCOUNT_DEMO) redirect("/account");
   return (
     <>
       <SiteHeader />
@@ -22,7 +23,6 @@ export default function SignInPage() {
               <h1 style={{ textAlign: "center", marginBottom: 24 }}>
                 Sign <span className="accent-gold">in</span>
               </h1>
-              <PreviewBanner />
               <div className="acct-signin">
                 <SignInForm />
                 <aside className="acct-signin-aside">

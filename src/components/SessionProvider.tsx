@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session } from "@/lib/account/types";
 import { SAMPLE_SESSION } from "@/lib/account/sampleData";
+import { SESSION_COOKIE_NAME } from "@/lib/account/config";
 import { AVATAR_OPTIONS, DEFAULT_AVATAR_ID, getAvatarOption } from "@/data/avatars";
 
 interface SessionContextValue {
@@ -21,7 +22,6 @@ const SessionContext = createContext<SessionContextValue>({
   setAvatarId: () => {},
 });
 
-const SESSION_COOKIE_NAME = "lp_auth_session";
 const AVATAR_STORAGE_KEY = "lp_user_avatar_v1";
 
 function setSessionCookie(value: string) {
@@ -60,30 +60,18 @@ export function SessionProvider({
   }, []);
 
   const signIn = useCallback((customEmail?: string, customName?: string) => {
-    const cleanEmail = customEmail?.trim();
-    const cleanName = customName?.trim();
-    if (cleanEmail && cleanEmail.includes("@")) {
-      const resolvedName = cleanName || SAMPLE_SESSION.customer.name;
-      setSessionCookie(JSON.stringify({ email: cleanEmail, name: resolvedName }));
-      setSession({
-        customer: {
-          ...SAMPLE_SESSION.customer,
-          email: cleanEmail,
-          name: resolvedName,
-        },
-      });
-    } else if (cleanName) {
-      setSessionCookie(JSON.stringify({ email: SAMPLE_SESSION.customer.email, name: cleanName }));
-      setSession({
-        customer: {
-          ...SAMPLE_SESSION.customer,
-          name: cleanName,
-        },
-      });
-    } else {
+    const email = customEmail?.trim();
+    const name = customName?.trim();
+    if (!email && !name) {
       setSessionCookie("1");
       setSession(SAMPLE_SESSION);
+      return;
     }
+    // Only what was typed. The sample person's name used to fill the gaps, and
+    // checkout then put "Sample Customer" on real orders.
+    const typed = { email: email || SAMPLE_SESSION.customer.email, name: name || undefined };
+    setSessionCookie(JSON.stringify(typed));
+    setSession({ customer: { id: "cus_demo", ...typed } });
   }, []);
 
   const signOut = useCallback(() => {

@@ -3,17 +3,32 @@
 import { OrderFramePreview } from "./OrderFramePreview";
 import { useCart } from "./CartProvider";
 import { PawLink } from "./PawTransitionProvider";
-import { calculateDeposit, DEPOSIT_PERCENT } from "@/lib/deposit";
-
-const FREE_SHIP_THRESHOLD = 75;
+import { lineFacts } from "@/lib/lineFacts";
+import { formatMoney, quoteOrder } from "@/lib/pricing";
+import { useStoreSettings } from "./StoreSettingsProvider";
 
 export function BagPageClient() {
   const { items, itemCount, subtotal, updateQuantity, removeItem, hydrated } = useCart();
 
-  const shippingEstimate = subtotal === 0 || subtotal >= FREE_SHIP_THRESHOLD ? 0 : 8;
-  const remaining = Math.max(0, FREE_SHIP_THRESHOLD - subtotal);
+  const { settings } = useStoreSettings();
+  const sellable = items.filter((it) => !it.unavailable);
+  const blocked = items.length > sellable.length;
+
+  const remaining = Math.max(0, settings.freeShippingThreshold - subtotal);
+  const quote = quoteOrder(
+    {
+      lines: sellable,
+      fulfillment: "ship",
+      shippingTier: "standard",
+      // Where it is going isn't known yet, so tax is named rather than guessed.
+      state: "OUT",
+      clinicCode: "",
+      paymentPlan: "deposit",
+    },
+    settings,
+  );
+  const shippingEstimate = quote.shippingCost;
   const estimatedTotal = subtotal + shippingEstimate;
-  const { depositAmount, balanceDue } = calculateDeposit(estimatedTotal, "deposit");
 
   return (
     <section style={{ paddingTop: 16, paddingBottom: 96 }}>
@@ -72,30 +87,24 @@ export function BagPageClient() {
                         {item.productName}
                       </PawLink>
                       <strong className="lp-bag-page-price">
-                        ${item.unitPrice * item.quantity}
+                        {item.unavailable ? "—" : formatMoney(item.unitPrice * item.quantity)}
                       </strong>
                     </div>
                     <p className="lp-bag-page-meta">{item.variantLabel}</p>
 
-                    {item.personalization.petName && (
-                      <p className="lp-bag-page-pers">
-                        <strong>Engraving:</strong> {item.personalization.petName}
-                        {item.personalization.dates ? ` · ${item.personalization.dates}` : ""}
+                    {item.unavailable && (
+                      <p className="lp-bag-item-unavailable">
+                        Not available right now. Please remove it to check out.
                       </p>
                     )}
-                    {item.personalization.engravingNote && (
-                      <p className="lp-bag-page-pers">
-                        <strong>Note:</strong> &ldquo;{item.personalization.engravingNote}&rdquo;
+                    {lineFacts(item).map((f) => (
+                      <p key={f.label} className="lp-bag-page-pers">
+                        <strong>{f.label}:</strong> {f.value}
                       </p>
-                    )}
-                    {item.personalization.pawMeasurement && (
-                      <p className="lp-bag-page-pers">
-                        <strong>Print measurement:</strong> {item.personalization.pawMeasurement}
-                      </p>
-                    )}
+                    ))}
                     {item.addons.length > 0 && (
                       <p className="lp-bag-page-addons">
-                        {item.addons.map((a) => `+ ${a.label} ($${a.price})`).join(" · ")}
+                        {item.addons.map((a) => `+ ${a.label} (${formatMoney(a.price)})`).join(" · ")}
                       </p>
                     )}
 
@@ -134,45 +143,48 @@ export function BagPageClient() {
               <h2>Order summary</h2>
               {remaining > 0 ? (
                 <p className="lp-summary-ship-note">
-                  Add <strong>${remaining}</strong> more for free US shipping — or choose free
-                  pickup in Schaumburg, IL at checkout.
+                  Add <strong>{formatMoney(remaining)}</strong> more for free US shipping
+                  {settings.localPickupEnabled && <> — or choose free pickup in Schaumburg, IL at checkout</>}.
                 </p>
               ) : (
                 <p className="lp-summary-ship-note is-free">
-                  Free US shipping unlocked (or free Schaumburg workshop pickup).
+                  Free US shipping unlocked
+                  {settings.localPickupEnabled && <> (or free Schaumburg workshop pickup)</>}.
                 </p>
               )}
 
               <div className="lp-summary-lines">
                 <div>
                   <span>Subtotal</span>
-                  <strong>${subtotal}</strong>
+                  <strong>{formatMoney(subtotal)}</strong>
                 </div>
                 <div>
                   <span>Estimated shipping</span>
-                  <strong>{shippingEstimate === 0 ? "Free" : `$${shippingEstimate}`}</strong>
+                  <strong>{shippingEstimate === 0 ? "Free" : formatMoney(shippingEstimate)}</strong>
                 </div>
                 <div className="lp-summary-total">
-                  <span>Estimated total</span>
-                  <strong>${estimatedTotal}</strong>
+                  <span>Estimated total before tax</span>
+                  <strong>{formatMoney(estimatedTotal)}</strong>
                 </div>
                 <div className="lp-summary-balance">
-                  <span>{DEPOSIT_PERCENT}% Deposit at checkout to lock in</span>
-                  <strong style={{ color: "var(--yellow)" }}>${depositAmount}</strong>
-                </div>
-                <div className="lp-summary-balance">
-                  <span>Remaining balance (due after proof approval)</span>
-                  <strong>${balanceDue}</strong>
+                  <span>Illinois sales tax (IL delivery and pickup only)</span>
+                  <strong>Shown at checkout</strong>
                 </div>
               </div>
 
-              <PawLink
-                href="/checkout"
-                className="btn btn-primary"
-                style={{ width: "100%", marginTop: 18 }}
-              >
-                Checkout &mdash; ${depositAmount} deposit
-              </PawLink>
+              {blocked ? (
+                <p className="lp-summary-ship-note" role="status">
+                  One of these isn&rsquo;t available right now. Remove it to continue.
+                </p>
+              ) : (
+                <PawLink
+                  href="/checkout"
+                  className="btn btn-primary"
+                  style={{ width: "100%", marginTop: 18 }}
+                >
+                  Checkout
+                </PawLink>
+              )}
               <PawLink
                 href="/shop"
                 className="btn btn-ghost"
@@ -182,8 +194,14 @@ export function BagPageClient() {
               </PawLink>
 
               <p className="lp-bag-proof-note" style={{ marginTop: 16 }}>
-                A {DEPOSIT_PERCENT}% deposit locks in your workshop spot &amp; scaled proof within
-                24 hours. 100% refundable right up until you approve.
+                Nothing is charged at checkout.
+                {settings.requireDeposit && settings.depositPercent > 0 && (
+                  <>
+                    {" "}
+                    A {settings.depositPercent}% deposit, sent as a secure link, holds your place.
+                  </>
+                )}{" "}
+                It&rsquo;s refundable in full right up until you approve your proof.
               </p>
             </aside>
           </div>

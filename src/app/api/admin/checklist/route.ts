@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { assertAdminApi } from "@/lib/admin/auth";
+import { updateJsonFile } from "@/lib/fileLock";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,21 +36,21 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Could not read the update." }, { status: 400 });
   }
-  if (!body.id) return NextResponse.json({ error: "Missing id." }, { status: 400 });
-
-  const state = await read();
-  const existing = state[body.id];
-  state[body.id] = {
-    done: body.done ?? existing?.done ?? false,
-    note: body.note !== undefined ? body.note : existing?.note,
-    updatedAt: new Date().toISOString(),
-  };
+  const { id, done, note } = body;
+  if (typeof id !== "string" || !id) return NextResponse.json({ error: "Missing id." }, { status: 400 });
 
   try {
-    await fs.mkdir(path.dirname(FILE), { recursive: true });
-    await fs.writeFile(FILE, JSON.stringify(state, null, 2), "utf8");
-  } catch {
+    const state = await updateJsonFile<State>(FILE, {}, (current) => ({
+      ...current,
+      [id]: {
+        done: done ?? current[id]?.done ?? false,
+        note: note ?? current[id]?.note,
+        updatedAt: new Date().toISOString(),
+      },
+    }));
+    return NextResponse.json({ state });
+  } catch (err) {
+    console.error("[checklist] write failed", err);
     return NextResponse.json({ error: "Could not save." }, { status: 500 });
   }
-  return NextResponse.json({ state });
 }

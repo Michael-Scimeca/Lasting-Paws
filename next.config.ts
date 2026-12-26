@@ -67,6 +67,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // One customer's order. Never kept by anything between them and us.
+        source: "/account/:path*",
+        headers: [
+          ...base,
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        ],
+      },
+      {
         source: "/playbook",
         headers: [...base, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
       },
@@ -78,7 +87,12 @@ const nextConfig: NextConfig = {
       { source: "/index.html", destination: "/", permanent: true },
       { source: "/clinics.html", destination: "/clinics", permanent: true },
       { source: "/keeping-them.html", destination: "/keeping-them", permanent: true },
-      { source: "/business/ideas.html", destination: "/ideas", permanent: true },
+      { source: "/business/:page(plan|supply|sign|ideas).html", destination: "/admin/business/:page.html", permanent: false },
+      { source: "/privacy.html", destination: "/privacy", permanent: true },
+      { source: "/terms.html", destination: "/terms", permanent: true },
+      { source: "/refunds.html", destination: "/refunds", permanent: true },
+      { source: "/shipping.html", destination: "/shipping", permanent: true },
+      { source: "/accessibility.html", destination: "/accessibility", permanent: true },
       { source: "/paw-transition-test.html", destination: "/paw-transition", permanent: true },
       { source: "/transition-test", destination: "/paw-transition", permanent: false },
     ];

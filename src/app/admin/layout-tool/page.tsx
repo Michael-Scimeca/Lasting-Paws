@@ -1,13 +1,15 @@
 import { KeepsakeLayoutEditor } from "@/components/KeepsakeLayoutEditor";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata = {
   title: "Layout tool — admin",
   robots: { index: false, follow: false },
 };
 
-export default function LayoutToolPage() {
+export default async function LayoutToolPage() {
+  await requireAdmin("/admin/layout-tool");
   return (
-    <section style={{ paddingTop: 32, paddingBottom: 96 }}>
+    <main id="main" style={{ paddingTop: 32, paddingBottom: 96 }}>
       <div className="wrap">
         <p className="kicker" style={{ opacity: 0.6 }}>Admin · bench</p>
         <h1 style={{ marginTop: 8 }}>Layout &amp; cut list</h1>
@@ -20,6 +22,6 @@ export default function LayoutToolPage() {
           <KeepsakeLayoutEditor />
         </div>
       </div>
-    </section>
+    </main>
   );
 }

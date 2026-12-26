@@ -5,13 +5,15 @@ import { Ray5PhotoPanel } from "@/components/Ray5PhotoPanel";
 import { Ray5TestGridPanel } from "@/components/Ray5TestGridPanel";
 import { Ray5KerfCombPanel } from "@/components/Ray5KerfCombPanel";
 import { Ray5LibraryImport } from "@/components/Ray5LibraryImport";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata = {
   title: "Laser bench — admin",
   robots: { index: false, follow: false },
 };
 
-export default function LaserBenchPage() {
+export default async function LaserBenchPage() {
+  await requireAdmin("/admin/laser");
   return (
     <>
       <SiteHeader />

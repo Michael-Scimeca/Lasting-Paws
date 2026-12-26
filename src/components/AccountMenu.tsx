@@ -14,7 +14,7 @@ export function AccountMenu() {
   if (!session) {
     return (
       <div className="acct-menu">
-        <PawLink className="acct-signin-link" href="/signin" aria-label={t("nav.login")}>
+        <PawLink className="acct-signin-link" href="/account" aria-label={t("nav.orders")}>
           <svg
             width="18"
             height="18"
@@ -27,7 +27,7 @@ export function AccountMenu() {
             <circle cx="12" cy="8" r="4" />
             <path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" />
           </svg>
-          <span>Log in</span>
+          <span>{t("nav.orders")}</span>
         </PawLink>
       </div>
     );
