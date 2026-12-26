@@ -1,6 +1,6 @@
 "use client";
 
-import { DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { DragEvent, FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   PlacedOrderRecord,
   readPlacedOrders,
@@ -64,6 +64,7 @@ export function CheckoutClient() {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadNote, setUploadNote] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [wordsChecked, setWordsChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [placedOrder, setPlacedOrder] = useState<PlacedOrderRecord | null>(null);
@@ -199,7 +200,8 @@ export function CheckoutClient() {
   const quote = quoteWith(settings);
   const { depositPercent, depositAmount, amountDueToday, balanceDue } = quote.deposit;
   const taxKnown = fulfillment === "pickup" || state !== "";
-  const depositOffered = depositPercent > 0 && depositPercent < 100;
+  const byCard = settings.cardPayments;
+  const depositOffered = !byCard && depositPercent > 0 && depositPercent < 100;
 
   /** The first thing standing between this form and an order. */
   const firstProblem = (): { field: string; message: string } | null => {
@@ -217,6 +219,9 @@ export function CheckoutClient() {
       if (!isValidZip(zip)) {
         return { field: "co-zip", message: "Please check your ZIP code. It should be five digits." };
       }
+    }
+    if (!wordsChecked) {
+      return { field: "co-words", message: "Please check the words to engrave, then tick the box above." };
     }
     return null;
   };
@@ -270,7 +275,7 @@ export function CheckoutClient() {
           giftRecipient: giftRecipient.trim(),
           giftNote: giftNote.trim(),
           paymentPlan,
-          paymentMethod,
+          paymentMethod: byCard ? "card" : paymentMethod,
           expectedTotal: quote.total,
           items,
         }),
@@ -305,7 +310,7 @@ export function CheckoutClient() {
         taxRate: data.taxRate,
         total: data.total,
         paymentPlan,
-        paymentMethod,
+        paymentMethod: byCard ? "card" : paymentMethod,
         depositPercent: data.depositPercent,
         depositAmount: data.depositAmount,
         balanceDue: data.balanceDue,
@@ -314,6 +319,11 @@ export function CheckoutClient() {
       rememberPlacedOrder(record);
       window.history.replaceState(null, "", `?${PLACED_PARAM}=${encodeURIComponent(record.orderNumber)}`);
       clearCart();
+      if (typeof data.payUrl === "string") {
+        // Stripe's page takes the card and comes back to their order page.
+        window.location.assign(data.payUrl);
+        return;
+      }
       setPlacedOrder(record);
       window.scrollTo({ top: 0 });
     } catch {
@@ -345,8 +355,9 @@ export function CheckoutClient() {
           Checkout &amp; <span className="accent-gold">proof details</span>
         </h1>
         <p className="lede" style={{ marginBottom: 32 }}>
-          Nothing is charged on this page. We send your proof first, by email, and nothing is cut
-          until you approve it.
+          {byCard
+            ? "You pay by card on the next page. We then email your proof, and you can cancel for a full refund any time before you approve it."
+            : "Nothing is charged on this page. We send your proof first, by email, and nothing is cut until you approve it."}
         </p>
 
         {!settings.acceptingOrders ? (
@@ -672,16 +683,65 @@ export function CheckoutClient() {
                 )}
               </div>
 
-              {/* 3. Payment. This site takes no payment: the workshop emails a
-                  link. When a payment service is connected, this card and the
-                  confirmation are what change. */}
+              {/* 3. The words. The last look before the order is placed, for a
+                  person or for an assistant ordering on their behalf. */}
               <div className="lp-checkout-card">
-                <h2>3. How you&rsquo;d like to pay</h2>
+                <h2>3. Check the words</h2>
+                <dl className="acct-dl lp-check-words">
+                  {items.map((item) => {
+                    const p = item.personalization;
+                    return (
+                      <Fragment key={item.lineId}>
+                        <dt>
+                          {item.productName}
+                          {item.quantity > 1 && ` × ${item.quantity}`}
+                          <br />
+                          <small>{item.variantLabel}</small>
+                        </dt>
+                        <dd>
+                          {p.petName.trim() ? `Name: ${p.petName.trim()}` : "No name. We'll check with you before we make the proof."}
+                          {p.dates.trim() && <><br />Dates: {p.dates.trim()}</>}
+                          {p.engravingNote.trim() && <><br />Line: {p.engravingNote.trim()}</>}
+                        </dd>
+                      </Fragment>
+                    );
+                  })}
+                </dl>
+                <label className="lp-gift-toggle" style={{ marginTop: 14 }}>
+                  <input
+                    id="co-words"
+                    type="checkbox"
+                    name="wordsChecked"
+                    required
+                    checked={wordsChecked}
+                    onChange={(e) => setWordsChecked(e.target.checked)}
+                    {...invalid("co-words")}
+                  />
+                  <span>
+                    <strong>These words are right, letter for letter *</strong>
+                    <small>You see them once more on your proof, and can still change them there.</small>
+                  </span>
+                </label>
+              </div>
+
+              {/* 4. Payment. With Stripe's keys set, a card is taken on Stripe's
+                  page. Without them the workshop emails a link. */}
+              <div className="lp-checkout-card">
+                <h2>{byCard ? "4. Pay by card" : <>4. How you&rsquo;d like to pay</>}</h2>
                 <p className="lp-deposit-intro">
-                  We&rsquo;ll email you a secure payment link.
-                  {depositPercent > 0
-                    ? " Your place in the queue is held once that first payment arrives."
-                    : " There is no deposit. The total is due after you approve your proof."}
+                  {byCard ? (
+                    <>
+                      The next page is Stripe&rsquo;s secure payment page. We never see your card
+                      number.
+                    </>
+                  ) : (
+                    <>
+                      We&rsquo;ll email you a secure payment link.
+                      {depositPercent > 0
+                        ? " Your place in the queue is held once that first payment arrives."
+                        : " There is no deposit. The total is due after you approve your proof."}
+                    </>
+                  )}
                 </p>
 
                 {depositOffered && (
@@ -703,23 +763,25 @@ export function CheckoutClient() {
                   </div>
                 )}
 
-                <div style={{ marginTop: 18 }}>
-                  <span className="lp-deposit-sublabel">Preferred payment method</span>
-                  <div className="lp-pay-methods" role="radiogroup" aria-label="Payment method">
-                    {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
-                      <button
-                        key={method}
-                        type="button"
-                        role="radio"
-                        aria-checked={paymentMethod === method}
-                        className={`lp-express-btn${paymentMethod === method ? " is-active" : ""}`}
-                        onClick={() => setPaymentMethod(method)}
-                      >
-                        {PAYMENT_METHOD_LABELS[method]}
-                      </button>
-                    ))}
+                {!byCard && (
+                  <div style={{ marginTop: 18 }}>
+                    <span className="lp-deposit-sublabel">Preferred payment method</span>
+                    <div className="lp-pay-methods" role="radiogroup" aria-label="Payment method">
+                      {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
+                        <button
+                          key={method}
+                          type="button"
+                          role="radio"
+                          aria-checked={paymentMethod === method}
+                          className={`lp-express-btn${paymentMethod === method ? " is-active" : ""}`}
+                          onClick={() => setPaymentMethod(method)}
+                        >
+                          {PAYMENT_METHOD_LABELS[method]}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <p className="lp-pickup-info" style={{ marginTop: 14 }}>
                   <strong>100% refundable before proof approval.</strong> Change the wording as many
@@ -739,10 +801,14 @@ export function CheckoutClient() {
                   disabled={submitting}
                   aria-busy={submitting}
                 >
-                  {submitting ? "Placing your order…" : "Place your order"}
+                  {submitting
+                    ? "Placing your order…"
+                    : byCard
+                      ? `Place order and pay${taxKnown ? ` ${formatMoney(quote.total)}` : ""}`
+                      : "Place your order"}
                 </button>
                 <p className="lp-bag-proof-note" style={{ marginTop: 12 }}>
-                  Nothing is charged now. By placing your order you agree to our{" "}
+                  {!byCard && "Nothing is charged now. "}By placing your order you agree to our{" "}
                   <PawLink href="/terms">Terms of Sale</PawLink> and{" "}
                   <PawLink href="/refunds">refund policy</PawLink>.
                 </p>
@@ -802,16 +868,18 @@ export function CheckoutClient() {
                   <span>{taxKnown ? "Order total" : "Total before tax"}</span>
                   <strong>{formatMoney(quote.total)}</strong>
                 </div>
-                {amountDueToday > 0 && (
+                {!byCard && amountDueToday > 0 && (
                   <div className="lp-summary-balance">
                     <span>First payment, from the link we email</span>
                     <strong>{formatMoney(amountDueToday)}</strong>
                   </div>
                 )}
-                <div className="lp-summary-balance">
-                  <span>Due after you approve the proof</span>
-                  <strong>{formatMoney(balanceDue)}</strong>
-                </div>
+                {!byCard && (
+                  <div className="lp-summary-balance">
+                    <span>Due after you approve the proof</span>
+                    <strong>{formatMoney(balanceDue)}</strong>
+                  </div>
+                )}
               </div>
             </aside>
           </form>

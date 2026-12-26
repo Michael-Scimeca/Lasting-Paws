@@ -6,6 +6,7 @@ import {
   createOrderFolder,
   getAdminSettings,
   newCustomerKey,
+  readAdminOrder,
   ORDERS_DIR,
   type AdminOrderItem,
 } from "@/lib/admin/store";
@@ -18,6 +19,7 @@ import { orderFormItem } from "@/lib/orderFormItem";
 import { cleanOrderItems, cleanText } from "@/lib/orderItems";
 import { withoutHiddenData } from "@/lib/photoPrivacy";
 import { formatMoney, isProductAvailable, priceItem, quoteOrder, type ShippingTier } from "@/lib/pricing";
+import { paymentPage } from "@/lib/payments";
 import { publicOrigin } from "@/lib/publicOrigin";
 import { toPublicSettings, type PublicSettings } from "@/lib/publicSettings";
 import { IS_PLACEHOLDER_DOMAIN, SITE_URL } from "@/lib/site";
@@ -316,8 +318,8 @@ export async function POST(request: Request) {
     paymentMethod,
     // Which version of the deposit/refund terms this customer accepted.
     termsVersion: currentTermsStamp(storeFacts(settings)),
-    // Nothing has been paid: this site takes no payment. The workshop marks
-    // the deposit when the money arrives, and the ship-by clock starts then.
+    // Nothing has been paid yet. Stripe's message marks it, or the workshop
+    // does when the money comes another way.
     status: "new",
     depositStatus: "deposit_pending",
     trackingNumber: "",
@@ -327,10 +329,12 @@ export async function POST(request: Request) {
 
   // Persist first, so an order is never lost because email failed.
   let reference = "";
+  let folder = "";
   let stored = false;
   try {
     const made = await createOrderFolder(receivedAt);
     reference = made.reference;
+    folder = made.folder;
     // Photos before the record: an order that appears in the admin is whole.
     for (const f of files) await fs.writeFile(path.join(made.dir, f.name), f.buffer, { flag: "wx" });
     await writeFileAtomic(
@@ -344,12 +348,14 @@ export async function POST(request: Request) {
   }
 
   const orderPath = stored ? `/account/orders/${reference}?key=${customerKey}` : undefined;
+  const orderUrl = orderPath && (IS_PLACEHOLDER_DOMAIN ? publicOrigin(request) : SITE_URL) + orderPath;
   const summary = orderSummary(
     reference,
     record,
     files.map((f) => f.name),
     fromOrderForm,
-    orderPath && (IS_PLACEHOLDER_DOMAIN ? publicOrigin(request) : SITE_URL) + orderPath,
+    orderUrl,
+    settings.cardPayments && !fromOrderForm,
   );
   console.log(`[order] ${reference}${stored ? " saved" : ` NOT saved in ${ORDERS_DIR}`}`);
 
@@ -363,8 +369,21 @@ export async function POST(request: Request) {
     console.warn(`[order] ${reference} stored but not emailed: ${emailed.reason}`);
   }
 
+  // The order is safe by now. If Stripe can't be reached the customer still has
+  // it, and can pay from their order page.
+  let payUrl: string | undefined;
+  if (settings.cardPayments && orderUrl && !fromOrderForm) {
+    try {
+      const saved = await readAdminOrder(folder);
+      if (saved) payUrl = (await paymentPage(folder, saved, orderUrl)) ?? undefined;
+    } catch (err) {
+      console.error(`[order] ${reference} could not open a payment page`, err);
+    }
+  }
+
   return NextResponse.json({
     reference,
+    payUrl,
     receivedAt,
     orderUrl: orderPath,
     items: items.map((i) => ({ unitPrice: i.unitPrice, quantity: i.quantity })),
@@ -397,13 +416,14 @@ function orderSummary(
   fileNames: string[],
   partial: boolean,
   customerUrl: string | undefined,
+  paysByCard: boolean,
 ): string {
   const lines = o.items.map((it) => {
     const p = it.personalization ?? {};
     return [
       `  - ${it.quantity} x ${it.productName}${it.variantLabel ? ` (${it.variantLabel})` : ""}  ${formatMoney(it.unitPrice)} each`,
       it.addons?.length ? `      Add-ons: ${it.addons.map((a) => `${a.label} (+${formatMoney(a.price)})`).join(", ")}` : "",
-      p.petName ? `      Name: ${p.petName}` : "",
+      p.petName ? `      Name: ${p.petName}` : "      Name: NONE GIVEN. Ask before you make the proof.",
       p.dates ? `      Dates: ${p.dates}` : "",
       p.engravingNote ? `      Line to engrave: ${p.engravingNote}` : "",
       p.buildSummary ? `      Build: ${p.buildSummary}` : "",
@@ -467,7 +487,9 @@ function orderSummary(
     `They would like to pay by: ${PAYMENT_METHOD_LABELS[o.paymentMethod]}`,
     "",
     "NOTHING HAS BEEN PAID YET.",
-    `Send a payment link for: ${formatMoney(o.depositAmount)}`,
+    paysByCard
+      ? `Paying by card: ${formatMoney(o.depositAmount)}. You get another email when it arrives. Don't start until then.`
+      : `Send a payment link for: ${formatMoney(o.depositAmount)}`,
     `Remaining after that: ${formatMoney(o.balanceDue)}`,
     ...(customerUrl
       ? ["", "The customer's private page, to send with the proof. Whoever has this link can approve it:", customerUrl]

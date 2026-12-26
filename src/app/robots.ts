@@ -12,6 +12,8 @@ export default function robots(): MetadataRoute.Robots {
     return { rules: [{ userAgent: "*", disallow: "/" }] };
   }
 
+  // /bag and /checkout are left open on purpose. Assistants that shop for
+  // someone obey this file, and those pages already ask not to be indexed.
   return {
     rules: [
       {
@@ -21,8 +23,6 @@ export default function robots(): MetadataRoute.Robots {
           "/admin",
           "/api/",
           "/account",
-          "/checkout",
-          "/bag",
           "/signin",
           "/c/",
           "/playbook",

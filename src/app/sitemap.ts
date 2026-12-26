@@ -14,8 +14,6 @@ import { SITE_URL } from "@/lib/site";
  * and the workshop's own lab pages.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
-
   const landing: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, changeFrequency: "monthly", priority: 1 },
     { url: `${SITE_URL}/shop`, changeFrequency: "weekly", priority: 0.9 },
@@ -42,8 +40,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.3,
   }));
 
-  return [...landing, ...species, ...products, ...policies].map((entry) => ({
-    lastModified: now,
-    ...entry,
-  }));
+  // No dates: they used to say "now" on every visit, which is worse than none.
+  return [...landing, ...species, ...products, ...policies];
 }

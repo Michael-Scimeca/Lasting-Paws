@@ -14,6 +14,7 @@ export function OrderConfirmation({ order }: { order: PlacedOrderRecord }) {
   const { settings } = useStoreSettings();
   const [copied, setCopied] = useState(false);
   const dueFirst = order.depositAmount ?? 0;
+  const payOnPage = settings.cardPayments && Boolean(order.orderUrl);
   const later = order.balanceDue ?? Math.max(0, order.total - dueFirst);
 
   const copyLink = async () => {
@@ -34,10 +35,16 @@ export function OrderConfirmation({ order }: { order: PlacedOrderRecord }) {
             Thank you, <span className="accent-gold">{order.customerName}.</span>
           </h1>
           <p className="lede" style={{ marginBottom: 18 }}>
-            We have your order, and <strong>nothing has been charged</strong>. We&rsquo;ll email{" "}
+            We have your order.{" "}
+            {payOnPage ? (
+              <>If you haven&rsquo;t paid yet, you can do that on your order page.</>
+            ) : (
+              <strong>Nothing has been charged.</strong>
+            )}{" "}
+            We&rsquo;ll email{" "}
             <strong>{order.email}</strong> with your proof
-            {dueFirst > 0 && <> and a secure link for the {formatMoney(dueFirst)} payment</>}. Nothing
-            is engraved until you approve every character.
+            {!payOnPage && dueFirst > 0 && <> and a secure link for the {formatMoney(dueFirst)} payment</>}.
+            Nothing is engraved until you approve every character.
           </p>
 
           {order.orderUrl && (
@@ -110,7 +117,9 @@ export function OrderConfirmation({ order }: { order: PlacedOrderRecord }) {
             {dueFirst > 0 && (
               <Line
                 label={
-                  order.paymentPlan === "full"
+                  payOnPage
+                    ? "To pay by card, on your order page"
+                    : order.paymentPlan === "full"
                     ? "To pay from the link we email"
                     : `${order.depositPercent ?? settings.depositPercent}% deposit, from the link we email`
                 }

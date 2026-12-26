@@ -389,15 +389,16 @@ export function CartDrawer() {
               <span>Subtotal</span>
               <strong>{formatMoney(subtotal)}</strong>
             </div>
-            {depositPercent > 0 && (
+            {!settings.cardPayments && depositPercent > 0 && (
               <div className="lp-bag-deposit-line">
                 <span>{depositPercent}% deposit, before shipping &amp; tax</span>
                 <strong>{formatMoney(depositAmount)}</strong>
               </div>
             )}
             <p className="lp-bag-proof-note">
-              Nothing is charged at checkout. We email your proof first, and the balance is due
-              only after you approve it.
+              {settings.cardPayments
+                ? "You pay by card at checkout. We then email your proof, and you can cancel for a full refund any time before you approve it."
+                : "Nothing is charged at checkout. We email your proof first, and the balance is due only after you approve it."}
             </p>
             <div className="lp-bag-actions">
               <button

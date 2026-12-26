@@ -23236,3 +23236,16 @@ select:not([multiple]) {
   line-height: 1.4;
   text-align: center;
 }
+
+/* The builder on a product page, closed until it is asked for. */
+.lp-pdp-custom {
+  border-bottom: 0;
+}
+
+.lp-pdp-custom > summary {
+  font-size: 1.05rem;
+}
+
+.lp-pdp-custom > p {
+  margin-bottom: 16px;
+}

@@ -194,8 +194,8 @@ export function BagPageClient() {
               </PawLink>
 
               <p className="lp-bag-proof-note" style={{ marginTop: 16 }}>
-                Nothing is charged at checkout.
-                {settings.requireDeposit && settings.depositPercent > 0 && (
+                {settings.cardPayments ? "You pay by card at checkout." : "Nothing is charged at checkout."}
+                {!settings.cardPayments && settings.requireDeposit && settings.depositPercent > 0 && (
                   <>
                     {" "}
                     A {settings.depositPercent}% deposit, sent as a secure link, holds your place.

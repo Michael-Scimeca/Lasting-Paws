@@ -232,7 +232,7 @@ export function AdminDashboardClient({
   const [dangerOpen, setDangerOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [settings, setSettings] = useState<AdminSettings>(initialSettings);
-  const sampleEmails = useMemo(() => getAllSampleEmails({ settings }), [settings]);
+  const sampleEmails = useMemo(() => getAllSampleEmails({ settings: { ...settings, cardPayments: false } }), [settings]);
   /** The settings as the server last gave them, to tell what has been edited. */
   const [savedSettings, setSavedSettings] = useState<AdminSettings>(initialSettings);
   const settingsDirty = useMemo(
@@ -277,7 +277,7 @@ export function AdminDashboardClient({
     dependenciesUpdatedAt: string | null;
     storage: { orderFiles: number; orderBytes: number; newestFileAt: string | null };
     termsVersion: string;
-    secretsConfigured: { adminPassword: boolean; sessionSecret: boolean; email: boolean };
+    secretsConfigured: { adminPassword: boolean; sessionSecret: boolean; email: boolean; payments: boolean };
   } | null>(null);
 
   const bomIndex = useMemo(() => {
@@ -2443,7 +2443,7 @@ export function AdminDashboardClient({
             <h2 id="lp-admin-email-previews">Previews</h2>
             <EmailPreviewStudio
               emails={sampleEmails}
-              settings={settings}
+              settings={{ ...settings, cardPayments: false }}
               embedded
               selectedId={selectedEmailId}
               onSelectId={setSelectedEmailId}
@@ -3378,6 +3378,9 @@ export function AdminDashboardClient({
                 </a>
                 <a className="btn btn-sm btn-ghost" href="/api/admin/export?kind=tax">
                   Export sales-tax report
+                </a>
+                <a className="btn btn-sm btn-ghost" href="/api/admin/backup">
+                  Download full backup
                 </a>
               </div>
 

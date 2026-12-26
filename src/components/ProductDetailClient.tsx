@@ -26,6 +26,7 @@ import {
   type ModularFrameConfig,
 } from "./ModularFrameBuilder";
 import { SavePieceButton } from "./SavePieceButton";
+import { PetPhotoField } from "./PetPhotoField";
 import { LaserTestPanel } from "./LaserTestPanel";
 import { keepBagPhoto, keepDraftPhoto, loadDraftPhoto } from "@/lib/bagPhotos";
 import { calculateDeposit } from "@/lib/deposit";
@@ -43,6 +44,7 @@ import {
   badgeText,
 } from "@/lib/pricing";
 import { MAX_QUANTITY } from "@/lib/orderItems";
+import { elementsForProduct } from "@/data/product-elements";
 import { depositRate } from "@/lib/publicSettings";
 import { storeFacts } from "@/lib/storeFacts";
 import { variantForBoard, woodsForVariant } from "@/lib/variantWoods";
@@ -89,10 +91,10 @@ const TEST_PET_PRESETS = [
 ];
 
 /** A frame as it is first shown: the product's defaults in its option's woods. */
-function startingFrame(product: CatalogProduct): ModularFrameConfig {
+function startingFrame(product: CatalogProduct, variant?: ProductVariant): ModularFrameConfig {
   return {
     ...getModularFrameDefaults(product.slug),
-    ...(woodsForVariant(product.variants[0]?.label) ?? {}),
+    ...(woodsForVariant(variant?.label) ?? {}),
   };
 }
 
@@ -108,16 +110,25 @@ export function ProductDetailClient({
   const { navigateWithPaw } = usePawTransition();
   const { settings } = useStoreSettings();
 
+  /* Search results and shopping assistants link to one size and finish
+   * (?option=), and the page must open on the price they showed. */
+  const linkedVariant = product.variants.find((v) => v.id === searchParams.get("option"));
   const [selectedVariantId, setSelectedVariantId] = useState(
-    product.variants[0]?.id ?? "standard"
+    linkedVariant?.id ?? product.variants[0]?.id ?? "standard"
   );
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [petName, setPetName] = useState("");
+  /** Said on purpose, so a forgotten name is never mistaken for a plain piece. */
+  const [noName, setNoName] = useState(false);
+  const [nameMissing, setNameMissing] = useState(false);
+  const nameInput = useRef<HTMLInputElement | null>(null);
   const [dates, setDates] = useState("");
   const [engravingNote, setEngravingNote] = useState("");
   const [pawMeasurement, setPawMeasurement] = useState("");
   const isModularFrame = supportsModularFrameBuilder(product.slug);
-  const [frameConfig, setFrameConfig] = useState<ModularFrameConfig>(() => startingFrame(product));
+  const [frameConfig, setFrameConfig] = useState<ModularFrameConfig>(() =>
+    startingFrame(product, linkedVariant ?? product.variants[0])
+  );
   const [studioLetteringStyle, setStudioLetteringStyle] = useState<LetteringStyle>(() =>
     isRaisedLetteringIncluded(product.slug) ? "raised" : "engraved"
   );
@@ -133,6 +144,16 @@ export function ProductDetailClient({
   const [presetIdx, setPresetIdx] = useState(0);
 
   const frameRuntime = useModularFrameRuntime(wrapSignal);
+
+  /** Puts a photo in the piece, or takes it out. */
+  const placePhoto = (file: File | null) => {
+    if (frameRuntime.uploadedPhotoUrl) URL.revokeObjectURL(frameRuntime.uploadedPhotoUrl);
+    frameRuntime.setPhotoFile(file);
+    frameRuntime.setUploadedPhotoUrl(file ? URL.createObjectURL(file) : null);
+    if (file && isModularFrame) {
+      setFrameConfig((prev) => ({ ...prev, showPhoto: true, customPhotoName: file.name }));
+    }
+  };
 
   const handleQuickFill = () => {
     const sample = TEST_PET_PRESETS[presetIdx % TEST_PET_PRESETS.length];
@@ -152,10 +173,8 @@ export function ProductDetailClient({
     setEngravingNote("");
     setPawMeasurement("");
     setSelectedAddons([]);
-    if (isModularFrame) {
-      frameRuntime.setPhotoFile(null);
-      frameRuntime.setUploadedPhotoUrl(null);
-    }
+    setNoName(false);
+    placePhoto(null);
   };
 
   // Pre-select add-ons if passed via query string (?addons=walnut-upgrade,matching-keychain)
@@ -303,13 +322,18 @@ export function ProductDetailClient({
     restored.current = true;
     const draft = readDraft(product.slug);
     if (!draft) return;
-    if (product.variants.some((v) => v.id === draft.variantId)) setSelectedVariantId(draft.variantId);
+    if (!linkedVariant && product.variants.some((v) => v.id === draft.variantId)) {
+      setSelectedVariantId(draft.variantId);
+    }
     if (!searchParams.get("addons")) setSelectedAddons(draft.addons ?? []);
     setPetName(draft.petName ?? "");
     setDates(draft.dates ?? "");
     setEngravingNote(draft.engravingNote ?? "");
     setPawMeasurement(draft.pawMeasurement ?? "");
-    if (draft.frameConfig) setFrameConfig((prev) => ({ ...prev, ...draft.frameConfig }));
+    if (draft.frameConfig) {
+      const linkedWoods = linkedVariant && woodsForVariant(linkedVariant.label);
+      setFrameConfig((prev) => ({ ...prev, ...draft.frameConfig, ...(linkedWoods ?? {}) }));
+    }
     const wrap = WRAP_PAPERS.find((w) => w.id === draft.wrapPaperId);
     if (wrap) frameRuntime.setWrapPaperId(wrap.id as WrapPaperId);
     const st = draft.studioConfig;
@@ -322,7 +346,9 @@ export function ProductDetailClient({
       studioState.setSubScale(st.subScale);
       studioState.setSymbolScale(st.symbolScale);
       studioState.setFrameWood((st.frameWood as EngravingPreviewState["frameWood"]) ?? null);
-      studioState.setBackerWood((st.backerWood as EngravingPreviewState["backerWood"]) ?? null);
+      studioState.setBackerWood(
+        linkedVariant ? null : ((st.backerWood as EngravingPreviewState["backerWood"]) ?? null)
+      );
       studioState.setLetterSpacingOffset(st.letterSpacingOffset ?? 0);
       studioState.setSubLetterSpacingOffset(st.subLetterSpacingOffset ?? 0);
       studioState.setLineGapScale(st.lineGapScale ?? 100);
@@ -333,13 +359,11 @@ export function ProductDetailClient({
       studioState.setVerticalNudge(st.verticalNudge ?? 0);
       studioState.setBurnDarkness(st.burnDarkness ?? 100);
     }
-    if (isModularFrame) {
-      void loadDraftPhoto(product.slug).then((file) => {
-        if (!file) return;
-        frameRuntime.setPhotoFile(file);
-        frameRuntime.setUploadedPhotoUrl(URL.createObjectURL(file));
-      });
-    }
+    void loadDraftPhoto(product.slug).then((file) => {
+      if (!file) return;
+      frameRuntime.setPhotoFile(file);
+      frameRuntime.setUploadedPhotoUrl(URL.createObjectURL(file));
+    });
     // Once per visit. The setters it calls never change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -414,7 +438,7 @@ export function ProductDetailClient({
      * the line carries its name. */
     let photo: NewCartItem["photo"];
     setBagNote(null);
-    if (isModularFrame && frameConfig.showPhoto && photoFile) {
+    if (photoFile && (!isModularFrame || frameConfig.showPhoto)) {
       photo = (await keepBagPhoto(photoFile, photoFile.name)) ?? undefined;
       if (!photo) {
         setBagNote(
@@ -462,7 +486,16 @@ export function ProductDetailClient({
     }
   };
 
+  /** A memorial without a name is almost always a slip, so it has to be said. */
+  const nameSettled = () => {
+    if (petName.trim() || noName) return true;
+    setNameMissing(true);
+    nameInput.current?.focus();
+    return false;
+  };
+
   const handleAddToBag = async () => {
+    if (!nameSettled()) return;
     await addDesign(true);
     if (isModularFrame && heroViewMode === "builder") {
       setWrapSignal((n) => n + 1);
@@ -472,6 +505,7 @@ export function ProductDetailClient({
   };
 
   const handleBuyNow = async () => {
+    if (!nameSettled()) return;
     await addDesign(false);
     navigateWithPaw("/checkout");
   };
@@ -532,6 +566,12 @@ export function ProductDetailClient({
                 section="stage"
                 previewState={engravingState}
               />
+            )}
+
+            {!petName.trim() && !noName && heroViewMode === "builder" && (
+              <p className="lp-upload-hint">
+                The words in this picture are a sample. Yours appear as you type them.
+              </p>
             )}
 
             {gallery.length > 1 && (
@@ -607,64 +647,10 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* 2. Customize Layout, Lettering, Symbols, Fonts & Wrap */}
+            {/* 2. Engraving Personalization */}
             <div className="lp-pdp-block">
               <div className="lp-pdp-block-label">
-                <span>
-                  {isModularFrame
-                    ? "2. Customize frame, lettering & wrap"
-                    : "2. Customize lettering, symbols & fonts"}
-                </span>
-              </div>
-              {isModularFrame ? (
-                <ModularFrameBuilder
-                  productSlug={product.slug}
-                  productName={product.name}
-                  studioImage={activeImage}
-                  studioAlt={product.alt}
-                  badge={badgeText(product, settings)}
-                  petName={petName}
-                  dates={dates}
-                  engravingNote={engravingNote}
-                  dimensions={activeDimensions}
-                  config={frameConfig}
-                  onChange={handleFrameChange}
-                  viewMode={heroViewMode}
-                  onViewModeChange={showView}
-                  section="controls"
-                  runtime={frameRuntime}
-                />
-              ) : (
-                <EngravingStudio
-                  productSlug={product.slug}
-                  productName={product.name}
-                  studioImage={activeImage}
-                  studioAlt={product.alt}
-                  badge={badgeText(product, settings)}
-                  petName={petName}
-                  dates={dates}
-                  engravingNote={engravingNote}
-                  material={previewMaterial}
-                  shape={previewShape}
-                  dimensions={activeDimensions}
-                  letteringStyle={studioLetteringStyle}
-                  raisedFinish={studioRaisedFinish}
-                  onLetteringChange={(style, finish) => {
-                    setStudioLetteringStyle(style);
-                    setStudioRaisedFinish(finish);
-                  }}
-                  viewMode={heroViewMode}
-                  onViewModeChange={showView}
-                  section="controls"
-                  previewState={engravingState}
-                />
-              )}
-            </div>
-
-            {/* 3. Engraving Personalization */}
-            <div className="lp-pdp-block">
-              <div className="lp-pdp-block-label">
-                <span>3. Engraving details</span>
+                <span>2. Engraving details</span>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                   {IN_DEVELOPMENT && (
                     <button type="button" className="lp-test-fill-btn" onClick={handleQuickFill}>
@@ -684,11 +670,19 @@ export function ProductDetailClient({
               </div>
               <div className="lp-pdp-pers-grid">
                 <label className="lp-field">
-                  <span>Pet&rsquo;s name (any language)</span>
+                  <span>Pet&rsquo;s name to engrave *</span>
                   <input
+                    ref={nameInput}
                     type="text"
+                    name="petName"
+                    required={!noName}
+                    disabled={noName}
                     value={petName}
-                    onChange={(e) => setPetName(e.target.value)}
+                    onChange={(e) => {
+                      setPetName(e.target.value);
+                      setNameMissing(false);
+                    }}
+                    {...(nameMissing ? { "aria-invalid": true, "aria-describedby": "pdp-name-error" } : {})}
                     placeholder="e.g. Biscuit, Luna, モチ, Реx..."
                     maxLength={120}
                   />
@@ -697,6 +691,7 @@ export function ProductDetailClient({
                   <span>Dates (optional)</span>
                   <input
                     type="text"
+                    name="dates"
                     value={dates}
                     onChange={(e) => setDates(e.target.value)}
                     placeholder="e.g. 2011 – 2026"
@@ -704,10 +699,29 @@ export function ProductDetailClient({
                   />
                 </label>
               </div>
+              {nameMissing && (
+                <p className="lp-checkout-error" id="pdp-name-error" role="alert">
+                  Please type the name to engrave, or tick &ldquo;No name on this piece&rdquo;.
+                </p>
+              )}
+              <label className="lp-gift-toggle" style={{ marginTop: 12 }}>
+                <input
+                  type="checkbox"
+                  name="noName"
+                  checked={noName}
+                  onChange={(e) => {
+                    setNoName(e.target.checked);
+                    setNameMissing(false);
+                    if (e.target.checked) setPetName("");
+                  }}
+                />
+                <span>No name on this piece</span>
+              </label>
               <label className="lp-field" style={{ marginTop: 12 }}>
                 <span>Short line or quote to engrave (optional)</span>
                 <textarea
                   rows={2}
+                  name="engravingNote"
                   value={engravingNote}
                   onChange={(e) => setEngravingNote(e.target.value)}
                   placeholder="e.g. Good boy. Always."
@@ -718,18 +732,22 @@ export function ProductDetailClient({
                 <span>Clay print size or special measurement (optional)</span>
                 <input
                   type="text"
+                  name="pawMeasurement"
                   value={pawMeasurement}
                   onChange={(e) => setPawMeasurement(e.target.value)}
                   placeholder="e.g. 3.75 inch clay disc (or we'll measure from a photo after checkout)"
                 />
               </label>
+              {elementsForProduct(product.slug).photo && (
+                <PetPhotoField file={photoFile} onChange={placePhoto} />
+              )}
             </div>
 
-            {/* 4. Optional Add-Ons */}
+            {/* 3. Optional Add-Ons */}
             {offeredAddons.length > 0 && (
               <div className="lp-pdp-block">
                 <div className="lp-pdp-block-label">
-                  <span>4. Optional add-ons</span>
+                  <span>3. Optional add-ons</span>
                 </div>
                 <div className="lp-pdp-addons">
                   {offeredAddons.map((addon) => {
@@ -796,7 +814,7 @@ export function ProductDetailClient({
                 onClick={() => void handleBuyNow()}
                 disabled={adding || !available || !settings.acceptingOrders}
               >
-                {deposit.depositAmount > 0
+                {deposit.depositAmount > 0 && !settings.cardPayments
                   ? `Buy now — lock in with ${formatMoney(deposit.depositAmount)} deposit`
                   : "Buy now"}
               </button>
@@ -823,7 +841,13 @@ export function ProductDetailClient({
                 />
               )}
 
-              {deposit.depositAmount > 0 ? (
+              {settings.cardPayments ? (
+                <p className="lp-pdp-deposit-note">
+                  <strong>You pay by card at checkout.</strong> Your scaled proof comes{" "}
+                  {settings.proofTurnaround.toLowerCase()}, and you can cancel for a full refund any
+                  time before you approve it.
+                </p>
+              ) : deposit.depositAmount > 0 ? (
                 <p className="lp-pdp-deposit-note">
                   <strong>
                     {deposit.depositPercent}% deposit ({formatMoney(deposit.depositAmount)})
@@ -850,7 +874,7 @@ export function ProductDetailClient({
               <ul className="lp-pdp-guarantee">
                 <li>
                   <strong>Nothing is cut until you approve.</strong> Change the wording as many
-                  times as you like — your deposit is refundable in full until then.
+                  times as you like — what you have paid is refundable in full until then.
                 </li>
                 <li>
                   <strong>Free remake if the mistake is ours.</strong> Wrong text, a flaw in the
@@ -865,6 +889,57 @@ export function ProductDetailClient({
 
               <p className="lp-pdp-turnaround">{storeFacts(settings).turnaround}</p>
             </div>
+
+            {/* The builder. Optional, so it waits until it is asked for. */}
+            <details className="faq-item lp-pdp-block lp-pdp-custom">
+              <summary>
+                {isModularFrame ? "Customize the frame, lettering and wrap" : "Customize the lettering and symbol"}
+              </summary>
+              <p>Optional. Leave this closed and we lay it out for you, then show you the proof.</p>
+              {isModularFrame ? (
+                <ModularFrameBuilder
+                  productSlug={product.slug}
+                  productName={product.name}
+                  studioImage={activeImage}
+                  studioAlt={product.alt}
+                  badge={badgeText(product, settings)}
+                  petName={petName}
+                  dates={dates}
+                  engravingNote={engravingNote}
+                  dimensions={activeDimensions}
+                  config={frameConfig}
+                  onChange={handleFrameChange}
+                  viewMode={heroViewMode}
+                  onViewModeChange={showView}
+                  section="controls"
+                  runtime={frameRuntime}
+                />
+              ) : (
+                <EngravingStudio
+                  productSlug={product.slug}
+                  productName={product.name}
+                  studioImage={activeImage}
+                  studioAlt={product.alt}
+                  badge={badgeText(product, settings)}
+                  petName={petName}
+                  dates={dates}
+                  engravingNote={engravingNote}
+                  material={previewMaterial}
+                  shape={previewShape}
+                  dimensions={activeDimensions}
+                  letteringStyle={studioLetteringStyle}
+                  raisedFinish={studioRaisedFinish}
+                  onLetteringChange={(style, finish) => {
+                    setStudioLetteringStyle(style);
+                    setStudioRaisedFinish(finish);
+                  }}
+                  viewMode={heroViewMode}
+                  onViewModeChange={showView}
+                  section="controls"
+                  previewState={engravingState}
+                />
+              )}
+            </details>
           </div>
         </div>
 

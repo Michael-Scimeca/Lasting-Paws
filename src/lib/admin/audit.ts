@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import { headers } from "next/headers";
 import path from "path";
 import { clientIpFrom } from "@/lib/clientIp";
+import { dataPath } from "@/lib/dataDir";
 
 /**
  * Append-only admin audit log.
@@ -12,7 +13,7 @@ import { clientIpFrom } from "@/lib/clientIp";
  * months later, and working out what was touched after a suspected breach.
  */
 
-const LOG_FILE = path.join(process.cwd(), ".admin", "audit.log");
+const LOG_FILE = dataPath(".admin", "audit.log");
 
 export type AuditAction =
   | "login.success"
@@ -22,6 +23,9 @@ export type AuditAction =
   | "order.create"
   | "order.status"
   | "order.payment"
+  /* Stripe said the money arrived, or arrived and matched nothing owed. */
+  | "order.payment.received"
+  | "order.payment.check"
   | "order.tracking"
   | "order.notes"
   | "order.delay_notice"
