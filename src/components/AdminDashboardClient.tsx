@@ -24,6 +24,11 @@ import { calculateDeposit, PAYMENT_METHOD_LABELS } from "@/lib/deposit";
 import { rateOn, summarizeByMonth, summarizeByState, taxForOrder } from "@/lib/tax";
 import { morrStateFor, refundDueBy, RISK_LABEL } from "@/lib/morr";
 import { sortByUrgency } from "@/lib/admin/orderSort";
+import { FILE_RETENTION_DAYS, purgeDue } from "@/lib/admin/retention";
+import { rebaseSettings, settingsPatch } from "@/lib/admin/settingsPatch";
+import { sentByCustomer } from "@/lib/orderFiles";
+import { NumberField } from "./NumberField";
+import { useModalFocus } from "./useModalFocus";
 import type {
   AdminOrderFile,
   AdminOrderRecord,
@@ -92,6 +97,7 @@ const ADMIN_NAV: { id: string; label: string; tabs: { id: AdminTab; label: strin
 ];
 
 const WORKFLOW_STATUSES: { value: OrderWorkflowStatus; label: string; tone: string }[] = [
+  { value: "new", label: "Awaiting Payment", tone: "danger" },
   { value: "deposit_paid", label: "Deposit Paid", tone: "gold" },
   { value: "proof_sent", label: "Proof Sent", tone: "sage" },
   { value: "approved", label: "Proof Approved", tone: "sage" },
@@ -112,6 +118,67 @@ const DEPOSIT_STATUSES: { value: DepositPaymentStatus; label: string }[] = [
   { value: "refunded", label: "Refunded" },
   { value: "disputed", label: "Disputed / Chargeback" },
 ];
+
+/** Money in hand for an order, going by how its payment is marked. */
+function amountReceived(o: AdminOrderRecord): number {
+  if (o.depositStatus === "paid_in_full") return o.total;
+  if (o.depositStatus === "deposit_paid" || o.depositStatus === "balance_due") return o.depositAmount;
+  return 0;
+}
+
+/** What the customer still has to send. */
+function amountOwed(o: AdminOrderRecord): number {
+  if (o.status === "cancelled") return 0;
+  if (o.depositStatus === "deposit_pending") return o.total;
+  if (o.depositStatus === "deposit_paid" || o.depositStatus === "balance_due") return o.balanceDue;
+  return 0;
+}
+
+const EMPTY_CANCELLATION = {
+  by: "customer" as "customer" | "workshop",
+  stage: "before proof",
+  reason: "",
+  refundAmount: 0,
+  feeRetained: 0,
+  taxRefunded: 0,
+  method: "",
+};
+
+/** How far the work had got, for the cancellation form. */
+function cancellationStage(status: OrderWorkflowStatus): string {
+  if (status === "new" || status === "deposit_paid") return "before proof";
+  if (status === "proof_sent") return "after proof sent";
+  if (status === "approved") return "after proof approved";
+  return "after engraving started";
+}
+
+/** Typed but not saved yet, for each order. */
+type OrderDraft = { tracking?: string; notes?: string };
+const DRAFTS_KEY = "lp_admin_drafts";
+
+/** Why a request did not work, in words that say what to do next. */
+async function whyItFailed(res: Response, what: string): Promise<string> {
+  if (res.status === 401 || res.status === 403) {
+    return `${what} You have been signed out. Sign in again in another tab, then try once more.`;
+  }
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof body?.error === "string" ? `${what} ${body.error}` : `${what} Please try again.`;
+}
+const NO_CONNECTION = "The server could not be reached. Check the connection and try again.";
+
+/** Tools for trying the site out, which a live shop must not offer. */
+const DEVELOPMENT = process.env.NODE_ENV !== "production";
+
+const CATEGORY_LABELS: Record<string, string> = {
+  fur: "Fur & Keepsake Boxes",
+  paw: "Paw Prints",
+  home: "Home & Collar Display",
+  gift: "Ornaments & Keychains",
+  photo: "Photo Portraits",
+  garden: "Garden & Outdoor",
+};
+/** Only the categories that have something in them. */
+const CATALOG_CATEGORIES = [...new Set(CATALOG_PRODUCTS.map((p) => p.category as string))];
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -166,6 +233,12 @@ export function AdminDashboardClient({
   const [dangerOpen, setDangerOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [settings, setSettings] = useState<AdminSettings>(initialSettings);
+  /** The settings as the server last gave them, to tell what has been edited. */
+  const [savedSettings, setSavedSettings] = useState<AdminSettings>(initialSettings);
+  const settingsDirty = useMemo(
+    () => Object.keys(settingsPatch(savedSettings, settings)).length > 0,
+    [savedSettings, settings],
+  );
 
   const [selectedFolder, setSelectedFolder] = useState<string | null>(
     initialOrders[0]?.folder ?? null,
@@ -176,6 +249,14 @@ export function AdminDashboardClient({
   const [fileSearch, setFileSearch] = useState("");
   const [fileTypeFilter, setFileTypeFilter] = useState<"all" | "images" | "pdfs">("all");
   const [lightboxFile, setLightboxFile] = useState<AdminOrderFile | null>(null);
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
+  useModalFocus(lightboxRef, lightboxFile !== null);
+  useEffect(() => {
+    if (!lightboxFile) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setLightboxFile(null);
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [lightboxFile]);
 
   const [catalogSearch, setCatalogSearch] = useState("");
   const [catalogCat, setCatalogCat] = useState<string>("all");
@@ -189,25 +270,12 @@ export function AdminDashboardClient({
   >([]);
   const [auditQuery, setAuditQuery] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelDraft, setCancelDraft] = useState({
-    by: "customer" as "customer" | "workshop",
-    stage: "before proof",
-    reason: "",
-    refundAmount: 0,
-    feeRetained: 0,
-    taxRefunded: 0,
-    method: "",
-  });
+  const [cancelDraft, setCancelDraft] = useState(EMPTY_CANCELLATION);
   const [auditLoading, setAuditLoading] = useState(false);
   const [sys, setSys] = useState<{
     versions: { next: string; react: string };
     dependenciesUpdatedAt: string | null;
     storage: { orderFiles: number; orderBytes: number; newestFileAt: string | null };
-    retention: {
-      fileRetentionDays: number;
-      financialRetentionYears: number;
-      purgeDue: { reference: string; folder: string; files: number; overdueBy: number }[];
-    };
     termsVersion: string;
     secretsConfigured: { adminPassword: boolean; sessionSecret: boolean; email: boolean };
   } | null>(null);
@@ -277,18 +345,26 @@ export function AdminDashboardClient({
   const [savingSettings, setSavingSettings] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [isDraggingProof, setIsDraggingProof] = useState(false);
-  const [toast, setToast] = useState<string>("");
+  const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
+  const [sysError, setSysError] = useState("");
 
   // System health, retention and storage figures.
   useEffect(() => {
     if (tab !== "tools") return;
     let cancelled = false;
     fetch("/api/admin/system")
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setSys(d);
+      .then(async (r) => {
+        if (!r.ok) throw new Error(await whyItFailed(r, "These figures could not be loaded."));
+        return r.json();
       })
-      .catch(() => {});
+      .then((d) => {
+        if (cancelled) return;
+        setSys(d);
+        setSysError("");
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setSysError(e instanceof Error && !(e instanceof TypeError) ? e.message : NO_CONNECTION);
+      });
     return () => {
       cancelled = true;
     };
@@ -320,7 +396,7 @@ export function AdminDashboardClient({
   useEffect(() => {
     let cancelled = false;
     fetch("/api/inventory")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no stock figures"))))
       .then((d) => {
         if (!cancelled) setStock(d);
       })
@@ -332,11 +408,11 @@ export function AdminDashboardClient({
 
   const proofInputRef = useRef<HTMLInputElement | null>(null);
 
-  const flashToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((cur) => (cur === msg ? "" : cur));
-    }, 3200);
+  const flashToast = (text: string, error = false) => {
+    const next = { text, error };
+    setToast(next);
+    // A problem stays up long enough to be read and acted on.
+    window.setTimeout(() => setToast((cur) => (cur === next ? null : cur)), error ? 9000 : 3200);
   };
 
   const selectedOrder = useMemo(
@@ -344,29 +420,61 @@ export function AdminDashboardClient({
     [orders, selectedFolder],
   );
 
-  // Editable draft fields synced when selected order changes
-  const [draftStatus, setDraftStatus] = useState<OrderWorkflowStatus>(
-    selectedOrder?.status === "new" ? "deposit_paid" : (selectedOrder?.status ?? "deposit_paid"),
-  );
-  const [draftDepositStatus, setDraftDepositStatus] = useState<DepositPaymentStatus>(
-    selectedOrder?.depositStatus ?? "deposit_paid",
-  );
-  const [draftTracking, setDraftTracking] = useState(selectedOrder?.trackingNumber ?? "");
-  const [draftNotes, setDraftNotes] = useState(selectedOrder?.adminNotes ?? "");
+  /* What has been typed and not saved, kept per order.
+   *
+   * It used to be one pair of boxes refilled whenever another order was opened,
+   * so half-written notes disappeared, and a tracking number typed for one
+   * order could be saved onto the next. The tab keeps it too, so a reload or a
+   * look at another page does not lose it either. */
+  const [drafts, setDrafts] = useState<Record<string, OrderDraft>>({});
+  useEffect(() => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? "{}") as Record<string, OrderDraft>;
+      if (kept && typeof kept === "object") setDrafts((now) => ({ ...kept, ...now }));
+    } catch {
+      // Nothing was kept, or it cannot be read.
+    }
+  }, []);
+  const editDraft = (folder: string, change: OrderDraft | null) => {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      if (change) next[folder] = { ...next[folder], ...change };
+      else delete next[folder];
+      try {
+        sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(next));
+      } catch {
+        // Private windows can refuse. The text is still on screen.
+      }
+      return next;
+    });
+  };
+  const draft = selectedOrder ? drafts[selectedOrder.folder] : undefined;
+  const draftTracking = draft?.tracking ?? selectedOrder?.trackingNumber ?? "";
+  const draftNotes = draft?.notes ?? selectedOrder?.adminNotes ?? "";
+  const setDraftTracking = (tracking: string) =>
+    selectedOrder && editDraft(selectedOrder.folder, { tracking });
+  const setDraftNotes = (notes: string) => selectedOrder && editDraft(selectedOrder.folder, { notes });
+
   const [manualWorkflowMode, setManualWorkflowMode] = useState(false);
   const [selectedEmailId, setSelectedEmailId] = useState<EmailTemplateId>("order-confirmation");
 
   const selectOrder = (ord: AdminOrderRecord) => {
     setSelectedFolder(ord.folder);
-    setDraftStatus(ord.status === "new" ? "deposit_paid" : ord.status);
-    setDraftDepositStatus(ord.depositStatus);
-    setDraftTracking(ord.trackingNumber);
-    setDraftNotes(ord.adminNotes);
-    // A menu or danger zone left open on one order must not greet you on the next.
+    // Nothing left open on one order may greet you on the next.
     setMoreOpen(false);
     setDangerOpen(false);
     setDeleteConfirm("");
+    setCancelOpen(false);
+    setManualWorkflowMode(false);
   };
+
+  const openCancellation = (ord: AdminOrderRecord) => {
+    setCancelDraft({ ...EMPTY_CANCELLATION, stage: cancellationStage(ord.status) });
+    setCancelOpen(true);
+  };
+
+  const replaceOrder = (updated: AdminOrderRecord) =>
+    setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
 
   const refreshAll = async () => {
     setRefreshing(true);
@@ -375,22 +483,24 @@ export function AdminDashboardClient({
         fetch("/api/admin/orders", { cache: "no-store" }),
         fetch("/api/admin/settings", { cache: "no-store" }),
       ]);
-      if (ordRes.ok) {
-        const ordData = await ordRes.json();
-        const nextOrders: AdminOrderRecord[] = ordData.orders ?? [];
-        setOrders(nextOrders);
-        if (nextOrders.length > 0) {
-          const match = nextOrders.find((o) => o.folder === selectedFolder) ?? nextOrders[0];
-          selectOrder(match);
-        } else {
-          setSelectedFolder(null);
-        }
+      const bad = [ordRes, setRes].find((r) => !r.ok);
+      if (bad) {
+        flashToast(await whyItFailed(bad, "Could not refresh."), true);
+        return;
       }
-      if (setRes.ok) {
-        const setData = await setRes.json();
-        if (setData.settings) setSettings(setData.settings);
+      const nextOrders: AdminOrderRecord[] = (await ordRes.json()).orders ?? [];
+      setOrders(nextOrders);
+      if (!nextOrders.some((o) => o.folder === selectedFolder)) {
+        setSelectedFolder(nextOrders[0]?.folder ?? null);
+      }
+      const fresh: AdminSettings | undefined = (await setRes.json()).settings;
+      if (fresh) {
+        setSettings((mine) => rebaseSettings(fresh, savedSettings, mine));
+        setSavedSettings(fresh);
       }
       flashToast("Dashboard refreshed");
+    } catch {
+      flashToast(NO_CONNECTION, true);
     } finally {
       setRefreshing(false);
     }
@@ -404,8 +514,8 @@ export function AdminDashboardClient({
       adminNotes: string;
     }>,
     toastLabel?: string,
-  ) => {
-    if (!selectedOrder) return;
+  ): Promise<boolean> => {
+    if (!selectedOrder) return false;
     setSavingOrder(true);
     try {
       const res = await fetch(`/api/admin/orders/${encodeURIComponent(selectedOrder.folder)}`, {
@@ -420,17 +530,16 @@ export function AdminDashboardClient({
         }),
       });
       if (!res.ok) {
-        flashToast("Could not save order changes");
-        return;
+        flashToast(await whyItFailed(res, "The change was not saved."), true);
+        return false;
       }
-      const data = await res.json();
-      const updated: AdminOrderRecord = data.order;
-      setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
-      setDraftStatus(updated.status);
-      setDraftDepositStatus(updated.depositStatus);
-      setDraftTracking(updated.trackingNumber);
-      setDraftNotes(updated.adminNotes);
+      const updated: AdminOrderRecord = (await res.json()).order;
+      replaceOrder(updated);
       flashToast(toastLabel ?? `Saved ${updated.reference}`);
+      return true;
+    } catch {
+      flashToast(NO_CONNECTION, true);
+      return false;
     } finally {
       setSavingOrder(false);
     }
@@ -438,34 +547,37 @@ export function AdminDashboardClient({
 
   /** Writes the cancellation record and the refund figures onto the order. */
   const saveCancellation = async (folder: string) => {
+    /* Keeping a fee and returning everything are different outcomes for the
+     * tax return. When no money moved, the payment is left as it was. */
+    const depositStatus: DepositPaymentStatus | undefined =
+      cancelDraft.feeRetained > 0
+        ? "fee_retained"
+        : cancelDraft.refundAmount > 0
+          ? "refunded"
+          : undefined;
     setSavingOrder(true);
     try {
-      const res = await fetch(`/api/admin/orders/${folder}`, {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(folder)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status: "cancelled",
-          depositStatus:
-            cancelDraft.feeRetained > 0
-              ? "fee_retained"
-              : cancelDraft.refundAmount > 0
-                ? "refunded"
-                : "partially_refunded",
+          ...(depositStatus ? { depositStatus } : {}),
           cancellation: { at: new Date().toISOString(), ...cancelDraft },
         }),
       });
-      if (res.ok) {
-        const { order: updated } = await res.json();
-        setOrders((prev) => prev.map((o) => (o.folder === folder ? updated : o)));
-        setCancelOpen(false);
-        flashToast("Cancellation recorded");
-      } else {
-        flashToast("Could not record the cancellation");
+      if (!res.ok) {
+        flashToast(await whyItFailed(res, "The cancellation was not recorded."), true);
+        return;
       }
+      replaceOrder((await res.json()).order);
+      setCancelOpen(false);
+      flashToast("Cancellation recorded");
     } catch {
-      flashToast("Could not record the cancellation");
+      flashToast(NO_CONNECTION, true);
+    } finally {
+      setSavingOrder(false);
     }
-    setSavingOrder(false);
   };
 
   /** Records that a delay option notice went out, and moves the ship-by date. */
@@ -486,33 +598,47 @@ export function AdminDashboardClient({
     ];
     setSavingOrder(true);
     try {
-      const res = await fetch(`/api/admin/orders/${folder}`, {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(folder)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ delayNotices: notices }),
       });
-      if (res.ok) {
-        const { order: updated } = await res.json();
-        setOrders((prev) => prev.map((o) => (o.folder === folder ? updated : o)));
-        flashToast(`Delay notice recorded — new ship-by ${new Date(newShipBy).toLocaleDateString("en-US")}`);
+      if (!res.ok) {
+        flashToast(await whyItFailed(res, "The notice was not recorded."), true);
+        return;
       }
+      replaceOrder((await res.json()).order);
+      flashToast(`Delay notice recorded — new ship-by ${new Date(newShipBy).toLocaleDateString("en-US")}`);
     } catch {
-      flashToast("Could not record the notice");
+      flashToast(NO_CONNECTION, true);
+    } finally {
+      setSavingOrder(false);
     }
-    setSavingOrder(false);
   };
 
+  const trackingEdited = Boolean(
+    selectedOrder && draftTracking.trim() !== (selectedOrder.trackingNumber ?? "").trim(),
+  );
+  const notesEdited = Boolean(
+    selectedOrder && draftNotes.trim() !== (selectedOrder.adminNotes ?? "").trim(),
+  );
+  /** A tracking number is what marks an order shipped. */
+  const savingWillShip =
+    trackingEdited &&
+    draftTracking.trim() !== "" &&
+    !["shipped", "completed", "cancelled"].includes(selectedOrder?.status ?? "");
+
   const handleSaveOrder = async () => {
-    const trackingChanged =
-      selectedOrder && draftTracking.trim() !== (selectedOrder.trackingNumber ?? "").trim();
-    await persistOrderPatch(
-      { trackingNumber: draftTracking, adminNotes: draftNotes },
-      trackingChanged && draftTracking.trim()
-        ? `${selectedOrder.reference} tracking saved — auto-marked Shipped & Paid in Full`
-        : selectedOrder
-          ? `Saved notes & tracking for ${selectedOrder.reference}`
-          : undefined,
+    if (!selectedOrder || !(trackingEdited || notesEdited)) return;
+    const { folder, reference } = selectedOrder;
+    const saved = await persistOrderPatch(
+      {
+        ...(trackingEdited ? { trackingNumber: draftTracking.trim() } : {}),
+        ...(notesEdited ? { adminNotes: draftNotes } : {}),
+      },
+      savingWillShip ? `${reference} marked as shipped` : `Saved ${reference}`,
     );
+    if (saved) editDraft(folder, null);
   };
 
   const handleQuickStatus = async (nextStatus: OrderWorkflowStatus) => {
@@ -529,6 +655,9 @@ export function AdminDashboardClient({
     );
   };
 
+  const markFirstPayment = () =>
+    handleQuickDepositStatus(selectedOrder?.paymentPlan === "full" ? "paid_in_full" : "deposit_paid");
+
   const handleUploadFilesToOrder = async (folder: string, incoming: FileList | File[] | null) => {
     if (!incoming || incoming.length === 0) return;
     const form = new FormData();
@@ -540,22 +669,19 @@ export function AdminDashboardClient({
         body: form,
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        flashToast(err.error || "Upload failed");
+        flashToast(await whyItFailed(res, "Nothing was uploaded."), true);
         return;
       }
       const data = await res.json();
       const updated: AdminOrderRecord = data.order;
-      setOrders((prev) => prev.map((o) => (o.folder === updated.folder ? updated : o)));
-      if (selectedOrder?.folder === updated.folder) {
-        setDraftStatus(updated.status);
-        setDraftDepositStatus(updated.depositStatus);
-      }
+      replaceOrder(updated);
       flashToast(
         data.autoAdvancedToProof
           ? `Uploaded ${incoming.length} file${incoming.length === 1 ? "" : "s"} — auto-moved to Proof Sent`
           : `Uploaded ${incoming.length} file${incoming.length === 1 ? "" : "s"} to ${updated.reference}`,
       );
+    } catch {
+      flashToast(NO_CONNECTION, true);
     } finally {
       setUploadingFiles(false);
     }
@@ -563,17 +689,75 @@ export function AdminDashboardClient({
 
   const handleDeleteFile = async (file: AdminOrderFile) => {
     if (!window.confirm(`Delete "${file.name}" from order ${file.orderReference}?`)) return;
-    const res = await fetch(file.url, { method: "DELETE" });
-    if (res.ok) {
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.folder === file.folder
-            ? { ...o, files: o.files.filter((f) => f.name !== file.name) }
-            : o,
-        ),
-      );
-      if (lightboxFile?.url === file.url) setLightboxFile(null);
-      flashToast(`Deleted ${file.name}`);
+    try {
+      const res = await fetch(file.url, { method: "DELETE" });
+      if (!res.ok) {
+        flashToast(await whyItFailed(res, `${file.name} was not deleted.`), true);
+        return;
+      }
+    } catch {
+      flashToast(NO_CONNECTION, true);
+      return;
+    }
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.folder === file.folder ? { ...o, files: o.files.filter((f) => f.name !== file.name) } : o,
+      ),
+    );
+    if (lightboxFile?.url === file.url) setLightboxFile(null);
+    flashToast(`Deleted ${file.name}`);
+  };
+
+  /** Finished orders whose photos are past the time the privacy policy gives. */
+  const photosDue = useMemo(() => purgeDue(orders), [orders]);
+  const [purging, setPurging] = useState<string | null>(null);
+  const handlePurge = async (order: AdminOrderRecord) => {
+    const n = order.files.length;
+    if (
+      !window.confirm(
+        `Delete ${n === 1 ? "the 1 photo or file" : `all ${n} photos and files`} on ${order.reference} (${order.customerName})? ` +
+          "The order and its payment record are kept. The files cannot be brought back.",
+      )
+    ) {
+      return;
+    }
+    setPurging(order.folder);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.folder)}/files`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        flashToast(await whyItFailed(res, `${order.reference} still has files.`), true);
+        return;
+      }
+      replaceOrder((await res.json()).order);
+      flashToast(`Deleted the files on ${order.reference}`);
+    } catch {
+      flashToast(NO_CONNECTION, true);
+    } finally {
+      setPurging(null);
+    }
+  };
+
+  const copyCustomerLink = async (order: AdminOrderRecord) => {
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.folder)}/customer-link`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        flashToast(await whyItFailed(res, "Could not make the link."), true);
+        return;
+      }
+      const { url } = (await res.json()) as { url: string };
+      try {
+        await navigator.clipboard.writeText(url);
+        flashToast(`Link for ${order.reference} copied. Only send it to ${order.customerName}.`);
+      } catch {
+        // Browsers refuse the clipboard on plain http, such as over the LAN.
+        window.prompt("Copy this private link for the customer:", url);
+      }
+    } catch {
+      flashToast(NO_CONNECTION, true);
     }
   };
 
@@ -593,122 +777,92 @@ export function AdminDashboardClient({
    */
   const handleDeleteOrder = async (order: AdminOrderRecord) => {
     if (deleteConfirm.trim().toUpperCase() !== order.reference.toUpperCase()) return;
-    const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.folder)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      const remaining = orders.filter((o) => o.folder !== order.folder);
-      setOrders(remaining);
-      if (remaining.length > 0) selectOrder(remaining[0]);
-      else setSelectedFolder(null);
-      flashToast(`Deleted order ${order.reference}`);
-      setDeleteConfirm("");
-      setDangerOpen(false);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.folder)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        flashToast(await whyItFailed(res, `${order.reference} was not deleted.`), true);
+        return;
+      }
+    } catch {
+      flashToast(NO_CONNECTION, true);
+      return;
     }
+    const remaining = orders.filter((o) => o.folder !== order.folder);
+    setOrders(remaining);
+    editDraft(order.folder, null);
+    if (remaining.length > 0) selectOrder(remaining[0]);
+    else setSelectedFolder(null);
+    flashToast(`Deleted order ${order.reference}`);
   };
 
   const handleCreateSampleOrder = async () => {
     setRefreshing(true);
     try {
       const res = await fetch("/api/admin/orders", { method: "POST" });
-      if (res.ok) {
-        const data = await res.json();
-        const created: AdminOrderRecord = data.order;
-        setOrders((prev) => [created, ...prev]);
-        selectOrder(created);
-        setTab("orders");
-        flashToast(`Created sample order ${created.reference} with 2 attached photos`);
+      if (!res.ok) {
+        flashToast(await whyItFailed(res, "No sample order was made."), true);
+        return;
       }
+      const created: AdminOrderRecord = (await res.json()).order;
+      setOrders((prev) => [created, ...prev]);
+      selectOrder(created);
+      setTab("orders");
+      flashToast(`Created sample order ${created.reference} with 2 attached photos`);
+    } catch {
+      flashToast(NO_CONNECTION, true);
     } finally {
       setRefreshing(false);
     }
   };
 
-  const handleSaveSettings = async (nextSettings: AdminSettings = settings) => {
+  const handleSaveSettings = async () => {
+    const sent = settings;
+    const patch = settingsPatch(savedSettings, sent);
+    if (Object.keys(patch).length === 0) {
+      flashToast("Nothing has changed since the last save");
+      return;
+    }
     setSavingSettings(true);
     try {
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(nextSettings),
+        body: JSON.stringify(patch),
       });
       if (!res.ok) {
-        flashToast("Could not save settings");
+        flashToast(await whyItFailed(res, "Your changes were not saved. They are still on screen."), true);
         return;
       }
-      const data = await res.json();
-      if (data.settings) setSettings(data.settings);
-      flashToast("Store settings saved live");
+      const fresh: AdminSettings = (await res.json()).settings;
+      // Anything typed while this was saving is newer, and stays.
+      setSettings((now) => rebaseSettings(fresh, sent, now));
+      setSavedSettings(fresh);
+      flashToast("Saved. The shop is using the new settings now.");
+    } catch {
+      flashToast(`${NO_CONNECTION} Your changes are still on screen.`, true);
     } finally {
       setSavingSettings(false);
     }
   };
 
-  const handleExportCsv = () => {
-    const header = [
-      "Reference",
-      "Date",
-      "Status",
-      "Deposit Status",
-      "Customer",
-      "Email",
-      "Phone",
-      "Clinic",
-      "Fulfillment",
-      "Total",
-      "Deposit",
-      "Balance Due",
-      "Items",
-      "Files",
-      "Tracking",
-    ];
-    const rows = orders.map((o) => [
-      o.reference,
-      o.receivedAt,
-      statusLabel(o.status),
-      depositStatusLabel(o.depositStatus),
-      o.customerName,
-      o.email,
-      o.phone,
-      o.clinic,
-      o.fulfillment === "pickup" ? "Schaumburg Pickup" : `${o.address}, ${o.city} ${o.state} ${o.zip}`,
-      o.total,
-      o.depositAmount,
-      o.balanceDue,
-      o.items.map((i) => `${i.quantity}x ${i.productName}`).join(" | "),
-      o.files.map((f) => f.name).join(" | "),
-      o.trackingNumber,
-    ]);
-    const csv = [header, ...rows]
-      .map((r) => r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `lasting-paws-orders-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    flashToast("Exported orders CSV");
-  };
+  // Closing the tab would lose these. Order notes are kept by the tab itself.
+  useEffect(() => {
+    if (!settingsDirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [settingsDirty]);
 
   // KPI metrics
-  const kpis = useMemo(() => {
-    const active = orders.filter((o) => o.status !== "cancelled");
-    const allFiles = orders.flatMap((o) => o.files);
-    return {
-      totalOrders: orders.length,
-      openQueue: active.filter((o) => o.status !== "completed" && o.status !== "shipped").length,
-      totalRevenue: active.reduce((s, o) => s + o.total, 0),
-      totalDeposits: active.reduce((s, o) => s + o.depositAmount, 0),
-      totalBalances: active.reduce(
-        (s, o) => s + (o.depositStatus === "paid_in_full" ? 0 : o.balanceDue),
-        0,
-      ),
-      totalFiles: allFiles.length,
-      totalBytes: allFiles.reduce((s, f) => s + f.sizeBytes, 0),
-    };
-  }, [orders]);
+  const kpis = useMemo(
+    () => ({
+      openQueue: orders.filter((o) => !["completed", "shipped", "cancelled"].includes(o.status)).length,
+      stillToCollect: orders.reduce((sum, o) => sum + amountOwed(o), 0),
+    }),
+    [orders],
+  );
 
   /**
    * The queues the day is actually worked in.
@@ -717,7 +871,7 @@ export function AdminDashboardClient({
    * which meant the shape of the day — how much is waiting on a proof, how much
    * is cut and waiting to go out — was invisible until you opened the menu and
    * picked one. A worklist should answer "what do I do next" on sight, so the
-   * stages are grouped into the four things that are actually done differently,
+   * stages are grouped into the things that are actually done differently,
    * each carrying its count, and the counts are visible without clicking.
    */
   type OrderQueue = { id: string; label: string; match: (o: AdminOrderRecord) => boolean };
@@ -725,9 +879,14 @@ export function AdminDashboardClient({
     () => [
       { id: "all", label: "All", match: () => true },
       {
+        id: "awaiting_payment",
+        label: "Awaiting payment",
+        match: (o) => o.status === "new",
+      },
+      {
         id: "needs_proof",
         label: "Needs a proof",
-        match: (o) => o.status === "new" || o.status === "deposit_paid",
+        match: (o) => o.status === "deposit_paid",
       },
       {
         id: "waiting",
@@ -748,7 +907,7 @@ export function AdminDashboardClient({
         id: "done",
         label: "Done",
         match: (o) =>
-          o.status === "shipped" || o.status === "completed" || Boolean(o.cancellation),
+          o.status === "shipped" || o.status === "completed" || o.status === "cancelled",
       },
     ],
     [],
@@ -793,13 +952,7 @@ export function AdminDashboardClient({
    * tracking number would auto-mark the order shipped), the screen now says so:
    * the bar appears when there is something to save and not before.
    */
-  const orderDirty = useMemo(() => {
-    if (!selectedOrder) return false;
-    return (
-      draftTracking.trim() !== (selectedOrder.trackingNumber ?? "").trim() ||
-      draftNotes.trim() !== (selectedOrder.adminNotes ?? "").trim()
-    );
-  }, [selectedOrder, draftTracking, draftNotes]);
+  const orderDirty = trackingEdited || notesEdited;
 
   const allFiles = useMemo(() => orders.flatMap((o) => o.files), [orders]);
 
@@ -869,22 +1022,21 @@ export function AdminDashboardClient({
             <span className={`lp-admin-live-pill${settings.acceptingOrders ? "" : " is-paused"}`}>
               {settings.acceptingOrders ? "Accepting Orders" : "Orders Paused"}
             </span>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={handleCreateSampleOrder}
-              disabled={refreshing}
-            >
-              + Sample Order w/ Photos
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={handleExportCsv}
-              disabled={orders.length === 0}
-            >
-              Export CSV
-            </button>
+            {DEVELOPMENT && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={handleCreateSampleOrder}
+                disabled={refreshing}
+              >
+                + Sample Order w/ Photos
+              </button>
+            )}
+            {orders.length > 0 && (
+              <a className="btn btn-sm btn-ghost" href="/api/admin/export?kind=orders" download>
+                Export CSV
+              </a>
+            )}
             <button
               type="button"
               className="btn btn-sm btn-primary"
@@ -897,8 +1049,11 @@ export function AdminDashboardClient({
         </div>
 
         {toast && (
-          <div className="lp-admin-toast" role="status">
-            {toast}
+          <div
+            className={`lp-admin-toast${toast.error ? " is-error" : ""}`}
+            role={toast.error ? "alert" : "status"}
+          >
+            {toast.text}
           </div>
         )}
 
@@ -911,9 +1066,9 @@ export function AdminDashboardClient({
             number. The figure worth having is the one that prompts a phone
             call: money still owed. Counts of what needs doing live on the queue
             itself, where the work is. */}
-        {kpis.totalBalances > 0 && (
+        {kpis.stillToCollect > 0 && (
           <p className="lp-admin-collect">
-            <strong>${kpis.totalBalances}</strong> still to collect
+            <strong>{money(kpis.stillToCollect)}</strong> still to collect
             {kpis.openQueue > 0 && ` · ${kpis.openQueue} order${kpis.openQueue === 1 ? "" : "s"} in the queue`}
           </p>
         )}
@@ -1001,7 +1156,7 @@ export function AdminDashboardClient({
                         <button
                           type="button"
                           className="lp-morr-ref"
-                          onClick={() => setSelectedFolder(o.folder)}
+                          onClick={() => selectOrder(o)}
                         >
                           {o.reference}
                         </button>{" "}
@@ -1020,6 +1175,17 @@ export function AdminDashboardClient({
                 </div>
               );
             })()}
+            {photosDue.length > 0 && (
+              <p className="lp-admin-photos-due">
+                {photosDue.length === 1
+                  ? "1 finished order still holds a customer's photos"
+                  : `${photosDue.length} finished orders still hold customers' photos`}{" "}
+                past {FILE_RETENTION_DAYS} days.{" "}
+                <button type="button" onClick={() => setTab("tools")}>
+                  Review and delete them
+                </button>
+              </p>
+            )}
             {/* LEFT: Order List */}
             <div className="lp-admin-panel">
               <div className="lp-admin-filter-row">
@@ -1052,14 +1218,23 @@ export function AdminDashboardClient({
 
               {filteredOrders.length === 0 ? (
                 <div className="lp-admin-empty">
-                  <p>No matching orders found in `.orders/`.</p>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={handleCreateSampleOrder}
-                  >
-                    Create sample order with photos
-                  </button>
+                  <p>
+                    {orders.length === 0
+                      ? "No orders yet. New ones appear here as soon as they are placed."
+                      : "No orders match this search and queue."}
+                  </p>
+                  {orders.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        setOrderSearch("");
+                        setStatusFilter("all");
+                      }}
+                    >
+                      Show every order
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="lp-admin-order-list">
@@ -1091,7 +1266,7 @@ export function AdminDashboardClient({
                         </div>
                         <div className="lp-admin-order-row-mid">
                           <span>{ord.customerName}</span>
-                          <strong className="lp-admin-price">${ord.total}</strong>
+                          <strong className="lp-admin-price">{money(ord.total)}</strong>
                         </div>
                         <div className="lp-admin-order-row-meta">
                           <span>
@@ -1100,7 +1275,7 @@ export function AdminDashboardClient({
                             {petSummary ? ` · ${petSummary}` : ""}
                           </span>
                           <span>
-                            Deposit ${ord.depositAmount} &middot;{" "}
+                            Deposit {money(ord.depositAmount)} &middot;{" "}
                             {ord.files.length} {ord.files.length === 1 ? "file" : "files"}
                           </span>
                         </div>
@@ -1145,15 +1320,15 @@ export function AdminDashboardClient({
                     <div className="lp-admin-inspector-totals">
                       <div>
                         <span>Order Total</span>
-                        <strong>${selectedOrder.total}</strong>
+                        <strong>{money(selectedOrder.total)}</strong>
                       </div>
                       <div>
                         <span>Deposit ({selectedOrder.depositPercent}%)</span>
-                        <strong className="accent-gold">${selectedOrder.depositAmount}</strong>
+                        <strong className="accent-gold">{money(selectedOrder.depositAmount)}</strong>
                       </div>
                       <div>
                         <span>Balance Due</span>
-                        <strong>${selectedOrder.balanceDue}</strong>
+                        <strong>{money(selectedOrder.balanceDue)}</strong>
                       </div>
                     </div>
                   </div>
@@ -1172,15 +1347,10 @@ export function AdminDashboardClient({
                       deliveryStage,
                       { value: "completed", label: "Completed" },
                     ];
-                    const normalizedDraft: OrderWorkflowStatus =
-                      draftStatus === "new" ? "deposit_paid" : draftStatus;
-                    const activeIdx = pipeline.findIndex((p) => p.value === normalizedDraft);
+                    const stage = selectedOrder.status;
+                    const activeIdx = pipeline.findIndex((p) => p.value === stage);
                     const nextStage =
-                      normalizedDraft !== "cancelled" &&
-                      activeIdx >= 0 &&
-                      activeIdx < pipeline.length - 1
-                        ? pipeline[activeIdx + 1]
-                        : null;
+                      activeIdx >= 0 && activeIdx < pipeline.length - 1 ? pipeline[activeIdx + 1] : null;
 
                     return (
                       <div className="lp-admin-pipeline-box">
@@ -1189,11 +1359,31 @@ export function AdminDashboardClient({
                             <span className="lp-admin-pipeline-label">
                               Order Workflow Stage{" "}
                               <small>
-                                ({manualWorkflowMode ? "manual override unlocked" : "auto-advances on proof upload, approval & tracking"})
+                                (
+                                {stage === "new"
+                                  ? "waiting for the first payment"
+                                  : stage === "cancelled"
+                                    ? "cancelled"
+                                    : manualWorkflowMode
+                                      ? "manual override unlocked"
+                                      : "auto-advances on proof upload, approval & tracking"}
+                                )
                               </small>
                             </span>
                           </div>
                           <div className="lp-admin-pipeline-actions">
+                            {stage === "new" && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary"
+                                disabled={savingOrder}
+                                onClick={markFirstPayment}
+                              >
+                                {selectedOrder.paymentPlan === "full"
+                                  ? "Mark Payment Received"
+                                  : "Mark Deposit Received"}
+                              </button>
+                            )}
                             {nextStage && (
                               <button
                                 type="button"
@@ -1262,20 +1452,24 @@ export function AdminDashboardClient({
                                       role="menuitem"
                                       disabled={savingOrder}
                                       onClick={() => {
-                                        if (normalizedDraft === "cancelled") {
-                                          handleQuickStatus("deposit_paid");
+                                        if (stage === "cancelled") {
+                                          // Goes on to "deposit paid" by itself if the money is still here.
+                                          persistOrderPatch(
+                                            { status: "new" },
+                                            `${selectedOrder.reference} reopened`,
+                                          );
                                         } else {
-                                          setCancelOpen(true);
+                                          openCancellation(selectedOrder);
                                         }
                                         setMoreOpen(false);
                                       }}
                                     >
-                                      {normalizedDraft === "cancelled"
+                                      {stage === "cancelled"
                                         ? "Reopen this order"
                                         : "Cancel & refund…"}
                                       <small>
-                                        {normalizedDraft === "cancelled"
-                                          ? "Puts it back in the queue at deposit paid"
+                                        {stage === "cancelled"
+                                          ? "Puts it back in the queue where its payment stands"
                                           : "Records the refund, the reason and what you kept"}
                                       </small>
                                     </button>
@@ -1288,8 +1482,8 @@ export function AdminDashboardClient({
 
                         <div className="lp-admin-stepper" role="radiogroup" aria-label="Order workflow status">
                           {pipeline.map((step, idx) => {
-                            const isCurrent = normalizedDraft === step.value;
-                            const isDone = normalizedDraft !== "cancelled" && activeIdx > idx;
+                            const isCurrent = stage === step.value;
+                            const isDone = activeIdx > idx;
                             return (
                               <button
                                 key={step.value}
@@ -1338,22 +1532,35 @@ export function AdminDashboardClient({
                         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                           <span
                             className={`lp-admin-pay-pill is-active${
-                              draftDepositStatus === "refunded" ? " is-danger" : ""
+                              selectedOrder.depositStatus === "refunded" ? " is-danger" : ""
                             }`}
                             style={{ cursor: "default" }}
                           >
-                            {depositStatusLabel(draftDepositStatus)}
+                            {depositStatusLabel(selectedOrder.depositStatus)}
                           </span>
-                          {draftDepositStatus !== "paid_in_full" &&
-                            draftDepositStatus !== "refunded" &&
-                            draftDepositStatus !== "fee_retained" && (
+                          {(selectedOrder.depositStatus === "deposit_paid" ||
+                            selectedOrder.depositStatus === "balance_due") && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-ghost"
+                              disabled={savingOrder}
+                              onClick={() => handleQuickDepositStatus("paid_in_full")}
+                            >
+                              Mark Balance Paid
+                            </button>
+                          )}
+                          {selectedOrder.depositStatus === "deposit_pending" &&
+                            selectedOrder.status !== "new" &&
+                            selectedOrder.status !== "cancelled" && (
                               <button
                                 type="button"
                                 className="btn btn-sm btn-ghost"
                                 disabled={savingOrder}
-                                onClick={() => handleQuickDepositStatus("paid_in_full")}
+                                onClick={markFirstPayment}
                               >
-                                Mark Balance Paid
+                                {selectedOrder.paymentPlan === "full"
+                                  ? "Mark Payment Received"
+                                  : "Mark Deposit Received"}
                               </button>
                             )}
                         </div>
@@ -1371,10 +1578,10 @@ export function AdminDashboardClient({
                             key={s.value}
                             type="button"
                             role="radio"
-                            aria-checked={draftDepositStatus === s.value}
+                            aria-checked={selectedOrder.depositStatus === s.value}
                             disabled={savingOrder}
                             className={`lp-admin-pay-pill${
-                              draftDepositStatus === s.value ? " is-active" : ""
+                              selectedOrder.depositStatus === s.value ? " is-active" : ""
                             }${s.value === "refunded" ? " is-danger" : ""}`}
                             onClick={() => handleQuickDepositStatus(s.value)}
                           >
@@ -1393,15 +1600,6 @@ export function AdminDashboardClient({
                         type="text"
                         value={draftTracking}
                         onChange={(e) => setDraftTracking(e.target.value)}
-                        onBlur={() => {
-                          if (
-                            selectedOrder &&
-                            draftTracking.trim() &&
-                            draftTracking.trim() !== (selectedOrder.trackingNumber ?? "").trim()
-                          ) {
-                            handleSaveOrder();
-                          }
-                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
@@ -1412,15 +1610,67 @@ export function AdminDashboardClient({
                       />
                     </label>
                     <label className="lp-field">
-                      <span>Internal Workshop Notes</span>
-                      <input
-                        type="text"
+                      <span>Internal Workshop Notes (never shown to the customer)</span>
+                      <textarea
+                        rows={2}
                         value={draftNotes}
                         onChange={(e) => setDraftNotes(e.target.value)}
                         placeholder="Clay disc size, wood grain, proof notes..."
                       />
                     </label>
                   </div>
+
+                  {/* Unsaved changes say so, next to the boxes they were typed in. */}
+                  {orderDirty && (
+                    <div className="lp-admin-savebar" role="status">
+                      <span>
+                        {savingWillShip
+                          ? "Saving this tracking number marks the order as shipped."
+                          : `Unsaved ${trackingEdited && notesEdited ? "tracking and notes" : trackingEdited ? "tracking" : "notes"}`}
+                      </span>
+                      <div>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={() => editDraft(selectedOrder.folder, null)}
+                        >
+                          Discard
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={handleSaveOrder}
+                          disabled={savingOrder}
+                        >
+                          {savingOrder ? "Saving…" : savingWillShip ? "Save & Mark Shipped" : "Save"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedOrder.changeRequests.length > 0 && (
+                    <div className="lp-admin-callout is-urgent">
+                      <h3>The customer asked for a change</h3>
+                      {selectedOrder.changeRequests.map((c) => (
+                        <blockquote key={c.at}>
+                          {c.message}
+                          <cite>{formatDate(c.at)}</cite>
+                        </blockquote>
+                      ))}
+                    </div>
+                  )}
+
+                  {selectedOrder.proofApproval && (
+                    <div className="lp-admin-callout">
+                      <h3>Proof approved by the customer</h3>
+                      <p>
+                        {formatDate(selectedOrder.proofApproval.at)}
+                        {selectedOrder.proofApproval.files.length > 0 &&
+                          `, looking at ${selectedOrder.proofApproval.files.join(", ")}`}
+                        .
+                      </p>
+                    </div>
+                  )}
 
                   {selectedOrder.cancellation ? (
                     <div className="lp-cancel-record">
@@ -1489,38 +1739,29 @@ export function AdminDashboardClient({
                         </label>
                         <label>
                           <span>Refund $</span>
-                          <input
-                            type="number"
+                          <NumberField
                             min={0}
                             step="0.01"
                             value={cancelDraft.refundAmount}
-                            onChange={(e) =>
-                              setCancelDraft({ ...cancelDraft, refundAmount: Number(e.target.value) })
-                            }
+                            onValue={(n) => setCancelDraft({ ...cancelDraft, refundAmount: n ?? 0 })}
                           />
                         </label>
                         <label>
                           <span>Fee kept $</span>
-                          <input
-                            type="number"
+                          <NumberField
                             min={0}
                             step="0.01"
                             value={cancelDraft.feeRetained}
-                            onChange={(e) =>
-                              setCancelDraft({ ...cancelDraft, feeRetained: Number(e.target.value) })
-                            }
+                            onValue={(n) => setCancelDraft({ ...cancelDraft, feeRetained: n ?? 0 })}
                           />
                         </label>
                         <label>
                           <span>Tax refunded $</span>
-                          <input
-                            type="number"
+                          <NumberField
                             min={0}
                             step="0.01"
                             value={cancelDraft.taxRefunded}
-                            onChange={(e) =>
-                              setCancelDraft({ ...cancelDraft, taxRefunded: Number(e.target.value) })
-                            }
+                            onValue={(n) => setCancelDraft({ ...cancelDraft, taxRefunded: n ?? 0 })}
                           />
                         </label>
                         <label>
@@ -1542,6 +1783,19 @@ export function AdminDashboardClient({
                           />
                         </label>
                       </div>
+                      {(() => {
+                        const received = amountReceived(selectedOrder);
+                        const accounted = cancelDraft.refundAmount + cancelDraft.feeRetained;
+                        return (
+                          <p className="lp-admin-sub">
+                            {received === 0
+                              ? "No payment is marked as received on this order, so there is nothing to refund."
+                              : `${money(received)} is marked as received. The refund and the fee you keep should add up to that${
+                                  Math.abs(accounted - received) < 0.005 ? "." : `, and come to ${money(accounted)} so far.`
+                                }`}
+                          </p>
+                        );
+                      })()}
                       <p className="lp-admin-sub lp-morr-fine">
                         A retained cancellation fee is not taxable gross receipts, and the sales
                         tax on it should go back to the customer in full (86 Ill. Adm. Code
@@ -1609,7 +1863,7 @@ export function AdminDashboardClient({
                         <p className="lp-admin-sub lp-morr-fine">
                           A delay of 30 days or less: silence counts as consent. Longer than 30
                           days, or indefinite: the order cancels unless they agree. Send the
-                          notice from the Transactional Emails tab, then record it here.
+                          notice from Settings, Customer emails, then record it here.
                         </p>
                       </div>
                     );
@@ -1624,6 +1878,13 @@ export function AdminDashboardClient({
                     >
                       Email Customer
                     </a>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => copyCustomerLink(selectedOrder)}
+                    >
+                      Copy Customer&rsquo;s Order Link
+                    </button>
                   </div>
 
                   {/* Customer & Delivery Details */}
@@ -1657,6 +1918,41 @@ export function AdminDashboardClient({
                         <span>Referring Clinic</span>
                         <strong>{selectedOrder.clinic || "None"}</strong>
                       </div>
+                      <div>
+                        <span>How The Total Adds Up</span>
+                        <strong>
+                          {[
+                            `Items ${money(selectedOrder.subtotal)}`,
+                            selectedOrder.discountAmount > 0 &&
+                              `${selectedOrder.discountLabel || "discount"} −${money(selectedOrder.discountAmount)}`,
+                            `shipping ${selectedOrder.shippingCost > 0 ? money(selectedOrder.shippingCost) : "free"}`,
+                            selectedOrder.taxAmount !== undefined &&
+                              `sales tax ${money(selectedOrder.taxAmount)}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </strong>
+                      </div>
+                      {selectedOrder.isGift && (
+                        <div>
+                          <span>Gift{selectedOrder.giftRecipient ? ` For ${selectedOrder.giftRecipient}` : ""}</span>
+                          <strong>
+                            {selectedOrder.giftNote ? `“${selectedOrder.giftNote}”` : "No card message"}
+                          </strong>
+                        </div>
+                      )}
+                      {selectedOrder.have.length > 0 && (
+                        <div>
+                          <span>What They Have</span>
+                          <strong>{selectedOrder.have.join(", ")}</strong>
+                        </div>
+                      )}
+                      {selectedOrder.customerNotes && (
+                        <div className="is-wide">
+                          <span>Customer&rsquo;s Notes</span>
+                          <strong>{selectedOrder.customerNotes}</strong>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1665,7 +1961,12 @@ export function AdminDashboardClient({
                     <h3>Purchased Items &amp; Engraving ({selectedOrder.items.length})</h3>
                     <div className="lp-admin-items-stack">
                       {selectedOrder.items.map(withBoard).map((item, idx) => (
-                        <div key={item.lineId || idx} className="lp-admin-item-card">
+                        <div
+                          // The order is part of the key, so an editor or a proof
+                          // checklist never carries over to another customer's piece.
+                          key={`${selectedOrder.folder}:${item.lineId || idx}`}
+                          className="lp-admin-item-card"
+                        >
                           {/* The catalogue photograph is a picture of a different
                               plaque with another pet's name on it. The bench needs
                               to see the piece this customer actually built - which
@@ -1698,7 +1999,7 @@ export function AdminDashboardClient({
                                 {item.productName} &times; {item.quantity}
                               </strong>
                               <strong className="accent-gold">
-                                ${item.unitPrice * item.quantity}
+                                {money(item.unitPrice * item.quantity)}
                               </strong>
                             </div>
                             {item.variantLabel && (
@@ -1778,7 +2079,7 @@ export function AdminDashboardClient({
                             )}
                             {item.addons && item.addons.length > 0 && (
                               <div className="lp-admin-item-addons">
-                                {item.addons.map((a) => `+ ${a.label} ($${a.price})`).join(" · ")}
+                                {item.addons.map((a) => `+ ${a.label} (${money(a.price)})`).join(" · ")}
                               </div>
                             )}
                           </div>
@@ -1846,8 +2147,7 @@ export function AdminDashboardClient({
 
                     {selectedOrder.files.length === 0 ? (
                       <p className="lp-admin-sub" style={{ marginTop: 12 }}>
-                        No files attached to this order yet. Customers can upload during checkout or
-                        you can drop proof files above.
+                        No files on this order. Add a proof above, or ask the customer for a photo.
                       </p>
                     ) : (
                       <div className="lp-admin-files-grid" style={{ marginTop: 14 }}>
@@ -1859,7 +2159,7 @@ export function AdminDashboardClient({
                               onClick={() => setLightboxFile(file)}
                               title={`Inspect ${file.name}`}
                             >
-                              {file.isImage ? (
+                              {file.isImage && !file.name.match(/\.hei[cf]$/i) ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img decoding="async" loading="lazy" src={file.url} alt={file.name} />
                               ) : (
@@ -1867,13 +2167,14 @@ export function AdminDashboardClient({
                                   {file.isPdf ? "PDF" : "FILE"}
                                 </span>
                               )}
-                              <span className="lp-admin-file-status">Uploaded</span>
+                              <span className="lp-admin-file-status">
+                                {sentByCustomer(selectedOrder, file) ? "From customer" : "Workshop"}
+                              </span>
                             </button>
                             <div className="lp-admin-file-body">
                               <strong title={file.name}>{file.name}</strong>
                               <small>
-                                {formatBytes(file.sizeBytes)} &middot;{" "}
-                                <span className="lp-admin-uploaded-text">Uploaded</span>
+                                {formatBytes(file.sizeBytes)} &middot; {formatDate(file.modifiedAt)}
                               </small>
                               <div className="lp-admin-file-actions">
                                 <button
@@ -1899,37 +2200,6 @@ export function AdminDashboardClient({
                       </div>
                     )}
                   </div>
-
-                  {/* Unsaved changes say so, where you can act on them.
-
-                      Replaces a permanent "Save Tracking & Notes" button that
-                      looked the same whether or not there was anything to save,
-                      and sat in a row three screens below the fields it saved. */}
-                  {orderDirty && (
-                    <div className="lp-admin-savebar" role="status">
-                      <span>Unsaved changes to tracking and notes</span>
-                      <div>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-ghost"
-                          onClick={() => {
-                            setDraftTracking(selectedOrder.trackingNumber ?? "");
-                            setDraftNotes(selectedOrder.adminNotes ?? "");
-                          }}
-                        >
-                          Discard
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-primary"
-                          onClick={handleSaveOrder}
-                          disabled={savingOrder}
-                        >
-                          {savingOrder ? "Saving…" : "Save"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Danger zone.
 
@@ -2030,10 +2300,10 @@ export function AdminDashboardClient({
 
             {filteredFiles.length === 0 ? (
               <div className="lp-admin-empty">
-                <p>No customer files stored yet across `.orders/`.</p>
-                <p className="lp-admin-sub">
-                  Upload photos during checkout at /checkout, drop proofs inside any order, or click{" "}
-                  <strong>+ Sample Order w/ Photos</strong> above to test immediately.
+                <p>
+                  {allFiles.length === 0
+                    ? "No photos or proofs yet. They appear here as customers send them."
+                    : "No files match this search."}
                 </p>
               </div>
             ) : (
@@ -2045,13 +2315,12 @@ export function AdminDashboardClient({
                       className="lp-admin-file-preview"
                       onClick={() => setLightboxFile(file)}
                     >
-                      {file.isImage ? (
+                      {file.isImage && !file.name.match(/\.hei[cf]$/i) ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img decoding="async" loading="lazy" src={file.url} alt={file.name} />
                       ) : (
                         <span className="lp-admin-file-pdf">{file.isPdf ? "PDF" : "FILE"}</span>
                       )}
-                      <span className="lp-admin-file-status">Uploaded</span>
                     </button>
                     <div className="lp-admin-file-body">
                       <strong title={file.name}>{file.name}</strong>
@@ -2060,9 +2329,7 @@ export function AdminDashboardClient({
                         {file.petNames.length > 0 ? ` (${file.petNames.join(", ")})` : ""}
                       </small>
                       <small>
-                        {formatBytes(file.sizeBytes)} &middot;{" "}
-                        <span className="lp-admin-uploaded-text">Uploaded</span> &middot;{" "}
-                        {formatDate(file.modifiedAt)}
+                        {formatBytes(file.sizeBytes)} &middot; {formatDate(file.modifiedAt)}
                       </small>
                       <div className="lp-admin-file-actions">
                         <button type="button" onClick={() => setLightboxFile(file)}>
@@ -2190,7 +2457,7 @@ export function AdminDashboardClient({
             <div className="lp-admin-panel">
               <h2>Deposit &amp; Payment Rules</h2>
               <p className="lp-admin-sub" style={{ marginBottom: 16 }}>
-                Changes saved here apply live to Checkout and `/api/order`.
+                These apply to the shop, the bag and checkout as soon as they are saved.
               </p>
 
               <label className="lp-admin-toggle-row">
@@ -2245,17 +2512,13 @@ export function AdminDashboardClient({
                   <span>Collar strap thickness</span>
                   <strong className="accent-gold">{settings.strapThicknessMm} mm</strong>
                 </div>
-                <input
-                  type="number"
+                <NumberField
                   min={1}
                   max={12}
-                  step={0.5}
+                  step={0.1}
                   value={settings.strapThicknessMm}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      strapThicknessMm: Number(e.target.value) || s.strapThicknessMm,
-                    }))
+                  onValue={(n) =>
+                    setSettings((s) => ({ ...s, strapThicknessMm: n ?? s.strapThicknessMm }))
                   }
                   className="lp-admin-num"
                 />
@@ -2274,11 +2537,11 @@ export function AdminDashboardClient({
                 </div>
                 <div className="lp-deposit-ledger-row is-highlight">
                   <span>Deposit due at checkout</span>
-                  <strong>${previewDepositSample.amountDueToday}</strong>
+                  <strong>{money(previewDepositSample.amountDueToday)}</strong>
                 </div>
                 <div className="lp-deposit-ledger-row is-muted">
                   <span>Balance due after proof approval</span>
-                  <strong>${previewDepositSample.balanceDue}</strong>
+                  <strong>{money(previewDepositSample.balanceDue)}</strong>
                 </div>
               </div>
             </div>
@@ -2289,46 +2552,28 @@ export function AdminDashboardClient({
               <div className="lp-pdp-pers-grid" style={{ marginTop: 12 }}>
                 <label className="lp-field">
                   <span>Free Shipping Threshold ($)</span>
-                  <input
-                    type="number"
+                  <NumberField
                     min={0}
                     value={settings.freeShippingThreshold}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        freeShippingThreshold: Number(e.target.value) || 0,
-                      }))
-                    }
+                    onValue={(n) => setSettings((s) => ({ ...s, freeShippingThreshold: n ?? 0 }))}
                   />
                 </label>
                 <label className="lp-field">
                   <span>USPS Priority Rate ($)</span>
-                  <input
-                    type="number"
+                  <NumberField
                     min={0}
                     value={settings.standardShippingCost}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        standardShippingCost: Number(e.target.value) || 0,
-                      }))
-                    }
+                    onValue={(n) => setSettings((s) => ({ ...s, standardShippingCost: n ?? 0 }))}
                   />
                 </label>
               </div>
               <div className="lp-pdp-pers-grid" style={{ marginTop: 12 }}>
                 <label className="lp-field">
                   <span>USPS Priority Express ($)</span>
-                  <input
-                    type="number"
+                  <NumberField
                     min={0}
                     value={settings.expressShippingCost}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        expressShippingCost: Number(e.target.value) || 0,
-                      }))
-                    }
+                    onValue={(n) => setSettings((s) => ({ ...s, expressShippingCost: n ?? 0 }))}
                   />
                 </label>
                 <label className="lp-field">
@@ -2455,15 +2700,16 @@ export function AdminDashboardClient({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => handleSaveSettings(settings)}
-                  disabled={savingSettings}
+                  onClick={handleSaveSettings}
+                  disabled={savingSettings || !settingsDirty}
                 >
-                  {savingSettings ? "Saving Settings..." : "Save All Store Settings"}
+                  {savingSettings ? "Saving Settings..." : settingsDirty ? "Save Store Settings" : "All Saved"}
                 </button>
               </div>
               {settings.updatedAt && (
                 <p className="lp-admin-sub" style={{ marginTop: 10 }}>
-                  Last saved {formatDate(settings.updatedAt)} to `.admin/settings.json`
+                  {settingsDirty ? "You have changes that are not saved. " : ""}
+                  Last saved {formatDate(settings.updatedAt)}
                 </p>
               )}
             </div>
@@ -2479,7 +2725,7 @@ export function AdminDashboardClient({
               <input
                 type="search"
                 className="lp-admin-input"
-                placeholder="Search 33 products by name, wood, or category..."
+                placeholder={`Search ${CATALOG_PRODUCTS.length} products by name, wood, or category...`}
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
               />
@@ -2490,20 +2736,19 @@ export function AdminDashboardClient({
                 aria-label="Filter category"
               >
                 <option value="all">All categories</option>
-                <option value="fur">Fur &amp; Keepsake Boxes</option>
-                <option value="paw">Paw Prints</option>
-                <option value="home">Home &amp; Collar Display</option>
-                <option value="gift">Ornaments &amp; Keychains</option>
-                <option value="photo">Photo Portraits</option>
-                <option value="garden">Garden &amp; Outdoor</option>
+                {CATALOG_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {CATEGORY_LABELS[c] ?? c}
+                  </option>
+                ))}
               </select>
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                onClick={() => handleSaveSettings(settings)}
-                disabled={savingSettings}
+                onClick={handleSaveSettings}
+                disabled={savingSettings || !settingsDirty}
               >
-                {savingSettings ? "Saving..." : "Save Catalog Changes"}
+                {savingSettings ? "Saving..." : settingsDirty ? "Save Catalog Changes" : "All Saved"}
               </button>
             </div>
 
@@ -2577,20 +2822,23 @@ export function AdminDashboardClient({
                     </div>
                     <label className="lp-admin-inline-field">
                       <span>Base $</span>
-                      <input
-                        type="number"
+                      <NumberField
                         min={1}
-                        value={effectivePrice}
-                        onChange={(e) =>
+                        step="0.01"
+                        allowEmpty
+                        value={ov.priceOverride}
+                        placeholder={String(prod.basePrice)}
+                        title={`Leave empty for the catalogue price, $${prod.basePrice}`}
+                        onValue={(n) =>
                           updateProductOverride(prod.slug, {
-                            priceOverride: Number(e.target.value) || prod.basePrice,
+                            priceOverride: n === prod.basePrice ? undefined : n,
                           })
                         }
                       />
                     </label>
                     <div className="lp-admin-dep-col">
                       <span>Deposit</span>
-                      <strong className="accent-gold">${dep.depositAmount}</strong>
+                      <strong className="accent-gold">{money(dep.depositAmount)}</strong>
                     </div>
                     <button
                       type="button"
@@ -3024,34 +3272,6 @@ export function AdminDashboardClient({
           </div>
         )}
 
-        {tab === "wrapping-paper" && (
-          <div className="lp-admin-panel">
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "baseline",
-                justifyContent: "space-between",
-                gap: 12,
-                marginBottom: 16,
-              }}
-            >
-              <div>
-                <h2 style={{ margin: 0 }}>Print-Ready Wrapping Paper (16 Designs)</h2>
-                <p className="lp-admin-sub" style={{ marginTop: 6 }}>
-                  Matched to Lasting Paws&rsquo; memorial packaging palette — filter by animal
-                  (Dogs, Cats, Horses/Birds/Small Pets, or Universal), choose your print sheet size,
-                  and export press-ready tiled PNGs or print direct sheets.
-                </p>
-              </div>
-              <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
-                Open Full-Page Studio
-              </PawLink>
-            </div>
-            <AdminWrappingPaperClient />
-          </div>
-        )}
-
         {tab === "tools" && (
           <div className="lp-admin-settings-grid">
             <div className="lp-admin-panel">
@@ -3076,45 +3296,46 @@ export function AdminDashboardClient({
                 <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
                   Wrapping Paper (16)
                 </PawLink>
-                <PawLink href="/admin/wrapping-paper" className="btn btn-sm btn-ghost">
-                  Wrapping Paper (16)
-                </PawLink>
               </div>
-              <p className="lp-admin-sub" style={{ marginBottom: 14 }}>
-                Current session:{" "}
-                <strong style={{ color: "var(--on-bg)" }}>
-                  {session?.customer
-                    ? `${session.customer.name || "Customer"} (${session.customer.email})`
-                    : "Signed out"}
-                </strong>
-              </p>
-              <div className="lp-admin-action-bar" style={{ marginTop: 0 }}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => {
-                    signIn();
-                    flashToast("God Mode enabled — signed into sample profile");
-                  }}
-                >
-                  Enable God Mode Profile
-                </button>
-                <PawLink href="/account" className="btn btn-sm btn-ghost">
-                  Open /account
-                </PawLink>
-                {session && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => {
-                      signOut();
-                      flashToast("Signed out");
-                    }}
-                  >
-                    Sign Out
-                  </button>
-                )}
-              </div>
+              {DEVELOPMENT && (
+                <>
+                  <p className="lp-admin-sub" style={{ marginBottom: 14 }}>
+                    Current session:{" "}
+                    <strong style={{ color: "var(--on-bg)" }}>
+                      {session?.customer
+                        ? `${session.customer.name || "Customer"} (${session.customer.email})`
+                        : "Signed out"}
+                    </strong>
+                  </p>
+                  <div className="lp-admin-action-bar" style={{ marginTop: 0 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        signIn();
+                        flashToast("God Mode enabled — signed into sample profile");
+                      }}
+                    >
+                      Enable God Mode Profile
+                    </button>
+                    <PawLink href="/account" className="btn btn-sm btn-ghost">
+                      Open /account
+                    </PawLink>
+                    {session && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => {
+                          signOut();
+                          flashToast("Signed out");
+                        }}
+                      >
+                        Sign Out
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
 
               <h3 style={{ marginTop: 24, marginBottom: 8 }}>Shopping Bag Utilities</h3>
               <p className="lp-admin-sub" style={{ marginBottom: 12 }}>
@@ -3132,7 +3353,7 @@ export function AdminDashboardClient({
                     flashToast("Cleared shopping bag");
                   }}
                 >
-                  Clear Local Bag
+                  Empty The Bag In This Browser
                 </button>
               </div>
             </div>
@@ -3157,6 +3378,40 @@ export function AdminDashboardClient({
                 </a>
               </div>
 
+              {photosDue.length > 0 && (
+                <div className="lp-admin-callout is-urgent" id="lp-admin-photos-due">
+                  <h3>
+                    Photos to delete ({photosDue.length} order{photosDue.length === 1 ? "" : "s"})
+                  </h3>
+                  <p>
+                    The privacy policy promises that customers&rsquo; photos are deleted{" "}
+                    {FILE_RETENTION_DAYS} days after an order is finished. Check first that no remake
+                    is pending, because a lost piece has to be made again from these files. The
+                    order and its payment record are kept.
+                  </p>
+                  <ul>
+                    {photosDue.map(({ order, state }) => (
+                      <li key={order.folder}>
+                        <span>
+                          <strong>{order.reference}</strong> {order.customerName} &mdash;{" "}
+                          {state.fileCount} file{state.fileCount === 1 ? "" : "s"},{" "}
+                          {Math.abs(state.daysUntilPurge ?? 0)} days late
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          disabled={purging !== null}
+                          onClick={() => handlePurge(order)}
+                        >
+                          {purging === order.folder ? "Deleting…" : "Delete Files"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {sysError && <p className="inv-error">{sysError}</p>}
               {sys && (
                 <>
                   <div className="inv-bar" style={{ marginTop: 0 }}>
@@ -3177,9 +3432,9 @@ export function AdminDashboardClient({
                       <strong>{(sys.storage.orderBytes / 1048576).toFixed(1)} MB</strong>
                     </div>
                     <div className="inv-stat">
-                      <span>Files due to purge</span>
-                      <strong className={sys.retention.purgeDue.length ? "inv-warn" : "inv-ok"}>
-                        {sys.retention.purgeDue.length}
+                      <span>Orders with photos to delete</span>
+                      <strong className={photosDue.length ? "inv-warn" : "inv-ok"}>
+                        {photosDue.length}
                       </strong>
                     </div>
                   </div>
@@ -3193,26 +3448,6 @@ export function AdminDashboardClient({
                     current is the single highest-value security habit here &mdash; both had
                     actively exploited holes in 2025.
                   </p>
-
-                  {sys.retention.purgeDue.length > 0 && (
-                    <div className="lp-tax-note" style={{ marginTop: 18 }}>
-                      <strong>Files past the {sys.retention.fileRetentionDays}-day window</strong>
-                      <p>
-                        These orders completed more than {sys.retention.fileRetentionDays} days
-                        ago and still hold customer uploads. Deleting them shrinks what a breach
-                        would expose &mdash; but check first that no remake is pending, because a
-                        lost piece has to be remade from the original files.
-                      </p>
-                      <ul style={{ margin: "10px 0 0", paddingLeft: 18 }}>
-                        {sys.retention.purgeDue.map((d) => (
-                          <li key={d.folder} className="lp-admin-sub">
-                            {d.reference} &mdash; {d.files} file{d.files === 1 ? "" : "s"}, overdue
-                            by {d.overdueBy} days
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
 
                   <h3 style={{ marginTop: 24, marginBottom: 8 }}>What is not automated yet</h3>
                   <p className="lp-admin-sub" style={{ maxWidth: "70ch" }}>
@@ -3234,9 +3469,9 @@ export function AdminDashboardClient({
                   { href: "/paw-transition", title: "Paw Swipe Studio", desc: "Tune page swipe timing, arc & shadow" },
                   { href: "/clinics", title: "Clinic Referral Cards", desc: "26 printable clay-paw clinic cards & vet pitch" },
                   { href: "/playbook", title: "Clinic Playbook", desc: "Outreach scripts & Schaumburg clinic workflow" },
-                  { href: "/ideas", title: "24 Laser Concepts", desc: "10W diode laser product lookbook & specs" },
+                  { href: "/ideas", title: "Laser Concepts", desc: "10W diode laser product lookbook & specs" },
                   { href: "/style-guide", title: "Design Style Guide", desc: "Colors, typography, buttons & cards" },
-                  { href: "/shop", title: "Live Storefront", desc: "Browse all 33 keepsakes as a customer" },
+                  { href: "/shop", title: "Live Storefront", desc: `Browse all ${CATALOG_PRODUCTS.length} keepsakes as a customer` },
                 ].map((link) => (
                   <PawLink key={link.href} href={link.href} className="lp-admin-quick-card">
                     <strong>{link.title}</strong>
@@ -3253,6 +3488,7 @@ export function AdminDashboardClient({
       {/* Full-Size File / Image Lightbox Modal */}
       {lightboxFile && (
         <div
+          ref={lightboxRef}
           className="lp-admin-lightbox"
           role="dialog"
           aria-modal="true"
@@ -3286,7 +3522,7 @@ export function AdminDashboardClient({
               </div>
             </div>
             <div className="lp-admin-lightbox-body">
-              {lightboxFile.isImage ? (
+              {lightboxFile.isImage && !lightboxFile.name.match(/\.hei[cf]$/i) ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img decoding="async" loading="lazy" src={lightboxFile.url} alt={lightboxFile.name} />
               ) : lightboxFile.isPdf ? (

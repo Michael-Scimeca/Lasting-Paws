@@ -17665,6 +17665,87 @@ h3,
   font-weight: 600;
 }
 
+.lp-admin-toast.is-error {
+  border-color: #E8927C;
+  position: sticky;
+  top: 84px;
+  z-index: 30;
+}
+
+.lp-admin-callout {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 6%, transparent);
+}
+
+.lp-admin-callout.is-urgent {
+  border-left-color: #E8927C;
+  background: color-mix(in srgb, #E8927C 9%, transparent);
+}
+
+.lp-admin-callout h3 {
+  margin: 0 0 6px;
+}
+
+.lp-admin-callout p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.lp-admin-callout blockquote {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+  white-space: pre-line;
+}
+
+.lp-admin-callout cite {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-style: normal;
+  color: var(--ink-soft);
+}
+
+.lp-admin-callout ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-admin-callout li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.lp-admin-photos-due {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid #E8927C;
+  font-size: 0.9rem;
+}
+
+.lp-admin-photos-due button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--yellow);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 .lp-admin-kpi-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -18231,6 +18312,15 @@ h3,
   background: var(--bg);
   border: 1px solid var(--line);
   padding: 10px 12px;
+}
+
+.lp-admin-kv-grid .is-wide {
+  grid-column: 1 / -1;
+}
+
+.lp-admin-kv-grid strong {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .lp-admin-kv-grid span {
@@ -19121,6 +19211,7 @@ h3,
 
 /* ---------- Mail Order Rule ---------- */
 .lp-morr-banner {
+  grid-column: 1 / -1;
   margin-bottom: 20px;
   padding: 16px 18px;
   background: color-mix(in srgb, #E8927C 10%, transparent);
@@ -21584,6 +21675,7 @@ select:not([multiple]) {
 
 .lp-cut-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
@@ -22216,6 +22308,7 @@ select:not([multiple]) {
 
 .lp-admin-buildsheet-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -22248,7 +22341,7 @@ select:not([multiple]) {
 
 .lp-admin-spec {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 2px 18px;
   margin: 0 0 8px;
 }
@@ -22267,6 +22360,8 @@ select:not([multiple]) {
 
 .lp-admin-spec dd {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #ece4d6;
   font-weight: 600;
 }
@@ -22832,6 +22927,7 @@ select:not([multiple]) {
   bottom: 12px;
   z-index: 30;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;

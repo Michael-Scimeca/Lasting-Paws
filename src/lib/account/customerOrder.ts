@@ -8,6 +8,7 @@ import {
 } from "@/lib/admin/store";
 import { isAdmin } from "@/lib/admin/auth";
 import { engravedWords } from "@/lib/engravedWords";
+import { sentByCustomer } from "@/lib/orderFiles";
 import type { Order, OrderStage, OrderUploadedFile } from "./types";
 
 /**
@@ -39,15 +40,6 @@ export async function openOrder(
 const PROOF_SENT = new Set<AdminOrderRecord["status"]>([
   "proof_sent", "approved", "engraving", "ready_pickup", "shipped", "completed",
 ]);
-
-/**
- * The customer's own photos, by the names saved with the order. Orders from
- * before names were kept go by time: what arrived with the order is theirs.
- */
-function sentByCustomer(record: AdminOrderRecord, file: AdminOrderFile): boolean {
-  if (record.customerFileNames.length > 0) return record.customerFileNames.includes(file.name);
-  return Math.abs(Date.parse(file.modifiedAt) - Date.parse(record.receivedAt)) < 5 * 60 * 1000;
-}
 
 /** Files this customer may open. The workshop's stay private until a proof
  *  has gone out, because until then they may be working copies. */

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NumberField } from "./NumberField";
 import {
   MATERIALS,
   PRODUCT_BOMS,
@@ -19,42 +20,75 @@ interface Stock {
 const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 
+type Counts = Pick<Stock, "onHand" | "usagePerDay">;
+const noCounts = (): Counts => ({ onHand: {}, usagePerDay: {} });
+const isEmpty = (c: Counts) =>
+  Object.keys(c.onHand).length === 0 && Object.keys(c.usagePerDay).length === 0;
+
+/** Quiet time after the last keystroke before the counts are saved. */
+const SAVE_AFTER_MS = 1200;
+
 export function InventoryClient() {
   const [stock, setStock] = useState<Stock | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [state, setState] = useState<"saved" | "waiting" | "saving" | "failed">("saved");
   const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
+  /* Only what was counted here is sent. Sending every number back put old
+   * counts over ones entered on another computer in the meantime. */
+  const changed = useRef<Counts>(noCounts());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     fetch("/api/inventory")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then(setStock)
-      .catch(() => setError("Couldn't load stock levels."));
+      .catch(() => setError("Couldn't load stock levels. Reload the page, or sign in again."));
   }, []);
 
-  const setField = (key: "onHand" | "usagePerDay", id: string, value: number) => {
-    setStock((s) => (s ? { ...s, [key]: { ...s[key], [id]: value } } : s));
-    setDirty(true);
-  };
-
   const save = useCallback(async () => {
-    if (!stock) return;
-    setSaving(true);
-    setError("");
+    clearTimeout(timer.current);
+    if (isEmpty(changed.current)) return;
+    const sending = changed.current;
+    changed.current = noCounts();
+    setState("saving");
     try {
       const res = await fetch("/api/inventory", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ onHand: stock.onHand, usagePerDay: stock.usagePerDay }),
+        body: JSON.stringify(sending),
+        // Lets the last counts arrive when the page is being left.
+        keepalive: true,
       });
-      if (!res.ok) throw new Error();
-      setStock(await res.json());
-      setDirty(false);
+      if (!res.ok) throw new Error(String(res.status));
+      setError("");
+      setState(isEmpty(changed.current) ? "saved" : "waiting");
     } catch {
-      setError("Couldn't save. Your numbers are still on screen — try again.");
+      changed.current = {
+        onHand: { ...sending.onHand, ...changed.current.onHand },
+        usagePerDay: { ...sending.usagePerDay, ...changed.current.usagePerDay },
+      };
+      setState("failed");
+      setError("Couldn't save. Your numbers are still on screen. Press Save counts to try again.");
     }
-    setSaving(false);
-  }, [stock]);
+  }, []);
+
+  // Counting a shelf means walking away from the screen, so nothing waits for
+  // a button: counts save themselves, and again on the way out of the page.
+  useEffect(() => {
+    const flush = () => void save();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [save]);
+
+  const setField = (key: "onHand" | "usagePerDay", id: string, value: number) => {
+    setStock((s) => (s ? { ...s, [key]: { ...s[key], [id]: value } } : s));
+    changed.current = { ...changed.current, [key]: { ...changed.current[key], [id]: value } };
+    setState("waiting");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
+  };
 
   /** Per-material derived figures. */
   const rows = useMemo(() => {
@@ -64,15 +98,18 @@ export function InventoryClient() {
       const usage = stock.usagePerDay[m.id] ?? 0;
       const rop = reorderPoint(m, usage);
       const daysLeft = usage > 0 ? Math.floor(onHand / usage) : Infinity;
-      const shortfall = Math.max(0, m.parLevel - onHand);
-      const packsNeeded = Math.ceil(shortfall / m.packSize);
+      const needsOrder = onHand <= rop;
+      /* Up to the par level, or past the reorder point when daily use has
+       * grown beyond it. Otherwise the list asked for "0 blanks". */
+      const target = Math.max(m.parLevel, rop + 1);
+      const packsNeeded = needsOrder ? Math.max(1, Math.ceil((target - onHand) / m.packSize)) : 0;
       return {
         m,
         onHand,
         usage,
         rop,
         daysLeft,
-        needsOrder: onHand <= rop,
+        needsOrder,
         packsNeeded,
         orderCost: packsNeeded * m.packPrice,
       };
@@ -143,10 +180,10 @@ export function InventoryClient() {
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          onClick={save}
-          disabled={saving || !dirty}
+          onClick={() => void save()}
+          disabled={state === "saving" || state === "saved"}
         >
-          {saving ? "Saving…" : dirty ? "Save counts" : "Saved"}
+          {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Save counts"}
         </button>
       </div>
       {error && <p className="inv-error">{error}</p>}
@@ -288,23 +325,21 @@ export function InventoryClient() {
                   </div>
                 </td>
                 <td>
-                  <input
-                    type="number"
+                  <NumberField
                     min={0}
                     step="any"
                     value={r.onHand}
                     aria-label={`${r.m.name} on hand`}
-                    onChange={(e) => setField("onHand", r.m.id, Number(e.target.value))}
+                    onValue={(n) => setField("onHand", r.m.id, n ?? 0)}
                   />
                 </td>
                 <td>
-                  <input
-                    type="number"
+                  <NumberField
                     min={0}
                     step="any"
                     value={r.usage}
                     aria-label={`${r.m.name} used per day`}
-                    onChange={(e) => setField("usagePerDay", r.m.id, Number(e.target.value))}
+                    onValue={(n) => setField("usagePerDay", r.m.id, n ?? 0)}
                   />
                 </td>
                 <td>{r.rop}</td>

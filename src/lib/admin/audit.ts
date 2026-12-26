@@ -44,6 +44,7 @@ export type AuditAction =
   | "file.download"
   | "file.upload"
   | "file.delete"
+  | "file.purge"
   | "settings.save"
   | "catalog.save"
   | "inventory.save"

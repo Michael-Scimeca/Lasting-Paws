@@ -3,7 +3,6 @@ import { promises as fs } from "fs";
 import path from "path";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { listAdminOrders } from "@/lib/admin/store";
-import { purgeDue, FILE_RETENTION_DAYS, FINANCIAL_RETENTION_YEARS } from "@/lib/admin/retention";
 import { currentTermsStamp } from "@/lib/terms";
 
 export const runtime = "nodejs";
@@ -51,7 +50,6 @@ export async function GET() {
   }
 
   const orders = await listAdminOrders();
-  const due = purgeDue(orders);
   const [ordersDir, lockfile] = await Promise.all([
     dirStats(path.join(process.cwd(), ".orders")),
     fs
@@ -64,19 +62,10 @@ export async function GET() {
     versions,
     dependenciesUpdatedAt: lockfile ? new Date(lockfile).toISOString() : null,
     storage: {
-      orderFiles: ordersDir.files,
+      // The photos and proofs, not the order records beside them.
+      orderFiles: orders.reduce((n, o) => n + o.files.length, 0),
       orderBytes: ordersDir.bytes,
       newestFileAt: ordersDir.newest ? new Date(ordersDir.newest).toISOString() : null,
-    },
-    retention: {
-      fileRetentionDays: FILE_RETENTION_DAYS,
-      financialRetentionYears: FINANCIAL_RETENTION_YEARS,
-      purgeDue: due.map((d) => ({
-        reference: d.order.reference,
-        folder: d.order.folder,
-        files: d.state.fileCount,
-        overdueBy: Math.abs(d.state.daysUntilPurge ?? 0),
-      })),
     },
     termsVersion: currentTermsStamp(),
     secretsConfigured: {
