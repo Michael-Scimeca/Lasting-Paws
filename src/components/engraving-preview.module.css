@@ -825,6 +825,12 @@
   padding: 4% 8%;
 }
 
+/* Side by side: a strap is too low to stack on. */
+.zoneStrap {
+  flex-direction: row;
+  white-space: nowrap;
+}
+
 .zoneRound {
   padding: 30% 19% 16%;
 }

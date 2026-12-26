@@ -124,7 +124,7 @@ export const PRODUCT_SIZE_DEFAULTS: Record<string, ProductSizeSpec> = {
   "slate-coaster-set": { widthIn: 4, heightIn: 4, depthIn: 0.25, shape: "square" },
   "photo-memory-cube": { widthIn: 4.5, heightIn: 4.5, depthIn: 4.5, shape: "square" },
   "window-suncatcher": { widthIn: 5, heightIn: 5, depthIn: 0.25, shape: "round" },
-  "leather-memorial-cuff": { widthIn: 7.5, heightIn: 1, depthIn: 0.12, shape: "wide" },
+  "leather-memorial-cuff": { widthIn: 7.5, heightIn: 0.75, depthIn: 0.12, shape: "wide" },
   "large-memory-chest": { widthIn: 9, heightIn: 6, depthIn: 4, shape: "landscape" },
   "plant-pot-marker": { widthIn: 2.5, heightIn: 6, depthIn: 0.13, shape: "portrait" },
   "actual-ink-paw-tag": { widthIn: 2.25, heightIn: 3.75, depthIn: 0.19, shape: "portrait" },

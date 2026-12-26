@@ -13,6 +13,7 @@ import type { PhotoWindowShape } from "./handArt";
 import { baselineDropEm, lineWidthMm, outlineLine, unsupportedCharacters } from "./letterOutlines";
 import { subParagraph } from "./letteringSize";
 import { lettersToCut } from "./lettersToCut";
+import { isStrap, strapRow } from "./strapRow";
 
 /**
  * Builds a production SVG for the LONGER Ray5 (or any LightBurn-driven laser).
@@ -514,6 +515,8 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
 
   /* Whatever has no place of its own is stacked in the clear space under the
    * pieces, and shrunk together if the stack is taller than that space. */
+  const strap =
+    isStrap(widthMm, heightMm) && lowestPiece === 0 && !collarSlotMm && !symbolAt && !nameAt && !subAt;
   const regionTop = (lowestPiece > 0 ? lowestPiece : inside.top) + TEXT_GAP_MM;
   const regionBottom = Math.max(regionTop + 6, collarTop - TEXT_GAP_MM);
   const stackAt = (k: number) => {
@@ -534,11 +537,49 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     y += part.h + stack.gap;
   }
 
-  if (symbolOn) {
+  if (strap) {
+    body.push(...strapLettering());
+  } else if (symbolOn) {
     const size = symbolAt ? symbolSizeMm : symbolSizeMm * k;
     const at = symbolAt ?? { cx, cy: centre.symbol ?? heightMm / 2 };
     const group = symbolGroup(symbolId, at.cx, at.cy - size / 2, size, raisedSymbol);
     if (group) body.push(group);
+  }
+
+  /** Symbol, name and dates in one line along the middle of a strap. */
+  function strapLettering(): string[] {
+    const words = subParagraph(noteText, datesText);
+    const nameEm = name ? lineWidthMm(caseOf(name), fontId, 1, letterSpacingEm) : 0;
+    const subEm = words ? lineWidthMm(words, subFontId, 1, subLetterSpacingEm) : 0;
+    const sizes = strapRow({
+      widthMm,
+      heightMm,
+      symbolMm: symbolOn ? symbolSizeMm : 0,
+      nameMm: name ? nameSizeMm : 0,
+      subMm: words ? subSizeMm : 0,
+      nameEm,
+      subEm,
+    });
+    const line = (op: "name" | "sub", text: string, font: EngravingFontId, size: number, track: number) => ({
+      w: lineWidthMm(text, font, size, track),
+      draw: (x: number) => {
+        const { d } = outlineLine(text, font, size, x, heightMm / 2 + baselineDropEm(font) * size, track);
+        return d ? `  <path data-op="${op}" d="${d}" fill="${CUT_LAYERS.engrave}"/>` : null;
+      },
+    });
+    const parts: { w: number; draw: (x: number) => string | null }[] = [];
+    if (symbolOn) {
+      const size = sizes.symbolMm;
+      parts.push({ w: size, draw: (x) => symbolGroup(symbolId, x, heightMm / 2 - size / 2, size) });
+    }
+    if (name) parts.push(line("name", caseOf(name), fontId, sizes.nameMm, letterSpacingEm));
+    if (words) parts.push(line("sub", words, subFontId, sizes.subMm, subLetterSpacingEm));
+    let x = cx - (parts.reduce((w, p) => w + p.w, 0) + sizes.gapMm * (parts.length - 1)) / 2;
+    return parts.flatMap((p) => {
+      const drawn = p.draw(x + p.w / 2);
+      x += p.w + sizes.gapMm;
+      return drawn ? [drawn] : [];
+    });
   }
 
   /** Draws a block of lines centred on a point, engraved or as cut letters. */
@@ -583,7 +624,7 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
     );
   };
 
-  if (name) {
+  if (name && !strap) {
     drawBlock(
       "name",
       setName(nameAt ? 1 : k),
@@ -591,7 +632,7 @@ export function buildCutFileSvg(spec: CutFileSpec): string {
       raisedName
     );
   }
-  if (datesText || noteText) {
+  if ((datesText || noteText) && !strap) {
     drawBlock(
       "sub",
       setSub(subAt ? 1 : k),

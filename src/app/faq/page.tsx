@@ -67,7 +67,7 @@ export default async function FaqPage() {
                 <h2 style={{ margin: "0 0 6px" }}>Start with a free proof</h2>
                 <p className="lede" style={{ margin: 0 }}>
                   Tell us what you brought home from the clinic — or read our free{" "}
-                  <PawLink href="/#keeping-them">Keeping Them</PawLink> guide first.
+                  <PawLink href="/keeping-them">Keeping Them</PawLink> guide first.
                 </p>
               </div>
               <OpenOrderButton>Start your keepsake</OpenOrderButton>

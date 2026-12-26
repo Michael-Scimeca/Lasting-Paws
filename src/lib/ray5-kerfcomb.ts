@@ -9,11 +9,12 @@
  *
  * The comb is one bar divided by evenly spaced through-cuts. Cut it, push the
  * pieces back together against a straight edge, and measure across all of them.
- * Every cut took one kerf out of the original span, so
+ * Every cut took one kerf out of the original span. So did the bar's own two
+ * ends: they are cut on the line too, and each loses half a kerf. So
  *
- *     kerf = (designed span - measured span) / number of cuts
+ *     kerf = (designed span - measured span) / (number of cuts + 1)
  *
- * Dividing the error by nine is the point of the method: a 0.1 mm reading error
+ * Dividing the error by ten is the point of the method: a 0.1 mm reading error
  * on the caliper lands as about 0.01 mm of kerf, so an ordinary measurement is
  * good to a hundredth of a millimetre without an ordinary caliper being.
  */
@@ -64,6 +65,11 @@ export interface KerfCombResult {
 
 const LABEL_MM = 4;
 
+/** How many kerfs the span loses: one at each cut, and half at either end. */
+export function kerfsAcross(cuts: number): number {
+  return cuts + 1;
+}
+
 /**
  * Kerf from a measurement of the cut comb.
  *
@@ -87,7 +93,7 @@ export function kerfFromComb(
         `across the outside of the end two.`,
     };
   }
-  const kerfMm = (spanMm - measuredMm) / cuts;
+  const kerfMm = (spanMm - measuredMm) / kerfsAcross(cuts);
   if (kerfMm > 1) {
     return {
       error:

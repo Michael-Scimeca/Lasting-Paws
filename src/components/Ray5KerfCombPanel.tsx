@@ -5,6 +5,7 @@ import {
   buildKerfComb,
   DEFAULT_KERF_COMB,
   kerfFromComb,
+  kerfsAcross,
   type KerfCombOptions,
   type KerfCombResult,
 } from "@/lib/ray5-kerfcomb";
@@ -217,8 +218,9 @@ export function Ray5KerfCombPanel() {
       <p className="lp-cut-note">
         Cut it on the stock you actually use, push the {opts.cuts + 1} pieces tight against a
         straight edge, and measure across the outside of the end two. Every cut took one kerf
-        out of the {opts.spanMm} mm it was drawn at, so dividing by {opts.cuts} turns an
-        ordinary caliper reading into a figure good to about a hundredth of a millimetre.
+        out of the {opts.spanMm} mm it was drawn at, and the two ends lost half a kerf each, so
+        dividing by {kerfsAcross(opts.cuts)} turns an ordinary caliper reading into a figure good
+        to about a hundredth of a millimetre.
       </p>
 
       <div className="lp-cut-row">
@@ -250,7 +252,7 @@ export function Ray5KerfCombPanel() {
       {result && "error" in result && <p className="lp-cut-warn">{result.error}</p>}
       {kerfMm != null && (
         <p className="lp-cut-note">
-          ({opts.spanMm} − {measured}) ÷ {opts.cuts} = <strong>{kerfMm} mm</strong> a cut.
+          ({opts.spanMm} − {measured}) ÷ {kerfsAcross(opts.cuts)} = <strong>{kerfMm} mm</strong> a cut.
         </p>
       )}
       {stored && (

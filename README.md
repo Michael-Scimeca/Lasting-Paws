@@ -1,87 +1,50 @@
 # Lasting Paws
 
-Pet memorial keepsakes, sold through veterinary clinic referrals. Palatine, IL.
-Plain HTML — no build step, no dependencies, no npm. Open `index.html` in a browser and it runs.
+Pet memorial keepsakes, made with a laser and sold through veterinary clinic referrals. Schaumburg, IL.
+The site is a Next.js app: the shop, the keepsake builder, the order form, and a private workshop admin.
 
-**"Lasting Paws" is a placeholder name.** See `launch.html` before buying a domain.
+**"Lasting Paws" is a placeholder name**, and `lastingpaws.example` is a placeholder domain.
 
----
-
-## What's here
+## Run it
 
 ```
-index.html              The customer site — products, how it works, order form
-clinics.html            For veterinary teams. Doubles as the leave-behind sheet
-404.html                Not-found page
-product-identity.html   INTERNAL — design system, colours, type, spacing, voice rules
-launch.html             INTERNAL — domain, hosting, Google setup checklist
-business/
-  plan.html             INTERNAL — market research, margin calculator, the sequence
-  referral-card-print.html   INTERNAL — print sheets for the referral card
-referral-card.pdf       Print-ready card: 2 × 4×6 cards + 10 business cards
-card-preview.png        Card image used on clinics.html
-og-image.png            1200×630 social share image
-favicon.svg             Site icon
-apple-touch-icon.png    iOS home-screen icon
-sitemap.xml             For Google Search Console
-robots.txt              Blocks the internal pages
-build-seo.py            Regenerates SEO head tags + JSON-LD (see below)
+npm install
+cp .env.local.example .env.local
+node scripts/set-admin-password.mjs "your passphrase"   # prints the two admin lines for .env.local
+npm run dev                                             # http://localhost:4000
 ```
 
-The pages with INTERNAL above are written for you, not for customers. They're
-`noindex` and blocked in `robots.txt`, but they're still public URLs if someone
-guesses them — keep nothing confidential in them.
+`npm run build` checks the symbols and the cut-file readers, then builds. `npm start` serves the build.
+Don't run two servers from the same folder: they share `.next/`.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `src/app/` | Pages and API routes. `/admin` is the workshop, closed until a password is set |
+| `src/components/` | The builder, the previews and the admin panels |
+| `src/data/` | Products, prices, animals, fonts, symbols |
+| `src/lib/` | Orders, prices, policies, cut files, laser code |
+| `content/business/` | Business plan, supplier sheet, referral card. Shown only inside `/admin/business` |
+| `scripts/` | Admin password, domain, referral card, symbol checks |
+
+Orders, admin settings and stock counts are files in `.orders/`, `.admin/` and `.inventory/`.
+They hold customer data, are not in git, and need their own backup. Hosting must keep
+files on disk between restarts, so a purely serverless host won't keep orders.
 
 ## Before going live
 
-Find-and-replace across every file:
+1. Buy the domain, then `node scripts/set-domain.mjs yourdomain.com`.
+2. Print the referral card again with `node scripts/make-referral-card.mjs`, or
+   `--clinic CODE` for one clinic. The QR code points at the domain, so old cards won't work.
+3. Fill in `.env.local`: order emails, phone, business name and address.
+4. Read the policies and fill in the parts marked in yellow.
+5. Work through the launch checklist in `/admin`.
 
-| Placeholder | Replace with |
-|---|---|
-| `lastingpaws.example` | your real domain |
-| `hello@lastingpaws.example` | your real inbox |
-| `(000) 000-0000` | a number you'll answer |
-| `60067` | your actual ZIP (in the LocalBusiness schema) |
-| `Lasting Paws` | whatever name you land on |
+The site takes no payment. The workshop emails a payment link after an order comes in.
 
-`.example` is a reserved TLD that can never be a real website, so nothing here
-can accidentally point at someone else's business.
+## Laser files
 
-Then work through `launch.html`. The single highest-value item on it is the
-Google Business Profile — set up as a **service-area business with the street
-address hidden**, since you work from home.
-
-## Hosting
-
-Drag this folder onto Netlify or Cloudflare Pages. There's no build command and
-no publish directory to configure. If you'd rather the internal docs weren't
-public at all, delete `business/`, `plan.html`, `launch.html` and
-`product-identity.html` from the deployed copy — they aren't linked from the site.
-
-## build-seo.py
-
-Injects the SEO head block and the JSON-LD structured data into `index.html` and
-`clinics.html`. The FAQ schema is **generated from the real FAQ markup**, so the
-two can't drift apart.
-
-It is not idempotent — it inserts, it doesn't replace. Run it once on clean
-files. If you edit the FAQ later and want the schema regenerated, strip the old
-`<script type="application/ld+json">` blocks and the injected `<meta>`/`<link>`
-tags from the `<head>` first, then re-run:
-
-```
-python3 build-seo.py
-```
-
-If you change a product price on the page, change it in `build-seo.py` too.
-Google cross-checks the markup against the visible price, and a mismatch is a
-manual-action risk.
-
-## Known state
-
-- Every product image is a **CSS gradient standing in for wood**. Replace all of
-  them with photographs of real finished pieces before sending traffic here.
-- The order and clinic forms open the visitor's email app with the details
-  filled in. No backend, no database, no payment processing.
-- No analytics, no cookies, no third-party requests of any kind.
-- No review or rating markup, because there are no reviews yet.
+Every cut file is built from the order by one place, `src/lib/cutJob.ts`, so the
+preview, the SVG, the LightBurn file and the G-code agree. The machine is a Longer Ray5 10W.
+Colours are layers: black engraves, blue scores, red cuts.

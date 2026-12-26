@@ -197,7 +197,7 @@ export default async function ClinicsPage() {
                 <h3>Also worth knowing</h3>
                 <p>
                   <strong>A free guide for families.</strong> We point them to{" "}
-                  <PawLink href="/#keeping-them">what they can keep and when</PawLink> — photographs,
+                  <PawLink href="/keeping-them">what they can keep and when</PawLink> — photographs,
                   fur, prints, and the fact that some of it can only be done that day. No prices on
                   it. We can supply a 5&times;7 sign for the room that points at the guide, not at
                   us.

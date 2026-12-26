@@ -88,11 +88,15 @@ interface Modal {
   f: number;
   x: number;
   y: number;
-  /** Set once the file has positioned the head at all. */
-  placed: boolean;
+  /**
+   * What G92 has added to the file's own zero, mm. `x` and `y` are always where
+   * the head really is on the bed.
+   */
+  shiftX: number;
+  shiftY: number;
 }
 
-const WORD = /([A-Za-z])\s*(-?\d*\.?\d+)/g;
+const WORD = /([A-Za-z])\s*([+-]?\d*\.?\d+)/g;
 
 function stripComments(raw: string): string {
   // ; to end of line, and ( ... ) anywhere.
@@ -151,12 +155,47 @@ function arcBox(
   }
   // A full circle (identical endpoints) sweeps every quadrant point.
   const full = Math.abs(x1 - x0) < 1e-9 && Math.abs(y1 - y0) < 1e-9;
-  for (let k = -4; k <= 8; k += 1) {
+  for (let k = -8; k <= 8; k += 1) {
     const a = (k * Math.PI) / 2;
     const within = full || (clockwise ? a <= a0 && a >= a1 : a >= a0 && a <= a1);
     if (within) pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
   }
   return pts;
+}
+
+/** How far the head travels along an arc, mm. Same ends means all the way round. */
+function arcLength(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  cx: number,
+  cy: number,
+  clockwise: boolean
+): number {
+  const TAU = Math.PI * 2;
+  let sweep = Math.atan2(y1 - cy, x1 - cx) - Math.atan2(y0 - cy, x0 - cx);
+  if (clockwise) sweep = -sweep;
+  sweep = ((sweep % TAU) + TAU) % TAU;
+  if (sweep < 1e-9) sweep = TAU;
+  return sweep * Math.hypot(x0 - cx, y0 - cy);
+}
+
+/** The middle of an arc given by its radius, worked out the way GRBL does. */
+function centreFromRadius(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  radius: number,
+  clockwise: boolean
+): [number, number] {
+  const x = x1 - x0;
+  const y = y1 - y0;
+  let h = -Math.sqrt(Math.max(0, 4 * radius * radius - x * x - y * y)) / Math.hypot(x, y);
+  if (!clockwise) h = -h;
+  if (radius < 0) h = -h;
+  return [x0 + (x - y * h) / 2, y0 + (y + x * h) / 2];
 }
 
 export function inspectGcode(lines: readonly string[], options: InspectOptions): GcodeReport {
@@ -181,7 +220,8 @@ export function inspectGcode(lines: readonly string[], options: InspectOptions):
     f: 0,
     x: 0,
     y: 0,
-    placed: false,
+    shiftX: 0,
+    shiftY: 0,
   };
 
   let burn: GcodeBox | null = null;
@@ -205,7 +245,11 @@ export function inspectGcode(lines: readonly string[], options: InspectOptions):
     let ny: number | null = null;
     let ni: number | null = null;
     let nj: number | null = null;
+    let nr: number | null = null;
     let dwell: number | null = null;
+    let dwells = false;
+    /** The X and Y on this line set a zero or name a stored place; nothing goes there. */
+    let setting: "zero" | "clear" | "stored" | null = null;
     let motionThisLine: Modal["motion"] = null;
 
     WORD.lastIndex = 0;
@@ -228,6 +272,14 @@ export function inspectGcode(lines: readonly string[], options: InspectOptions):
             m.absolute = true;
           } else if (value === 91) {
             m.absolute = false;
+          } else if (value === 4) {
+            dwells = true;
+          } else if (value === 92) {
+            setting = "zero";
+          } else if (value === 92.1) {
+            setting = "clear";
+          } else if (value === 10 || value === 28 || value === 28.1 || value === 30 || value === 30.1) {
+            setting = "stored";
           }
           break;
         case "M":
@@ -257,6 +309,9 @@ export function inspectGcode(lines: readonly string[], options: InspectOptions):
         case "J":
           nj = value;
           break;
+        case "R":
+          nr = value;
+          break;
         case "P":
           dwell = value;
           break;
@@ -265,7 +320,7 @@ export function inspectGcode(lines: readonly string[], options: InspectOptions):
       }
     }
 
-    if (/G\s*0?4\b/i.test(text)) {
+    if (dwells) {
       if (m.spindle !== 0 && m.s > 0) {
         once(
           "stop",
@@ -279,25 +334,47 @@ export function inspectGcode(lines: readonly string[], options: InspectOptions):
       continue;
     }
 
-    const motion = motionThisLine ?? (nx != null || ny != null ? m.motion : null);
-    if (motion == null || (nx == null && ny == null)) continue;
-
     const unit = m.inches ? 25.4 : 1;
-    const x1 = nx == null ? m.x : m.absolute ? nx * unit : m.x + nx * unit;
-    const y1 = ny == null ? m.y : m.absolute ? ny * unit : m.y + ny * unit;
+    if (setting) {
+      if (setting === "zero") {
+        if (nx != null) m.shiftX = m.x - nx * unit;
+        if (ny != null) m.shiftY = m.y - ny * unit;
+      } else if (setting === "clear") {
+        m.shiftX = 0;
+        m.shiftY = 0;
+      }
+      continue;
+    }
+
+    const curved = ni != null || nj != null || nr != null;
+    const motion = motionThisLine ?? (nx != null || ny != null || curved ? m.motion : null);
+    const isArc = (motion === 2 || motion === 3) && curved;
+    // A full circle names only its middle, so an arc may have no X or Y.
+    if (motion == null || (nx == null && ny == null && !isArc)) continue;
+
+    const x1 = nx == null ? m.x : m.absolute ? nx * unit + m.shiftX : m.x + nx * unit;
+    const y1 = ny == null ? m.y : m.absolute ? ny * unit + m.shiftY : m.y + ny * unit;
 
     // In GRBL laser mode a G0 never fires, whatever S says; G1/G2/G3 burn when
     // the spindle is on and S is above zero.
     const lit = motion !== 0 && m.spindle !== 0 && m.s > 0;
-    const dist = Math.hypot(x1 - m.x, y1 - m.y);
+    const straight = Math.hypot(x1 - m.x, y1 - m.y);
+    const clockwise = motion === 2;
+    const centre: [number, number] | null = !isArc
+      ? null
+      : ni != null || nj != null
+        ? [m.x + (ni ?? 0) * unit, m.y + (nj ?? 0) * unit]
+        : straight > 0
+          ? centreFromRadius(m.x, m.y, x1, y1, (nr ?? 0) * unit, clockwise)
+          : null;
+    const dist = centre ? arcLength(m.x, m.y, x1, y1, centre[0], centre[1], clockwise) : straight;
 
-    const touch: Array<[number, number]> =
-      (motion === 2 || motion === 3) && (ni != null || nj != null)
-        ? arcBox(m.x, m.y, x1, y1, m.x + (ni ?? 0) * unit, m.y + (nj ?? 0) * unit, motion === 2)
-        : [
-            [m.x, m.y],
-            [x1, y1],
-          ];
+    const touch: Array<[number, number]> = centre
+      ? arcBox(m.x, m.y, x1, y1, centre[0], centre[1], clockwise)
+      : [
+          [m.x, m.y],
+          [x1, y1],
+        ];
 
     for (const [px, py] of touch) {
       travel = grow(travel, px, py);
@@ -331,7 +408,6 @@ export function inspectGcode(lines: readonly string[], options: InspectOptions):
 
     m.x = x1;
     m.y = y1;
-    m.placed = true;
   }
 
   /* Whether the beam is left lit is the modal state the file ends in, not

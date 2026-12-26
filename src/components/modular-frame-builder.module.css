@@ -527,9 +527,10 @@
 
 .claySizeTag {
   position: absolute;
-  bottom: -14%;
+  /* On the disc's own rim: below it, the tag covered the name. */
+  bottom: 1%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) translateZ(16px);
   padding: 1px 6px;
   background: rgba(24, 28, 26, 0.86);
   border: 1px solid rgba(184, 146, 74, 0.5);
@@ -2661,7 +2662,8 @@
   position: absolute;
   bottom: -16%;
   left: 50%;
-  transform: translateX(-50%);
+  /* The bottle stands forward of the wood, so the tag has to stand further. */
+  transform: translateX(-50%) translateZ(24px);
   padding: 1px 6px;
   background: rgba(24, 28, 26, 0.86);
   border: 1px solid rgba(184, 146, 74, 0.5);

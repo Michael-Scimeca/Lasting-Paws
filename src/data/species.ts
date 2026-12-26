@@ -67,9 +67,22 @@ const SPECIES_ONLY: Record<string, SpeciesKey[]> = {
   "collar-tag-keychain": ["dogs", "cats"],
   "collar-tag-valet-tray": ["dogs", "cats"],
   "large-memory-chest": ["dogs", "cats"],
+  "slotted-collar-vial-frame": ["dogs", "cats"],
+  "scrabble-tile-shadow-box": ["dogs", "cats"],
+  "laser-cut-keepsake-shadow-box": ["dogs", "cats"],
+  "scallop-photo-clay-collar-frame": ["dogs", "cats"],
+  "hinged-glass-memorial-cabinet": ["dogs", "cats"],
+  // Made around a paw or a nose print. A hoof is neither, and is too big.
+  "paw-print-frame": ["dogs", "cats", "small-pets"],
+  "twin-paw-dual-photo-frame": ["dogs", "cats", "small-pets"],
+  "desktop-photo-paw-easel": ["dogs", "cats", "small-pets"],
+  "actual-ink-paw-tag": ["dogs", "cats", "small-pets"],
+  "paw-fur-window": ["dogs", "cats", "small-pets"],
+  "nose-print-disc": ["dogs", "cats", "small-pets"],
   // Breed silhouettes are only drawn for dogs and cats today.
   "silhouette-wall-sign": ["dogs", "cats"],
   "window-suncatcher": ["dogs", "cats"],
+  "breed-silhouette-fur-window": ["dogs", "cats"],
 };
 
 export function suitsSpecies(slug: string, species: SpeciesKey): boolean {

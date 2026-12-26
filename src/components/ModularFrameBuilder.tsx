@@ -70,6 +70,11 @@ import {
 
 /** Real hardwood gallery moulding stock width, in inches, per side. */
 const MOULDING_IN = 0.75;
+/** The smallest lettering that still engraves cleanly, percent. */
+const MIN_NAME_SCALE = 65;
+const MIN_SUB_SCALE = 70;
+
+type LetteringSizes = Pick<ModularFrameConfig, "nameScale" | "subScale">;
 import { WRAP_PAPERS, type WrapPaperId } from "@/data/wrap-papers";
 import {
   DEFAULT_RAISED_SHADOW,
@@ -1439,6 +1444,9 @@ export function ModularFrameBuilder({
   const autoOff = useRef<Set<"showCollar" | "showVial" | "showPhoto">>(new Set());
   const [restorable, setRestorable] = useState<string[]>([]);
   const lastSize = useRef({ w: frameWMm, h: frameHMm });
+  /** The sizes the lettering had before it was made smaller to fit, and after. */
+  const shrunk = useRef<{ from: LetteringSizes; to: LetteringSizes } | null>(null);
+  const [letteringLimited, setLetteringLimited] = useState(false);
 
   // A layout effect, declared before the space check, so the reset happens
   // first: as a passive effect it ran after the check and wiped the notice the
@@ -1448,6 +1456,13 @@ export function ModularFrameBuilder({
     const grew = frameWMm * frameHMm > prev.w * prev.h;
     lastSize.current = { w: frameWMm, h: frameHMm };
     setAutoRemoved([]);
+    setLetteringLimited(false);
+    // A bigger frame gets the lettering it had, unless they have changed it.
+    const s = shrunk.current;
+    shrunk.current = null;
+    if (grew && s && config.nameScale === s.to.nameScale && config.subScale === s.to.subScale) {
+      emit(s.from);
+    }
     // Only offer the pieces back on a bigger piece, where they stand a chance.
     // Offering on a smaller one would hand the customer a button that undoes
     // itself the moment they press it.
@@ -1497,12 +1512,45 @@ export function ModularFrameBuilder({
 
     const last = interior.lastElementChild as HTMLElement | null;
     if (!last) return;
-    const overflowPx = last.getBoundingClientRect().bottom - ir.bottom;
+    // The row of pieces gives way to the lettering, so what does not fit there
+    // spills out of the row, over the moulding and into the name.
+    const row = interior.querySelector('[class*="topRow"]');
+    const pieces = config.layoutTouched
+      ? []
+      : [...(row?.querySelectorAll('[class*="clayRecess"], [class*="photoWrap"], [class*="slotVial"]') ?? [])].map(
+          (el) => el.getBoundingClientRect()
+        );
+    // Up to 5 mm of it only uses the clear space above and below the row.
+    const pxPerMm = frame.getBoundingClientRect().width / Math.max(frameWMm, 1);
+    const spillPx =
+      row && pieces.length > 0
+        ? Math.max(...pieces.map((r) => r.bottom)) -
+          Math.min(...pieces.map((r) => r.top)) -
+          row.getBoundingClientRect().height -
+          5 * pxPerMm
+        : 0;
+    const overflowPx = Math.max(last.getBoundingClientRect().bottom - ir.bottom, spillPx);
     // A millimetre of slop: sub-pixel rounding should not strip a collar.
-    const tolerancePx = (frame.getBoundingClientRect().width / Math.max(frameWMm, 1)) * 1;
+    const tolerancePx = pxPerMm;
     if (overflowPx <= tolerancePx) {
       forgetReturned();
       return;
+    }
+
+    // Smaller lettering first: the pieces have one size, the words do not.
+    if (config.showText && spillPx > tolerancePx) {
+      const now = { nameScale: config.nameScale, subScale: config.subScale };
+      const smallestSub = subIsRaised ? Math.max(MIN_SUB_SCALE, subRaisedMinScale) : MIN_SUB_SCALE;
+      const to = {
+        nameScale: Math.min(now.nameScale, Math.max(MIN_NAME_SCALE, now.nameScale - 5)),
+        subScale: Math.min(now.subScale, Math.max(smallestSub, now.subScale - 5)),
+      };
+      if (to.nameScale !== now.nameScale || to.subScale !== now.subScale) {
+        shrunk.current = { from: shrunk.current?.from ?? now, to };
+        setLetteringLimited(true);
+        emit(to);
+        return;
+      }
     }
 
     // The paw and the lettering are the piece; everything else is an addition.
@@ -1544,7 +1592,7 @@ export function ModularFrameBuilder({
      * the photo had to follow. The photo frees 74 mm and settles it on its
      * own, leaving the collar on the piece.
      */
-    const gapPx = (frame.getBoundingClientRect().width / Math.max(frameWMm, 1)) * 7.62;
+    const gapPx = pxPerMm * 7.62;
     const candidates = order
       .filter((o) => config[o.key] && frees(o.sel))
       .map((o) => {
@@ -2724,6 +2772,7 @@ export function ModularFrameBuilder({
               {config.showText && estNameHeightIn && estNameHeightMm && (
                 <span className={styles.measureBadge}>
                   Name ≈ {estNameHeightIn}″ ({estNameHeightMm} mm) tall
+                  {letteringLimited ? " · the largest that fits here" : ""}
                 </span>
               )}
               {(config.showClay || config.showVial || config.showPhoto) && (
@@ -3459,7 +3508,7 @@ export function ModularFrameBuilder({
                         </span>
                         <input
                           type="range"
-                          min={65}
+                          min={MIN_NAME_SCALE}
                           max={170}
                           step={5}
                           value={config.nameScale}
@@ -3474,7 +3523,7 @@ export function ModularFrameBuilder({
                         </span>
                         <input
                           type="range"
-                          min={70}
+                          min={MIN_SUB_SCALE}
                           max={145}
                           step={5}
                           value={config.subScale}

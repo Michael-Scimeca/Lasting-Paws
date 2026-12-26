@@ -35,6 +35,9 @@ import {
   computeStageScaleLayout,
   type PhysicalDimensions,
 } from "@/lib/dimensions";
+import { nameSizeIn, subParagraph, subSizeIn } from "@/lib/letteringSize";
+import { isStrap, strapRow } from "@/lib/strapRow";
+import { symbolSizeMmFor } from "@/lib/symbolLegibility";
 export { ENGRAVING_FONTS };
 
 const FONT_ROWS: {
@@ -947,6 +950,42 @@ export function EngravingPreview({
   const computedSymbolPx = Math.round(42 * symCategoryBoost * (symbolScale / 100));
   const computedSymbolWPx = Math.round(computedSymbolPx * symAspect);
 
+  /* A low, wide piece runs out of height long before it runs out of width, so
+   * its lettering is held to a share of the height as well. */
+  const onStrap = isWideStrip && isStrap(pieceWMm, pieceHMm);
+  const strapSizes = onStrap
+    ? strapRow({
+        widthMm: pieceWMm,
+        heightMm: pieceHMm,
+        symbolMm: symbolId !== "none" ? symbolSizeMmFor(symbolId, symbolScale) : 0,
+        nameMm:
+          nameSizeIn(displayName, { fontId, nameScale, letterSpacingOffset }, pieceWMm / 25.4) * 25.4,
+        subMm: dateLine || noteLine ? subSizeIn({ subScale }) * 25.4 : 0,
+        nameEm: displayName.length * estGlyphEm,
+        subEm: subParagraph(noteLine, dateLine).length * 0.58,
+      })
+    : null;
+  const stripHeightCqw = (100 / Math.max(physicalAspect, 0.1)) * (noteLine ? 0.76 : 1);
+  /** Font size on a wide strip: as wanted, but no more than its share of the height. */
+  const stripCqw = (wanted: number, share: number) =>
+    Math.min(wanted, stripHeightCqw * share).toFixed(1);
+  const strapCqw = (sizeMm: number) => `${((sizeMm / pieceWMm) * 100).toFixed(2)}cqw`;
+
+  /* The urn plate is wide too, but its lettering is sized from the width. Its
+   * whole stack is brought down together until it stands inside the plate. */
+  const wideBlankScale = (() => {
+    if (!blankCutout || isRound || isCompactPiece || physicalAspect < 1.65) return 1;
+    const nameCqw = Number(fitNameCqw(16.5 * fontMult * (nameScale / 100), 78));
+    const stackCqw =
+      (symbolId !== "none" ? 17 * symCategoryBoost * (symbolScale / 100) + 4 + symbolGap : 0) +
+      nameCqw * effectiveLineHeight +
+      (dateLine ? 3.5 + subGap + 7.4 * 1.6 * (subScale / 100) : 0) +
+      (noteLine
+        ? 5.5 * gapMult + 6.2 * 1.4 * (subScale / 100) * Math.ceil(noteLine.length / 28)
+        : 0);
+    return Math.min(1, ((100 / physicalAspect) * 0.84) / stackCqw);
+  })();
+
   // Laser burn depth / darkness styling (applies to laser-engraved text & symbol)
   const burnOpacity = burnDarkness < 100 ? Number((0.48 + (burnDarkness / 100) * 0.52).toFixed(2)) : 1;
   const burnFilter =
@@ -1175,7 +1214,10 @@ export function EngravingPreview({
                     }${isRaised && canUseRaisedLetters ? ` ${styles.zoneRaisedOverride}` : ""}`}
                     style={{
                       padding: blankCutout.engravePadding,
-                      transform: zoneNudgeTransform,
+                      transform:
+                        [zoneNudgeTransform, wideBlankScale < 1 && `scale(${wideBlankScale.toFixed(3)})`]
+                          .filter(Boolean)
+                          .join(" ") || undefined,
                     }}
                   >
                     {symbolId !== "none" && (
@@ -1455,21 +1497,26 @@ export function EngravingPreview({
                     }
                   >
                     <div
-                      className={`${styles.engraveZone} ${isWideStrip ? styles.zoneWide : styles.zoneRect}${
+                      className={`${styles.engraveZone} ${onStrap ? styles.zoneStrap : isWideStrip ? styles.zoneWide : styles.zoneRect}${
                         isPlaceholder ? ` ${styles.isPlaceholder}` : ""
                       }${isRaised && canUseRaisedLetters ? ` ${styles.zoneRaisedOverride}` : ""}`}
+                      style={strapSizes ? { gap: strapCqw(strapSizes.gapMm) } : undefined}
                     >
                       {symbolId !== "none" && (
                         <span
                           className={styles.symbolWrap}
                           style={{
-                            width: isWideStrip
-                              ? `clamp(10px, ${(11 * symCategoryBoost * symAspect * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolWPx * 0.7)}px)`
+                            width: strapSizes
+                              ? strapCqw(strapSizes.symbolMm)
+                              : isWideStrip
+                              ? `clamp(10px, ${stripCqw(11 * symCategoryBoost * symAspect * (symbolScale / 100), 0.25 * symAspect)}cqw, ${Math.round(computedSymbolWPx * 0.7)}px)`
                               : `clamp(14px, ${(13 * symCategoryBoost * symAspect * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolWPx}px)`,
-                            height: isWideStrip
-                              ? `clamp(10px, ${(11 * symCategoryBoost * (symbolScale / 100)).toFixed(1)}cqw, ${Math.round(computedSymbolPx * 0.7)}px)`
+                            height: strapSizes
+                              ? strapCqw(strapSizes.symbolMm)
+                              : isWideStrip
+                              ? `clamp(10px, ${stripCqw(11 * symCategoryBoost * (symbolScale / 100), 0.25)}cqw, ${Math.round(computedSymbolPx * 0.7)}px)`
                               : `clamp(14px, ${(13 * symCategoryBoost * (symbolScale / 100)).toFixed(1)}cqw, ${computedSymbolPx}px)`,
-                            marginBottom: Math.round((isWideStrip ? 3 : 8) + symbolGap * 2.5),
+                            marginBottom: onStrap ? 0 : Math.round((isWideStrip ? 2 : 8) + symbolGap * 2.5),
                           }}
                         >
                           <EngravingSymbolSvg id={symbolId} className={styles.pawIcon} />
@@ -1490,8 +1537,10 @@ export function EngravingPreview({
                             letterSpacing: effectiveLetterSpacing,
                             lineHeight: effectiveLineHeight,
                             transform: zoneNudgeTransform,
-                            fontSize: isWideStrip
-                              ? `clamp(0.55rem, ${fitNameCqw(12 * fontMult * (nameScale / 100), 82)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
+                            fontSize: strapSizes
+                              ? strapCqw(strapSizes.nameMm)
+                              : isWideStrip
+                              ? `clamp(0.55rem, ${stripCqw(Number(fitNameCqw(12 * fontMult * (nameScale / 100), 82)), 0.3)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
                               : `clamp(0.65rem, ${fitNameCqw(13 * fontMult * (nameScale / 100), 80)}cqw, ${computedNameRem}rem)`,
                           }}
                         />
@@ -1508,8 +1557,10 @@ export function EngravingPreview({
                             filter: burnFilter,
                             transform: zoneNudgeTransform,
                             ...engravedStrokeStyle,
-                            fontSize: isWideStrip
-                              ? `clamp(0.55rem, ${fitNameCqw(12 * fontMult * (nameScale / 100), 82)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
+                            fontSize: strapSizes
+                              ? strapCqw(strapSizes.nameMm)
+                              : isWideStrip
+                              ? `clamp(0.55rem, ${stripCqw(Number(fitNameCqw(12 * fontMult * (nameScale / 100), 82)), 0.3)}cqw, ${(Number(computedNameRem) * 0.8).toFixed(2)}rem)`
                               : `clamp(0.65rem, ${fitNameCqw(13 * fontMult * (nameScale / 100), 80)}cqw, ${computedNameRem}rem)`,
                           }}
                         >
@@ -1517,7 +1568,7 @@ export function EngravingPreview({
                         </span>
                       )}
 
-                      {dateLine && (
+                      {(dateLine || (onStrap && noteLine)) && (
                         <span
                           className={`${styles.engraveDates}${
                             isWideStrip ? ` ${styles.engraveDatesCompact}` : ""
@@ -1526,24 +1577,26 @@ export function EngravingPreview({
                             fontFamily:
                               activeFont.group === "serif" ? activeFont.familyCss : "var(--display)",
                             letterSpacing: effectiveSubLetterSpacing,
-                            marginTop: Math.round((isWideStrip ? 2 : 7) + subGap * 2.5),
+                            marginTop: onStrap ? 0 : Math.round((isWideStrip ? 1 : 7) + subGap * 2.5),
                             opacity: burnOpacity,
                             filter: burnFilter,
                             transform: zoneNudgeTransform,
-                            fontSize: isWideStrip
-                              ? `clamp(0.42rem, ${(6.2 * (subScale / 100)).toFixed(1)}cqw, ${(Number(computedDatesRem) * 0.78).toFixed(2)}rem)`
+                            fontSize: strapSizes
+                              ? strapCqw(strapSizes.subMm)
+                              : isWideStrip
+                              ? `clamp(0.38rem, ${stripCqw(6.2 * (subScale / 100), 0.14)}cqw, ${(Number(computedDatesRem) * 0.78).toFixed(2)}rem)`
                               : `clamp(0.55rem, ${(6.2 * (subScale / 100)).toFixed(1)}cqw, ${computedDatesRem}rem)`,
                           }}
                         >
-                          {dateLine}
+                          {onStrap ? subParagraph(noteLine, dateLine) : dateLine}
                         </span>
                       )}
 
-                      {noteLine && (
+                      {noteLine && !onStrap && (
                         <>
                           <span
                             className={styles.engraveDivider}
-                            style={isWideStrip ? { margin: "5px auto 4px" } : undefined}
+                            style={isWideStrip ? { margin: "3px auto 2px" } : undefined}
                             aria-hidden="true"
                           />
                           <span
@@ -1553,7 +1606,7 @@ export function EngravingPreview({
                                 activeFont.group === "serif" ? activeFont.familyCss : "var(--sans)",
                               fontStyle: activeFont.group === "serif" ? "italic" : "normal",
                               fontSize: isWideStrip
-                                ? `clamp(0.55rem, ${(4.8 * (subScale / 100)).toFixed(1)}cqw, ${(Number(computedMsgRem) * 0.85).toFixed(2)}rem)`
+                                ? `clamp(0.38rem, ${stripCqw(4.8 * (subScale / 100), 0.12)}cqw, ${(Number(computedMsgRem) * 0.85).toFixed(2)}rem)`
                                 : `clamp(0.62rem, ${(5.2 * (subScale / 100)).toFixed(1)}cqw, ${computedMsgRem}rem)`,
                             }}
                           >

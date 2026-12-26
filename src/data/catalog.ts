@@ -667,13 +667,13 @@ const PRODUCT_VARIANTS_MAP: Record<string, ProductVariant[]> = {
       id: "7.5x1-med",
       label: "7.5×0.75″ — Medium Saddle-Tan Cuff",
       priceDelta: 0,
-      size: { widthIn: 7.5, heightIn: 1, depthIn: 0.12, shape: "wide" },
+      size: { widthIn: 7.5, heightIn: 0.75, depthIn: 0.12, shape: "wide" },
     },
     {
       id: "8.5x1-lrg",
       label: "8.5×0.75″ — Large Saddle-Tan Cuff",
       priceDelta: 4,
-      size: { widthIn: 8.5, heightIn: 1, depthIn: 0.12, shape: "wide" },
+      size: { widthIn: 8.5, heightIn: 0.75, depthIn: 0.12, shape: "wide" },
     },
   ],
   "large-memory-chest": [

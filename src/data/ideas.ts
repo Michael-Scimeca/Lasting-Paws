@@ -101,7 +101,7 @@ export const IDEAS: IdeaConcept[] = [
     image: "/images/ideas/cat-whisker-box.webp",
     alt: "Slim finger-joint walnut and birch laser-cut box with sliding clear acrylic lid holding white cat whiskers on dark felt, engraved with cat silhouette and Cleo",
     description:
-      "A slim 6×1.75″ finger-joint box with dark felt lining and a sliding clear acrylic lid made specifically for shed cat whiskers.",
+      "A slim finger-joint box with dark felt lining and a sliding clear acrylic lid made specifically for shed cat whiskers.",
     materials:
       "1/8″ American black walnut and Baltic birch interlocking box walls, charcoal wool-blend felt floor lining, 1/8″ sliding clear cast acrylic lid.",
     laserNotes: "~10 min Boxes.py finger-joint cut + engrave",
@@ -143,7 +143,7 @@ export const IDEAS: IdeaConcept[] = [
     image: "/images/ideas/silhouette-wall-sign.webp",
     alt: "Square birch wall plaque framed in walnut with a 3D raised laser-cut dark walnut Labrador silhouette glued above Otis 2012 to 2026",
     description:
-      "A 7×7″ birch plaque framed in walnut with a raised 3mm laser-cut walnut breed silhouette glued on top for clean dimensional shadow.",
+      "A birch plaque framed in walnut with a raised 3mm laser-cut walnut breed silhouette glued on top for clean dimensional shadow.",
     materials:
       "1/4″ Baltic birch backer board, 1/8″ American black walnut perimeter frame and raised 3D breed silhouette cutout, matte clear finish, rear wall hanger.",
     laserNotes: "~10 min cut + engrave, zero photo prep required",
@@ -283,9 +283,9 @@ export const IDEAS: IdeaConcept[] = [
     image: "/images/ideas/leather-memorial-cuff.webp",
     alt: "Slim saddle-tan vegetable-tanned leather cuff bracelet with antique brass stud button laser-engraved with paw print, Louie, 2014 to 2026",
     description:
-      "A quiet, understated 1/2″ saddle-tan veg-tan leather wrist cuff fastened with an antique brass stud — subtle everyday wear that patinas over time.",
+      "A quiet, understated 3/4″ saddle-tan veg-tan leather wrist cuff fastened with an antique brass stud — subtle everyday wear that patinas over time.",
     materials:
-      "1/2″ wide 3mm full-grain saddle-tan vegetable-tanned bridle leather, solid antique-brass Sam Browne button stud, hand-beveled and beeswax-burnished edges.",
+      "3/4″ wide 3mm full-grain saddle-tan vegetable-tanned bridle leather, solid antique-brass Sam Browne button stud, hand-beveled and beeswax-burnished edges.",
     laserNotes: "~2 min deep dark burn, zero coating/spray needed",
   },
   {
@@ -341,7 +341,7 @@ export const IDEAS: IdeaConcept[] = [
     description:
       "An entryway catchall built from stacked walnut plywood rings over an engraved birch floor — a quiet everyday spot for their old tags, keys, or ring.",
     materials:
-      "Four stacked layers of 1/8″ American black walnut hardwood rim walls laminated over a 1/4″ Baltic birch engraved floor (7.5×5.5″), protective satin urethane finish, cork bottom pads.",
+      "Four stacked layers of 1/8″ American black walnut hardwood rim walls laminated over a 1/4″ Baltic birch engraved floor (8×5.5″), protective satin urethane finish, cork bottom pads.",
     laserNotes: "~15 min cut + engrave (zero router/CNC needed)",
   },
   {
