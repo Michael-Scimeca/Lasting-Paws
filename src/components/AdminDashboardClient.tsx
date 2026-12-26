@@ -1284,7 +1284,9 @@ export function AdminDashboardClient({
                           {(risk.risk === "overdue" || risk.risk === "due_soon") && (
                             <span className={`lp-admin-row-risk is-${risk.risk}`}>
                               {risk.risk === "overdue"
-                                ? `${Math.abs(risk.daysRemaining ?? 0)}d overdue`
+                                ? risk.daysRemaining
+                                  ? `${Math.abs(risk.daysRemaining)}d overdue`
+                                  : "overdue"
                                 : `ships in ${risk.daysRemaining}d`}
                             </span>
                           )}
@@ -3396,7 +3398,8 @@ export function AdminDashboardClient({
                         <span>
                           <strong>{order.reference}</strong> {order.customerName} &mdash;{" "}
                           {state.fileCount} file{state.fileCount === 1 ? "" : "s"},{" "}
-                          {Math.abs(state.daysUntilPurge ?? 0)} days late
+                          {Math.abs(state.daysUntilPurge ?? 0)} day
+                          {Math.abs(state.daysUntilPurge ?? 0) === 1 ? "" : "s"} late
                         </span>
                         <button
                           type="button"

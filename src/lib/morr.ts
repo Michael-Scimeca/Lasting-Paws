@@ -132,16 +132,18 @@ export function morrStateFor(
   const noticed = notices.length > 0;
 
   if (daysRemaining < 0) {
-    const late = Math.abs(daysRemaining);
+    // Whole days late: 5.2 days is 5, not 6.
+    const late = Math.floor((now.getTime() - new Date(shipBy).getTime()) / DAY);
+    const lateBy = late === 0 ? "less than a day" : days(late);
     return {
       risk: "overdue",
       shipBy,
-      daysRemaining,
+      daysRemaining: -late,
       clockStarted: true,
       message: noticed
-        ? `Past the new ship date by ${days(late)}. Another delay needs the customer's yes, or ` +
+        ? `Past the new ship date by ${lateBy}. Another delay needs the customer's yes, or ` +
           "refund in full within 7 working days."
-        : `Past the promised ship date by ${days(late)} with no delay notice on ` +
+        : `Past the promised ship date by ${lateBy} with no delay notice on ` +
           "file. Send one now, or refund in full within 7 working days.",
       needsDelayNotice: true,
       noticesSent: notices.length,
