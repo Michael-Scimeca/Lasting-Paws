@@ -119,9 +119,9 @@ export const CHECKLIST: ChecklistItem[] = [
     title: "Put it somewhere other than your laptop",
     status: "todo",
     why: "The site only exists on localhost:4000. Nobody else can reach it.",
-    next: "Vercel is the path of least resistance for Next.js. Netlify or Fly.io also work.",
+    next: "Railway, with one disk (volume) mounted at /data and DATA_DIR=/data. The steps are in the README. Don't use Vercel or Netlify: they keep no files, so every order would be lost.",
     blocker: true,
-    cost: "Free tier likely enough at your volume",
+    cost: "About $5–10/month",
   },
   {
     id: "https",
@@ -152,20 +152,20 @@ export const CHECKLIST: ChecklistItem[] = [
   {
     id: "object-storage",
     group: "Storage and backups",
-    title: "Move customer files off the local disk",
-    status: "todo",
+    title: "Keep customer files on a disk that survives updates",
+    status: "partial",
     why: "Paw prints and photos sit in .orders/ on whatever machine runs the app. On most hosts that disk is wiped on every deploy.",
-    next: "S3, R2 or Supabase Storage, private bucket, served through short-lived signed URLs.",
+    next: "On the host, attach a disk and set DATA_DIR to it. Then place a test order, redeploy, and check it is still there.",
     blocker: true,
-    cost: "Pennies a month at your volume",
+    cost: "Included with Railway, by size",
   },
   {
     id: "backups",
     group: "Storage and backups",
     title: "Automated off-site backups",
-    status: "todo",
+    status: "partial",
     why: "A customer's paw print may be the only copy in existence. There is no undo, and an attacker who gets in can delete backups stored in the same account.",
-    next: "Nightly copy of orders, settings and uploads to a DIFFERENT provider. One copy immutable.",
+    next: "Turn on the host's daily disk backups. Also press “Download full backup” in Site Tools every week and keep the file somewhere else, because the host's copies are deleted with the disk.",
     blocker: true,
   },
   {
@@ -189,10 +189,10 @@ export const CHECKLIST: ChecklistItem[] = [
   {
     id: "payments",
     group: "Taking money",
-    title: "Decide how you actually get paid",
-    status: "todo",
-    why: "Card fields were deliberately removed — the site collects no card details and your terms promise exactly that. So right now there is no way for money to arrive.",
-    next: "Simplest: Stripe payment links or invoices emailed per order, so card data never touches your site. Keep the promise in Terms §8.",
+    title: "Turn on card payment",
+    status: "partial",
+    why: "Paying by card on Stripe's own page is built, but off until your Stripe keys are added. Until then you email a payment link for each order.",
+    next: "Open a Stripe account, put STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET on the host, and place an order with Stripe's test card before using the live keys.",
     blocker: true,
     cost: "Stripe ~2.9% + 30¢",
   },
@@ -211,6 +211,25 @@ export const CHECKLIST: ChecklistItem[] = [
     status: "todo",
     why: "Cardholders get ~120 days, and the clock can run from delivery. You get 7–21 to respond. Custom deposits stretch that across months.",
     next: "A one-click bundle: terms version accepted, proof approval, comms log, delivery confirmation.",
+  },
+
+  // -------------------------------------------------------------- shopping
+  {
+    id: "product-feeds",
+    group: "Being found",
+    title: "Give Google and ChatGPT the product list",
+    status: "partial",
+    why: "Shopping assistants mostly read product lists, not pages. Both lists are built and update themselves, but answer nothing until the real domain is set.",
+    next: "Once the site is live, add /feeds/google.xml in Google Merchant Center as a scheduled fetch, and apply to ChatGPT's merchant program with /feeds/chatgpt.jsonl.",
+    cost: "Free",
+  },
+  {
+    id: "real-photos",
+    group: "Being found",
+    title: "Photos of pieces you have actually made",
+    status: "todo",
+    why: "Eight of the 41 product pictures are marked inside the file as made with AI. Google can refuse a listing whose picture isn't the real product.",
+    next: "Photograph each finished piece on a plain background, at least 1,000 pixels wide. Start with the eight in public/images/products.",
   },
 
   // ----------------------------------------------------------- placeholders
@@ -290,6 +309,7 @@ export const CHECKLIST_GROUPS = [
   "Domain and hosting",
   "Storage and backups",
   "Taking money",
+  "Being found",
   "Real details to fill in",
   "Running it",
 ];

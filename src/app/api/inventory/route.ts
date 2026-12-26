@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
-import path from "path";
 import { MATERIALS } from "@/data/materials";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { audit } from "@/lib/admin/audit";
 import { updateJsonFile } from "@/lib/fileLock";
+import { dataPath } from "@/lib/dataDir";
 
 export const runtime = "nodejs";
 
-const FILE = path.join(process.cwd(), ".inventory", "stock.json");
+const FILE = dataPath(".inventory", "stock.json");
 
 export interface StockState {
   /** materialId -> units on hand */

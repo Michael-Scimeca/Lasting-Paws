@@ -43,7 +43,9 @@ export function calculateDeposit(
   const rawDeposit =
     clampedRate === 0
       ? 0
-      : Math.min(safeTotal, Math.max(1, Math.round(safeTotal * clampedRate)));
+      : clampedRate === 1
+        ? safeTotal
+        : Math.min(safeTotal, Math.max(1, Math.round(safeTotal * clampedRate)));
   const amountDueToday = plan === "full" ? safeTotal : rawDeposit;
   const balanceDue = Math.max(0, cents(safeTotal - amountDueToday));
 

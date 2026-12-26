@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
-import path from "path";
 import { assertAdminApi } from "@/lib/admin/auth";
 import { updateJsonFile } from "@/lib/fileLock";
+import { dataPath } from "@/lib/dataDir";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const FILE = path.join(process.cwd(), ".admin", "checklist.json");
+const FILE = dataPath(".admin", "checklist.json");
 
 /** itemId -> { done, note, updatedAt } */
 type State = Record<string, { done: boolean; note?: string; updatedAt: string }>;

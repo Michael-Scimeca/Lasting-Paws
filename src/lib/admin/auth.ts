@@ -5,6 +5,7 @@ import crypto from "crypto";
 import path from "path";
 import { clientIpFrom } from "@/lib/clientIp";
 import { withFileLock, writeFileAtomic } from "@/lib/fileLock";
+import { dataPath } from "@/lib/dataDir";
 
 /**
  * Admin authentication.
@@ -25,7 +26,7 @@ const REFRESH_AFTER_MS = 5 * 60 * 1000;
 /** Kept in the signed text so no other token signed with this secret can pass
  *  as a session. See handoffLink.ts. */
 const SESSION_PURPOSE = "lp-admin-session:v2:";
-const RATE_FILE = path.join(process.cwd(), ".admin", "login-attempts.json");
+const RATE_FILE = dataPath(".admin", "login-attempts.json");
 const MAX_FAILURES = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 /** Failures from every address together. Someone who can change address for

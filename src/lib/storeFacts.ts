@@ -63,8 +63,9 @@ export function storeFacts(s: PublicSettings) {
           ? "Until you approve, you can cancel for a full refund."
           : "The remaining balance is due only when you approve.",
     /** The whole arrangement. */
-    payment:
-      rate === 0
+    payment: s.cardPayments
+      ? "You pay by card when you place your order. The payment is 100% refundable if you cancel for any reason before approving your proof."
+      : rate === 0
         ? "Nothing is due when you order. Once you approve your proof, we email you a secure link to pay."
         : rate >= 1
           ? "After you order, we email you a secure link to pay. The payment is 100% refundable if you cancel for any reason before approving your proof."

@@ -40,7 +40,8 @@ const nextConfig: NextConfig = {
           "connect-src 'self'",
           "frame-ancestors 'self'",
           "base-uri 'self'",
-          "form-action 'self'",
+          // The pay button posts here and is sent on to Stripe's page.
+          "form-action 'self' https://checkout.stripe.com",
           "object-src 'none'",
         ].join("; "),
       },

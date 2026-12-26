@@ -8,9 +8,10 @@ import { withFileLock, writeFileAtomic } from "@/lib/fileLock";
 import { cleanDate, cleanNumber, cleanOrderItem, cleanOrderItems, cleanText } from "@/lib/orderItems";
 import { CONTACT_EMAIL } from "@/lib/site";
 import type { StudioConfig } from "@/lib/studioConfig";
+import { dataPath } from "@/lib/dataDir";
 
-export const ORDERS_DIR = path.join(process.cwd(), ".orders");
-export const ADMIN_DIR = path.join(process.cwd(), ".admin");
+export const ORDERS_DIR = dataPath(".orders");
+export const ADMIN_DIR = dataPath(".admin");
 export const SETTINGS_FILE = path.join(ADMIN_DIR, "settings.json");
 
 export type OrderWorkflowStatus =
@@ -583,7 +584,7 @@ export function withOrderLock<T>(folder: string, work: () => Promise<T>): Promis
  */
 export async function patchOrderFile(
   folder: string,
-  change: (raw: Record<string, unknown>) => Record<string, unknown> | null,
+  change: (raw: Record<string, unknown>, before: AdminOrderRecord | null) => Record<string, unknown> | null,
 ): Promise<AdminOrderRecord | null> {
   if (!isSafeSegment(folder)) return null;
   const file = path.join(ORDERS_DIR, folder, "order.json");
@@ -594,7 +595,7 @@ export async function patchOrderFile(
     } catch {
       return null;
     }
-    const patch = change(raw);
+    const patch = change(raw, await readAdminOrder(folder));
     if (patch) {
       const next = { ...raw, ...patch, updatedAt: new Date().toISOString() };
       // null is how a caller says "remove this field".
@@ -733,16 +734,19 @@ export async function ensureCustomerKey(folder: string): Promise<string | null> 
   return key;
 }
 
-/** Reads the raw key for checking. Never part of AdminOrderRecord, so it is
- *  not sent anywhere the order is. */
-export async function readCustomerKey(folder: string): Promise<unknown> {
-  if (!isSafeSegment(folder)) return undefined;
+/** An order's file as it is on disk, with the fields AdminOrderRecord leaves
+ *  out. Never sent anywhere the order is. */
+export async function readRawOrder(folder: string): Promise<Record<string, unknown> | null> {
+  if (!isSafeSegment(folder)) return null;
   try {
-    const raw = JSON.parse(await fs.readFile(path.join(ORDERS_DIR, folder, "order.json"), "utf8"));
-    return raw?.customerKey;
+    return JSON.parse(await fs.readFile(path.join(ORDERS_DIR, folder, "order.json"), "utf8"));
   } catch {
-    return undefined;
+    return null;
   }
+}
+
+export async function readCustomerKey(folder: string): Promise<unknown> {
+  return (await readRawOrder(folder))?.customerKey;
 }
 
 export async function deleteAdminOrder(folder: string): Promise<boolean> {

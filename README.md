@@ -29,8 +29,9 @@ Don't run two servers from the same folder: they share `.next/`.
 | `scripts/` | Admin password, domain, referral card, symbol checks |
 
 Orders, admin settings and stock counts are files in `.orders/`, `.admin/` and `.inventory/`.
-They hold customer data, are not in git, and need their own backup. Hosting must keep
-files on disk between restarts, so a purely serverless host won't keep orders.
+They hold customer data, are not in git, and need their own backup: `/admin`, Site Tools,
+"Download full backup". `DATA_DIR` moves them to another folder. Hosting must keep files on
+disk between restarts, so a purely serverless host won't keep orders.
 
 ## Before going live
 
@@ -41,7 +42,38 @@ files on disk between restarts, so a purely serverless host won't keep orders.
 4. Read the policies and fill in the parts marked in yellow.
 5. Work through the launch checklist in `/admin`.
 
-The site takes no payment. The workshop emails a payment link after an order comes in.
+## Hosting on Railway
+
+`railway.json` holds the build and start commands. In Railway:
+
+1. Make a service from this repository.
+2. Add a volume to it, mounted at `/data`, and set `DATA_DIR=/data`. **Without this, every
+   new version deletes the orders.**
+3. Copy the variables from `.env.local`.
+4. Turn on the volume's daily backups. They are deleted along with the volume, so also
+   download the full backup from `/admin` every week and keep it somewhere else.
+5. Add the domain. Then place a test order, redeploy, and check that the order is still there.
+
+## Card payment
+
+Off until both Stripe values in `.env.local.example` are set. The workshop then emails a
+payment link by hand, as before.
+
+With them set, an order from the bag is paid in full on Stripe's page when it is placed, and
+the admin's deposit setting is not used. An order is marked paid only by Stripe's signed
+message to `/api/stripe/webhook`. Refunds are made in Stripe. The `/order` form asks for no
+address, so it still ends with an emailed link. Use Stripe's test keys first.
+
+## Product feeds
+
+| Address | For |
+|---|---|
+| `/feeds/google.xml` | Google Merchant Center, as a scheduled fetch |
+| `/feeds/chatgpt.jsonl` | ChatGPT's merchant program |
+
+Both list every size and finish with its price, and answer 404 until the real domain is set.
+They and the labels on the product pages come from `src/lib/listings.ts`. After changing a
+`.webp` product picture run `node scripts/make-feed-images.mjs`.
 
 ## Laser files
 

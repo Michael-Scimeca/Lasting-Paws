@@ -9,8 +9,8 @@ import type { PublicSettings } from "./publicSettings";
 type Times = Pick<PublicSettings, "proofTurnaround" | "productionTurnaround">;
 
 /** Business days in the post. Priority Mail; Express is quicker. */
-const TRANSIT_MIN = 2;
-const TRANSIT_MAX = 4;
+export const TRANSIT_MIN = 2;
+export const TRANSIT_MAX = 4;
 
 /**
  * "5–7 business days" as numbers. Hours count as a day, a week as five. When

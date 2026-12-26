@@ -5,6 +5,7 @@ import { assertAdminApi } from "@/lib/admin/auth";
 import { listAdminOrders } from "@/lib/admin/store";
 import { currentStoreFacts } from "@/lib/storeFactsServer";
 import { currentTermsStamp } from "@/lib/terms";
+import { dataPath } from "@/lib/dataDir";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ export async function GET() {
 
   const orders = await listAdminOrders();
   const [ordersDir, lockfile] = await Promise.all([
-    dirStats(path.join(process.cwd(), ".orders")),
+    dirStats(dataPath(".orders")),
     fs
       .stat(path.join(process.cwd(), "package-lock.json"))
       .then((s) => s.mtimeMs)
@@ -73,6 +74,7 @@ export async function GET() {
       adminPassword: Boolean(process.env.ADMIN_PASSWORD_HASH),
       sessionSecret: Boolean(process.env.ADMIN_SESSION_SECRET),
       email: Boolean(process.env.RESEND_API_KEY && process.env.ORDER_NOTIFY_EMAIL),
+      payments: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
     },
   });
 }

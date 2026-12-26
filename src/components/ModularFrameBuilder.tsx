@@ -1117,10 +1117,12 @@ export function ModularFrameBuilder({
   );
   const activeRaisedShadow = config.raisedShadow ?? DEFAULT_RAISED_SHADOW;
 
-  const displayName = petName.trim() || "Cody";
-  const displayDates = dates.trim() || (petName.trim() ? "" : "2008–2025");
-  const displayNote =
-    engravingNote.trim() || (petName.trim() ? "" : "Forever in our hearts");
+  // Sample words while someone is still designing. An order is drawn with its
+  // own words only, or a piece with no name would show another pet's.
+  const showSample = !petName.trim() && !readOnly;
+  const displayName = petName.trim() || (showSample ? "Cody" : "");
+  const displayDates = dates.trim() || (showSample ? "2008–2025" : "");
+  const displayNote = engravingNote.trim() || (showSample ? "Forever in our hearts" : "");
 
   // A word joiner after each dash keeps "2008–2025" on one line; the dash is
   // otherwise a legal break and the year after it wrapped on its own.

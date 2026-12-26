@@ -31,6 +31,8 @@ export interface PublicSettings {
   announcementEnabled: boolean;
   announcementText: string;
   productOverrides: Record<string, ProductOverride>;
+  /** The shop takes cards at checkout. Set by the Stripe keys, not the admin. */
+  cardPayments: boolean;
 }
 
 export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
@@ -51,13 +53,25 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   announcementText:
     "Hand-engraved in Schaumburg, IL — 50% deposit locks in your scaled 24-hour proof.",
   productOverrides: {},
+  cardPayments: false,
 };
 
 const KEYS = Object.keys(DEFAULT_PUBLIC_SETTINGS) as (keyof PublicSettings)[];
 
-/** Picks the public fields by name, so a private one added later stays private. */
-export function toPublicSettings(settings: PublicSettings): PublicSettings {
-  return Object.fromEntries(KEYS.map((k) => [k, settings[k]])) as unknown as PublicSettings;
+/**
+ * Picks the public fields by name, so a private one added later stays private.
+ *
+ * With cards on, an order is paid in full when it is placed and refunded in
+ * full until the proof is approved. Shopping feeds have to show the price that
+ * is charged, and a deposit is not that price. Server only: a browser can't
+ * see the keys.
+ */
+export function toPublicSettings(settings: Omit<PublicSettings, "cardPayments">): PublicSettings {
+  const cardPayments = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
+  const picked = Object.fromEntries(
+    KEYS.map((k) => [k, (settings as PublicSettings)[k]]),
+  ) as unknown as PublicSettings;
+  return { ...picked, cardPayments, ...(cardPayments ? { requireDeposit: true, depositPercent: 100 } : {}) };
 }
 
 /** The deposit share actually in force: none when deposits are switched off. */

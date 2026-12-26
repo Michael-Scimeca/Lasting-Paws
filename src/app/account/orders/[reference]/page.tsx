@@ -4,7 +4,9 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StageTracker } from "@/components/StageTracker";
 import { ProofActions } from "@/components/ProofActions";
-import { getAdminSettings } from "@/lib/admin/store";
+import { getAdminSettings, readRawOrder } from "@/lib/admin/store";
+import { amountDueNow, canPayByCard } from "@/lib/payments";
+import { formatMoney } from "@/lib/pricing";
 import { openOrder, toCustomerOrder } from "@/lib/account/customerOrder";
 import { getDemoOrder } from "@/lib/account/store";
 import { STAGE_LABEL, type Order, type OrderUploadedFile } from "@/lib/account/types";
@@ -32,19 +34,29 @@ export default async function OrderPage({
   searchParams,
 }: {
   params: Promise<{ reference: string }>;
-  searchParams: Promise<{ key?: string | string[] }>;
+  searchParams: Promise<{ key?: string | string[]; paid?: string; pay?: string }>;
 }) {
-  const [{ reference }, { key }] = await Promise.all([params, searchParams]);
+  const [{ reference }, { key, paid, pay }] = await Promise.all([params, searchParams]);
   const access = await openOrder(reference, typeof key === "string" ? key : undefined);
   const order = access ? toCustomerOrder(access) : getDemoOrder(reference);
   const { workshopEmail } = await getAdminSettings();
+  const raw = access?.key ? await readRawOrder(access.folder) : null;
+  const due = access && raw && canPayByCard(access.record, raw) ? amountDueNow(access.record) : null;
 
   return (
     <>
       <SiteHeader />
       <main id="main">
         {order ? (
-          <OrderView order={order} orderKey={access?.key} workshopEmail={workshopEmail} />
+          <OrderView
+            order={order}
+            orderKey={access?.key}
+            workshopEmail={workshopEmail}
+            due={due?.amount}
+            paid={Array.isArray(raw?.stripePayments) && !due}
+            justPaid={paid === "1" && (!due || Boolean(raw?.stripeSessionId))}
+            payFailed={pay === "failed"}
+          />
         ) : (
           // The same words whether the number is wrong, the key is wrong or
           // there is no such order, so the page can't be used to find any.
@@ -105,10 +117,21 @@ function OrderView({
   order,
   orderKey,
   workshopEmail,
+  due,
+  paid,
+  justPaid,
+  payFailed,
 }: {
   order: Order;
   orderKey?: string;
   workshopEmail: string;
+  /** What can be paid by card now. */
+  due?: number;
+  /** Everything asked for so far has been paid by card. */
+  paid: boolean;
+  /** Back from Stripe's page. Its own message is what marks the order. */
+  justPaid: boolean;
+  payFailed: boolean;
 }) {
   const waiting = order.stage === "proof_ready" && !order.cancelled;
   const lead = order.proof?.files.find((f) => f.isImage);
@@ -130,6 +153,44 @@ function OrderView({
 
       <section style={{ paddingTop: 0 }}>
         <div className="wrap policy-wrap">
+          {(due !== undefined || (paid && justPaid)) && (
+            <div className="acct-card" role="status">
+              {due === undefined ? (
+                <>
+                  <h2 className="acct-h2">Thank you, your payment arrived</h2>
+                  <p className="acct-sub" style={{ marginBottom: 0 }}>
+                    We&rsquo;ll email your proof next. Keep this page&rsquo;s link: it&rsquo;s how
+                    you get back to your order.
+                  </p>
+                </>
+              ) : justPaid ? (
+                <>
+                  <h2 className="acct-h2">We&rsquo;re confirming your payment</h2>
+                  <p className="acct-sub" style={{ marginBottom: 0 }}>
+                    This usually takes under a minute. Reload this page to check. You don&rsquo;t need
+                    to pay again.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="acct-h2">{formatMoney(due)} to pay</h2>
+                  {payFailed && (
+                    <p className="acct-sub">
+                      We couldn&rsquo;t open the payment page. You haven&rsquo;t been charged. Please
+                      try again in a minute.
+                    </p>
+                  )}
+                  <form method="post" action={`/api/orders/${order.reference}/pay`}>
+                    <input type="hidden" name="key" value={orderKey} />
+                    <button type="submit" className="btn btn-primary">
+                      Pay {formatMoney(due)} by card
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="acct-card">
             <h2 className="acct-h2">Where it is</h2>
             {!order.cancelled && <StageTracker stage={order.stage} />}

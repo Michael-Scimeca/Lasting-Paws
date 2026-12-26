@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { clientIpFrom } from "./clientIp";
 import { withFileLock, writeFileAtomic } from "./fileLock";
+import { dataPath } from "@/lib/dataDir";
 
 /**
  * A small file-backed rate limiter for public endpoints.
@@ -12,7 +13,7 @@ import { withFileLock, writeFileAtomic } from "./fileLock";
  * proxy), but it stops casual abuse and runaway scripts.
  */
 
-const FILE = path.join(process.cwd(), ".admin", "ratelimit.json");
+const FILE = dataPath(".admin", "ratelimit.json");
 
 interface Bucket {
   count: number;

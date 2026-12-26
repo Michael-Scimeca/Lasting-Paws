@@ -134,7 +134,7 @@ export const FAQS = [
   },
   {
     q: "How does payment work?",
-    a: "We don't take payment on this site. {{payment}}",
+    a: "{{payment}}",
   },
   {
     q: "How long does it take?",
